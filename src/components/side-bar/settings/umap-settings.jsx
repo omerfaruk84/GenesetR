@@ -19,23 +19,6 @@ const UmapSettings = ({ umapSettings, coreSettings, umapSettingsChanged }) => {
 
   return (
     <>
-      <Field label="Dimesion Count" helpText="Number of dimensions in the output embedding. 2-3 dimensions are recommended for visualization, higher dimensions preserve more structure.">
-        <div className={styles.inputRange}>
-          <Slider
-            label={umapSettings?.numcomponents}
-            max={Math.min(200, coreSettings.cellLine.geneCount)}
-            min={3}
-            value={umapSettings?.numcomponents}
-            onChange={({ target: { value } }) =>
-              umapSettingsChanged({
-                settingName: UmapSettingsTypes.NUMBER_OF_COMPONENTS,
-                newValue: value,
-              })
-            }
-          />
-        </div>
-      </Field>
-
       <Field label="Distance Metric" helpText="Method for calculating distances between data points. Euclidean works well for most data, correlation is useful for gene expression patterns.">
         <Select
           onChange={({ target: { value } }) =>

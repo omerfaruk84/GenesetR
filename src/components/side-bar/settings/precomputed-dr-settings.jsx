@@ -176,18 +176,7 @@ const PrecomputedDrSettings = ({
   
   // Debug: Log state changes
   React.useEffect(() => {
-    if (process.env.NODE_ENV !== "production") {
-      console.log("PrecomputedDrSettings state:", { 
-        loading, 
-        computing, 
-        loadingResults,
-        availableResultsCount: availableResults.length,
-        selectedResultIndex,
-        settingsDisabled: computing || loading,
-        userEditing,
-        reduxState: precomputedDrSettings
-      });
-    }
+
   }, [loading, computing, loadingResults, availableResults.length, selectedResultIndex, userEditing, precomputedDrSettings]);
   
   // Force reset loading/computing states if they get stuck
@@ -248,13 +237,7 @@ const PrecomputedDrSettings = ({
 
   // Debug logging
   React.useEffect(() => {
-    if (process.env.NODE_ENV !== "production") {
-      console.log("PrecomputedDrSettings rendered", {
-        precomputedDrSettings,
-        coreSettings: coreSettings?.datasetList?.length,
-        wholeGenomeCount: coreSettings?.datasetList?.filter(d => d.isWholeGenome)?.length
-      });
-    }
+
   }, [precomputedDrSettings, coreSettings]);
 
   const hvgStrategyOptions = [
@@ -339,7 +322,6 @@ const PrecomputedDrSettings = ({
         ...payload
       });
 
-      console.log("Pre-computation result:", result);
 
       // The task returns a dict with file_path, filename, metadata, etc.
       // Check if result exists and has file_path or if it's the actual data
@@ -583,11 +565,9 @@ const PrecomputedDrSettings = ({
   // Update settings from a result (only if user is not manually editing)
   const updateSettingsFromResult = (result) => {
     if (userEditing) {
-      console.log("Skipping auto-update - user is editing");
       return;
     }
     if (result && result.method && result.hvg_strategy && result.n_hvgs && result.cell_lines) {
-      console.log("Auto-updating settings from result:", result);
       precomputedDrSettingsChanged({
         settingName: PrecomputedDrSettingsTypes.DR_METHOD,
         newValue: result.method,
@@ -644,6 +624,9 @@ const PrecomputedDrSettings = ({
         )}
       </div>
 
+      {/* HVGs only apply when samples are concatenated */}
+      {precomputedDrSettings?.concatenationMode !== "genes" && (
+      <>
       <Field
         label="HVG Strategy"
         labelLeft
@@ -657,16 +640,13 @@ const PrecomputedDrSettings = ({
           options={hvgStrategyOptions}
           disabled={computing || loading || loadingResults}
           onChange={({ target: { value } }) => {
-            console.log("HVG Strategy onChange triggered:", value, "Current Redux state before:", precomputedDrSettings?.hvgStrategy);
             setUserEditing(true);
-            const action = precomputedDrSettingsChanged({
+            precomputedDrSettingsChanged({
               settingName: PrecomputedDrSettingsTypes.HVG_STRATEGY,
               newValue: value,
             });
-            console.log("Dispatched action:", action);
             // Use a longer timeout to prevent auto-updates from overriding user changes
             setTimeout(() => {
-              console.log("Resetting userEditing flag after change, new Redux state should be:", value);
               setUserEditing(false);
             }, 2000); // Reset after 2 seconds
           }}
@@ -688,7 +668,6 @@ const PrecomputedDrSettings = ({
           disabled={computing || loading || loadingResults}
           onChange={(e) => {
             const value = parseInt(e.target.value) || 2000;
-            console.log("N HVGs changed to:", value);
             setUserEditing(true);
             precomputedDrSettingsChanged({
               settingName: PrecomputedDrSettingsTypes.N_HVGS,
@@ -710,6 +689,8 @@ const PrecomputedDrSettings = ({
         />
       </Field>
 
+      </>
+      )}
       <Field
         label="DR Method"
         labelLeft
@@ -722,7 +703,6 @@ const PrecomputedDrSettings = ({
           options={drMethodOptions}
           disabled={computing || loading || loadingResults}
           onChange={({ target: { value } }) => {
-            console.log("DR Method changed to:", value);
             setUserEditing(true);
             precomputedDrSettingsChanged({
               settingName: PrecomputedDrSettingsTypes.DR_METHOD,
@@ -767,7 +747,6 @@ const PrecomputedDrSettings = ({
                     } else {
                       newSelection = current.filter((cl) => cl !== option.value);
                     }
-                    console.log("Cell lines changed to:", newSelection);
                     setUserEditing(true);
                     precomputedDrSettingsChanged({
                       settingName: PrecomputedDrSettingsTypes.SELECTED_CELL_LINES,
@@ -805,7 +784,6 @@ const PrecomputedDrSettings = ({
           ]}
           disabled={computing || loading || loadingResults}
           onChange={({ target: { value } }) => {
-            console.log("View Mode changed to:", value);
             coreSettingsChanged({
               settingName: CoreSettingsTypes.GRAPH_TYPE,
               newValue: value,
@@ -847,7 +825,6 @@ const PrecomputedDrSettings = ({
             if (precomputedDrSettings?.concatenationMode === "genes") {
               return; // Don't allow changes in 'genes' mode
             }
-            console.log("Color By changed to:", value);
             setUserEditing(true);
             precomputedDrSettingsChanged({
               settingName: PrecomputedDrSettingsTypes.COLOR_BY,
@@ -873,7 +850,6 @@ const PrecomputedDrSettings = ({
           ]}
           disabled={computing || loading || loadingResults}
           onChange={({ target: { value } }) => {
-            console.log("Concatenation Mode changed to:", value);
             setUserEditing(true);
             precomputedDrSettingsChanged({
               settingName: PrecomputedDrSettingsTypes.CONCATENATION_MODE,
@@ -898,7 +874,6 @@ const PrecomputedDrSettings = ({
                 checked={precomputedDrSettings?.useCommonPerturbations !== false}
                 disabled={computing || loading || loadingResults}
                 onChange={(e) => {
-                  console.log("Use Common Perturbations changed to:", e.target.checked);
                   setUserEditing(true);
                   precomputedDrSettingsChanged({
                     settingName: PrecomputedDrSettingsTypes.USE_COMMON_PERTURBATIONS,
@@ -934,7 +909,6 @@ const PrecomputedDrSettings = ({
               disabled={computing || loading || loadingResults}
               onChange={(e) => {
                 const value = parseInt(e.target.value) || 6000;
-                console.log("N Top Gene_Celllines changed to:", value);
                 setUserEditing(true);
                 precomputedDrSettingsChanged({
                   settingName: PrecomputedDrSettingsTypes.N_TOP_GENE_CELLLINES,
@@ -973,17 +947,13 @@ const PrecomputedDrSettings = ({
                 disabled={computing || loading || loadingResults}
                 onChange={(e) => {
                   const newValue = e.target.checked;
-                  console.log("[FRONTEND] Use Batch Correction checkbox changed to:", newValue);
-                  console.log("[FRONTEND] Current Redux state before change:", precomputedDrSettings?.useBatchCorrection);
                   setUserEditing(true);
-                  const action = precomputedDrSettingsChanged({
+                  precomputedDrSettingsChanged({
                     settingName: PrecomputedDrSettingsTypes.USE_BATCH_CORRECTION,
                     newValue: newValue,
                   });
-                  console.log("[FRONTEND] Dispatched action:", action);
                   // Verify the state was updated after a short delay
                   setTimeout(() => {
-                    console.log("[FRONTEND] Redux state after change (from props):", precomputedDrSettings?.useBatchCorrection);
                     setUserEditing(false);
                   }, 2000);
                 }}
@@ -1017,7 +987,6 @@ const PrecomputedDrSettings = ({
                   disabled={computing || loading || loadingResults}
                   onChange={(e) => {
                     const value = parseFloat(e.target.value) || 1.0;
-                    console.log("Batch Correction Theta changed to:", value);
                     setUserEditing(true);
                     precomputedDrSettingsChanged({
                       settingName: PrecomputedDrSettingsTypes.BATCH_CORRECTION_THETA,
@@ -1054,7 +1023,6 @@ const PrecomputedDrSettings = ({
                   disabled={computing || loading || loadingResults}
                   onChange={(e) => {
                     const value = parseInt(e.target.value) || 10;
-                    console.log("Batch Correction Max Iter changed to:", value);
                     setUserEditing(true);
                     precomputedDrSettingsChanged({
                       settingName: PrecomputedDrSettingsTypes.BATCH_CORRECTION_MAX_ITER,

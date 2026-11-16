@@ -25,30 +25,10 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
       label: "Centered",
       value: "Centered",
     },
-    {
-      label: "None",
-      value: "None",
-    },
   ];
 
   return (
     <>
-      <Field label="Dimension Count" helpText="Number of dimensions in the output embedding. 2-3 dimensions are recommended for visualization, higher dimensions preserve more information.">
-        <div className={styles.inputRange}>
-          <Slider
-            label={mdeSettings?.numcomponents}
-            max={Math.min(200, coreSettings.cellLine.geneCount)}
-            min={3}
-            value={mdeSettings?.numcomponents}
-            onChange={({ target: { value } }) =>
-              mdeSettingsChanged({
-                settingName: MdeSettingsTypes.NUMBER_OF_COMPONENTS,
-                newValue: value,
-              })
-            }
-          />
-        </div>
-      </Field>
       <Field label="Preprocessing Method" helpText="Determines the embedding objective. 'Preserve Neighbors' maintains local structure, 'Preserve Distances' maintains global distances.">
         <Select
           onChange={({ target: { value } }) =>
@@ -61,7 +41,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
           value={mdeSettings?.preprocessingMethod}
         />
       </Field>
-      <Field label="MDE Constraint" helpText="Data preprocessing constraint. 'Standardized' normalizes data, 'Centered' centers around zero, 'None' applies no preprocessing.">
+      <Field label="MDE Constraint" helpText="Data preprocessing constraint. 'Standardized' gives every axis unit variance; 'Centered' only centres the embedding.">
         <Select
           onChange={({ target: { value } }) =>
             mdeSettingsChanged({
@@ -73,6 +53,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
           value={mdeSettings?.pyMdeConstraint}
         />
       </Field>
+      {mdeSettings?.preprocessingMethod !== "preserve_distances" && (
       <Field label="Repulsive Fraction" helpText="Controls the balance between attractive and repulsive forces. Higher values increase repulsion between distant points.">
         <div className={styles.inputRange}>
           <Slider
@@ -89,6 +70,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
           />
         </div>
       </Field>
+      )}
     </>
   );
 };

@@ -16,7 +16,6 @@ const ROUTES = Object.freeze({
   MDE: "/mde",
   UMAP: "/umap",
   TSNE: "/tsne",
-  BI_CLUSTERING: "/bi-clustering",
   GENE_REGULATION: "/gene-regulation",
   GENE_REGULATION_ENHANCED: "/gene-regulation-enhanced",
   HEATMAP: "/heatmap",

@@ -42,11 +42,12 @@ export const PLOT_HELP = {
   regulationNetwork: {
     title: "How to read this network",
     points: [
-      "The network is built around your gene of interest (GOI).",
-      "Upstream regulators (UPR, UNR) are perturbations that change the GOI: knocking down a positive regulator lowers it, knocking down a negative regulator raises it.",
-      "Downstream genes (DPR, DNR) change when the GOI itself is knocked down.",
-      "Links between the groups are kept when they are consistent, for example a positive regulator that also lowers the positively regulated downstream genes.",
-      "Raise the z-score thresholds or the minimum number of connections when the network is too dense.",
+      "The network is built around your gene of interest.",
+      "Upstream: perturbations whose effect lowers or raises the gene's mRNA. Downstream: genes lowered or raised when the gene itself is perturbed.",
+      "Correlated perturbations change the transcriptome in a similar (or opposite) way to the gene's own perturbation.",
+      "Links among neighbours are kept when their sign agrees with the path through the gene, for example a perturbation that lowers the gene and also lowers what the gene's perturbation lowers.",
+      "In activation or overexpression screens “lowers” and “raises” describe what raising a gene does, the reverse of a knock-down.",
+      "Too dense? Raise the |z| threshold, pick a smaller network size, hide link types or set a minimum number of neighbours.",
     ],
   },
   expressionAnalyzer: {

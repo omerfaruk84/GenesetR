@@ -5,13 +5,11 @@ import {
   Select,
   CheckBox,
   Slider,
-  Spacer,
-  Flex,
-  Text,
 } from "@oliasoft-open-source/react-ui-library";
 import { correlationSettingsChanged } from "../../../store/settings/correlation-settings";
 import { CorrelationSettingsTypes } from "./enums";
 import { useDebounce } from "../../../hooks/useDebounce";
+import { AdvancedSection } from "./advanced-section";
 import styles from "./settings.module.scss";
 
 const CorrelationSettings = ({
@@ -113,21 +111,6 @@ const CorrelationSettings = ({
       label: "Correlation",
       value: "correlation",
     },
-    {
-      label: "Jaccard",
-      value: "jaccard",
-    },
-  ];
-
-  const axisOptions = [
-    {
-      label: "Both",
-      value: "both",
-    },
-    {
-      label: "Row",
-      value: "row",
-    },
   ];
 
   const corrtypeOptions = [
@@ -138,10 +121,6 @@ const CorrelationSettings = ({
     {
       label: "Spearman",
       value: "spearman",
-    },
-    {
-      label: "Kendall",
-      value: "kendall",
     },
   ];
 
@@ -177,13 +156,35 @@ const CorrelationSettings = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coreSettings?.datasetList, correlationSettingsChanged]);
 
+  // A correlation matrix is symmetric: rows and columns are clustered alike
+  // and kept in the same order, so one distance and one linkage are enough.
+  const setClustering = (distance, linkage) => {
+    const euclideanOnly = ["ward", "centroid", "median"];
+    const safeLinkage =
+      distance !== "euclidean" && euclideanOnly.includes(linkage) ? "average" : linkage;
+    [
+      [CorrelationSettingsTypes.ROW_DISTANCE, distance],
+      [CorrelationSettingsTypes.COLUMN_DISTANCE, distance],
+      [CorrelationSettingsTypes.ROW_LINKAGE, safeLinkage],
+      [CorrelationSettingsTypes.COLUMN_LINKAGE, safeLinkage],
+    ].forEach(([settingName, newValue]) =>
+      correlationSettingsChanged({ settingName, newValue })
+    );
+  };
+  const distance = correlationSettings?.row_distance || "euclidean";
+  const linkage = correlationSettings?.row_linkage || "average";
+  const linkageChoices =
+    distance === "euclidean"
+      ? linkageMethodOptions
+      : linkageMethodOptions.filter((o) => !["ward", "centroid", "median"].includes(o.value));
+
   return (
     <>
       <Field
-        label="Correlation Algorithm"
+        label="Correlation"
         labelLeft
         labelWidth={150}
-        helpText="Set the correlation algorithm. Note that Pearson measures a linear relationship between two variables, while Kendall and Spearman measure how likely it is for two variables to move in the same direction, but not necessarily at a constant rate. Pearson provides information about the strength and direction of the linear relationship between two variables but is sensitive to outliers."
+        helpText="Pearson measures linear agreement and is sensitive to outliers; Spearman compares ranks and is more robust."
       >
         <Select
           small
@@ -197,116 +198,7 @@ const CorrelationSettings = ({
           value={correlationSettings?.corrType}
         />
       </Field>
-      <Field
-        label="Cluster Axis"
-        labelLeft
-        labelWidth={150}
-        helpText="Set clustering axis (row/both) (default: both)"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.AXIS,
-              newValue: value,
-            })
-          }
-          options={axisOptions}
-          value={correlationSettings?.axis}
-        />
-      </Field>
-      <Field
-        label="Row Distance"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the distance to use for clustering rows (default: euclidean)"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.ROW_DISTANCE,
-              newValue: value,
-            })
-          }
-          options={distanceMetricOptions}
-          value={correlationSettings?.row_distance}
-        />
-      </Field>
-      <Field
-        label="Column Distance"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the distance to use for clustering columns (default: euclidean)"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.COLUMN_DISTANCE,
-              newValue: value,
-            })
-          }
-          options={distanceMetricOptions}
-          value={correlationSettings?.column_distance}
-        />
-      </Field>
-      <Field
-        label="Row Linkage Method"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the linkage to use for clustering rows (default: Average)"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.ROW_LINKAGE,
-              newValue: value,
-            })
-          }
-          options={linkageMethodOptions}
-          value={correlationSettings?.row_linkage}
-        />
-      </Field>
-      <Field
-        label="Column Linkage Method"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the linkage to use for clustering columns (default: Average)"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.COLUMN_LINKAGE,
-              newValue: value,
-            })
-          }
-          options={linkageMethodOptions}
-          value={correlationSettings?.column_linkage}
-        />
-      </Field>
-      <Field
-        labelLeft
-        labelWidth={165}
-        label="Row/Column same order"
-        helpText="Whether to order columns in the same order with rows. Enabling this will remove column dendogram."
-      >
-        <CheckBox
-          small
-          onChange={({ target: { checked } }) =>
-            correlationSettingsChanged({
-              settingName: CorrelationSettingsTypes.ROW_COL_SAMEORDER,
-              newValue: checked,
-            })
-          }
-          checked={correlationSettings?.row_col_sameorder}
-        />
-      </Field>
-      
-      <Spacer size={10} />
-      
+
       <Field
         labelLeft
         labelWidth={165}
@@ -358,8 +250,35 @@ const CorrelationSettings = ({
           </div>
         </Field>
       )}
-      
-      <Spacer size={10} />
+
+      <AdvancedSection title="Clustering">
+        <Field
+          label="Distance"
+          labelLeft
+          labelWidth={150}
+          helpText="Distance between the correlation profiles of two entries, used to build the tree (default: euclidean)."
+        >
+          <Select
+            small
+            onChange={({ target: { value } }) => setClustering(value, linkage)}
+            options={distanceMetricOptions}
+            value={distance}
+          />
+        </Field>
+        <Field
+          label="Linkage"
+          labelLeft
+          labelWidth={150}
+          helpText="How clusters are merged (default: average). Ward, centroid and median need euclidean distance."
+        >
+          <Select
+            small
+            onChange={({ target: { value } }) => setClustering(distance, value)}
+            options={linkageChoices}
+            value={linkage}
+          />
+        </Field>
+      </AdvancedSection>
     </>
   );
 };

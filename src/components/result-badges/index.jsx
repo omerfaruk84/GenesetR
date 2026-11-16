@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom";
 import { ROUTES } from "../../common/routes";
 import { getLastRequest } from "../../store/api";
 import { ModulePathNames } from "../../store/results/enums";
-import { Badge } from "../ui";
+import { Badge, Notice } from "../ui";
 
 // Request fields shown as badges, with a readable label
 const PARAMETER_LABELS = {
@@ -84,3 +84,24 @@ const ResultBadges = () => {
 };
 
 export { ResultBadges };
+
+/**
+ * The error of the last failed run of this page. It stays until the next run
+ * (a toast alone disappears while an older result is still on screen).
+ */
+export const RunError = () => {
+  const { pathname } = useLocation();
+  const currentModule = useSelector((state) => state.settings?.core?.currentModule);
+  const moduleName = pathname === ROUTES.DR ? ModulePathNames[`/${currentModule}`] : ModulePathNames[pathname];
+  const error = useSelector((state) => state.calcResults?.[moduleName]?.error);
+  const hasResult = useSelector((state) => !!state.calcResults?.[moduleName]?.result);
+  if (!moduleName || !error) return null;
+  return (
+    <div style={{ margin: "0 0 12px" }}>
+      <Notice kind="danger" title="The last run failed">
+        {error}
+        {hasResult ? " The result below is from an earlier run." : ""}
+      </Notice>
+    </div>
+  );
+};

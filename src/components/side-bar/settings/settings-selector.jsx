@@ -25,31 +25,6 @@ import { DrMethodSelector } from "./dr-method-selector";
 
 const SettingsSelector = ({ pathname }) => {
   const settingsMap = {
-    [ROUTES.HOME]: [
-      {
-        //settingsName: SettingsTypes.CORE_SETTINGS,
-        //settings: <CoreSettings />
-      },
-    ],
-    [ROUTES.DR]: [
-      {
-        settingsName: SettingsTypes.DR_METHOD_SELECTOR,
-        settings: <DrMethodSelector />,
-        isAccordion: false,
-      },
-      {
-        settingsName: SettingsTypes.CORE_SETTINGS,
-        settings: <CoreSettings source={"DR"} />,
-      },
-      {
-        settingsName: SettingsTypes.PRECOMPUTED_DR_SETTINGS,
-        settings: <PrecomputedDrSettings />,
-      },
-      {
-        settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
-        settings: <ScatterPlotSettings />,
-      },
-    ],
     [ROUTES.CORRELATION]: [
       {
         settingsName: SettingsTypes.CORE_SETTINGS,
@@ -71,6 +46,7 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.INCHLIB_SETTINGS,
         settings: <InchlibSettings />,
+        collapsed: true,
       },
     ],
     [ROUTES.PCA]: [
@@ -90,15 +66,13 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.CLUSTERING_SETTINGS,
         settings: <ClusteringSettings />,
+        collapsed: true,
       },
       {
         settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
         settings: <ScatterPlotSettings />,
+        collapsed: true,
       },
-      /*{
-        settingsName: SettingsTypes.PRECOMPUTED_DR_SETTINGS,
-        settings: <PrecomputedDrSettings />,
-      },*/
     ],
     [ROUTES.MDE]: [
       {
@@ -117,14 +91,12 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.CLUSTERING_SETTINGS,
         settings: <ClusteringSettings />,
+        collapsed: true,
       },
       {
         settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
         settings: <ScatterPlotSettings />,
-      },
-      {
-        settingsName: SettingsTypes.PRECOMPUTED_DR_SETTINGS,
-        settings: <PrecomputedDrSettings />,
+        collapsed: true,
       },
     ],
     [ROUTES.UMAP]: [
@@ -144,14 +116,12 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.CLUSTERING_SETTINGS,
         settings: <ClusteringSettings />,
+        collapsed: true,
       },
       {
         settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
         settings: <ScatterPlotSettings />,
-      },
-      {
-        settingsName: SettingsTypes.PRECOMPUTED_DR_SETTINGS,
-        settings: <PrecomputedDrSettings />,
+        collapsed: true,
       },
     ],
     [ROUTES.TSNE]: [
@@ -171,14 +141,12 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.CLUSTERING_SETTINGS,
         settings: <ClusteringSettings />,
+        collapsed: true,
       },
       {
         settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
         settings: <ScatterPlotSettings />,
-      },
-      {
-        settingsName: SettingsTypes.PRECOMPUTED_DR_SETTINGS,
-        settings: <PrecomputedDrSettings />,
+        collapsed: true,
       },
     ],
     "/precomputed": [
@@ -194,6 +162,7 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.SCATTERPLOT_SETTINGS,
         settings: <ScatterPlotSettings />,
+        collapsed: true,
       },
     ],
     [ROUTES.GENE_REGULATION]: [
@@ -219,7 +188,7 @@ const SettingsSelector = ({ pathname }) => {
     ],
     [ROUTES.GENE_REGULATION_ENHANCED]: [
       {
-        settingsName: "Enhanced Gene Regulation Settings",
+        settingsName: SettingsTypes.GRAPHMAP_SETTINGS,
         settings: <GeneRegulationEnhancedSettings />,
       },
     ],
@@ -237,10 +206,12 @@ const SettingsSelector = ({ pathname }) => {
       {
         settingsName: SettingsTypes.HEAT_MAP,
         settings: <HeatMapSettings />,
+        collapsed: true,
       },
       {
         settingsName: SettingsTypes.INCHLIB_SETTINGS,
         settings: <InchlibSettings />,
+        collapsed: true,
       },
     ],
     [ROUTES.PATHFINDER]: [
@@ -336,18 +307,7 @@ const SettingsSelector = ({ pathname }) => {
     ],
   };
 
-  // Debug: log pathname to help troubleshoot
-  if (process.env.NODE_ENV !== "production") {
-    console.log("SettingsSelector pathname:", pathname, "Available routes:", Object.keys(settingsMap));
-    console.log("Settings for pathname:", settingsMap?.[pathname]);
-  }
-
   const settingsForPath = settingsMap?.[pathname] || [];
-  
-  // Additional debug for precomputed route
-  if (process.env.NODE_ENV !== "production" && pathname === "/precomputed") {
-    console.log("Precomputed route detected, settings count:", settingsForPath.length);
-  }
   
   return (
     <div>
@@ -360,12 +320,12 @@ const SettingsSelector = ({ pathname }) => {
         .filter(({ settingsName }) => settingsName) // Filter out empty entries
         .map(
           (
-            { settingsName, settings, hidden = false, isAccordion = true },
+            { settingsName, settings, hidden = false, isAccordion = true, collapsed = false },
             index
           ) => (
             <div key={settingsName || `setting-${index}`} style={{ display: hidden === false ? "block" : "none" }}>
               <Settings
-                expended
+                expended={!collapsed}
                 settingsName={settingsName}
                 settings={settings}
                 isAccordion={isAccordion}

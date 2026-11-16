@@ -3,14 +3,12 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   topNGenes: 500,
   minPerturbations: 2,
-  minPerturbationsType: "number", // "number" or "percentage"
+  minPerturbationsType: "number", // "number" or "percentage" (set from the one field: "3" or "30%")
   zScoreThreshold: 2.0,
-  averageMethod: "zscore", // "zscore" or "rank"
   requireSameDirection: true,
   minDatasets: 2,
   selectedDatasets: [],
   directionMode: "downstream",
-  filterBlackListed: 2,
   filterBlacklistEnabled: true,
 };
 

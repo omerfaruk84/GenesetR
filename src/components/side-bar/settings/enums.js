@@ -7,8 +7,7 @@ const SettingsTypes = {
   MDE_SETTINGS: "MDE Settings",
   UMAP_SETTINGS: "UMAP Settings",
   TSNE_SETTINGS: "tSNE Settings",
-  BI_CLUSTERING_SETTINGS: "Clustering Settings",
-  HEAT_MAP: "HeatMap Settings",
+  HEAT_MAP: "Clustering",
   HEAT_MAP_TARGET_GENE_LIST: "Target Gene List",
   INCHLIB_SETTINGS: "Heatmap Display",
   PATH_FINDER_SETTINGS: "Path Explorer Settings",
@@ -20,11 +19,6 @@ const SettingsTypes = {
   GENELIST_COMPARE_SETTINGS: "Genelist Comparer Settings",
   MULTIDATASET_COMPARISON_SETTINGS: "Multi-Dataset Comparison Settings",
   PRECOMPUTED_DR_SETTINGS: "Pre-computed DR Settings",
-};
-
-const BiClusteringSettingsTypes = {
-  CLUSTER_COUNT: "n_clusters",
-  INIT_COUNT: "n_init",
 };
 
 const ClusteringSettingsTypes = {
@@ -44,6 +38,7 @@ const CoreSettingsTypes = {
   DATA_TYPE: "dataType",
   PETURBATION_LIST: "peturbationList",
   TARGET_LIST: "targetGeneList",
+  SIGNATURE_FORMULA: "signatureFormula",
   GRAPH_TYPE: "graphType",
   DATASETLIST: "datasetList",
   CURRENT_MODULE: "currentModule",
@@ -121,48 +116,31 @@ const TsneSettingsTypes = {
   NUMBER_OF_ITERATIONS: "n_iter",
 };
 
-const GeneRegulationCoreSettingsTypes = {
+const GeneRegulationSettingsTypes = {
   SELECTED_GENE: "selectedGene",
-  ABSOLUTE_Z_SCORE: "absoluteZScore",
-  CORR_CUTOFF: "corr_cutoff",
-  INCLUDE_CORR: "include_corr",
-  INCLUDE_EXP: "include_exp",
-  AMONG_DPR: "among_dpr",
-  AMONG_UPR: "among_upr",
-  AMONG_DNR: "among_dnr",
-  AMONG_UNR: "among_unr",
-  UNR_DNR: "unr_dnr",
-  UNR_DPR: "unr_dpr",
-  UPR_DNR: "upr_dnr",
-  UPR_DPR: "upr_dpr",
-  UPR_UNR: "upr_unr",
-  UNR_UPR: "unr_upr",
-  DPR_DNR: "dpr_dnr",
-  DNR_DPR: "dnr_dpr",
-  UPR: "upr",
-  DPR: "dpr",
-  UNR: "unr",
-  DNR: "dnr",
-  NEIGHBOUR_COUNT: "neighbourCount",
-  ONLY_LINKED: "onlyLinked",
-  BASED_ON_FINAL: "basedOnFinal",
-  FILTER_BLACKLISTED: "filterBlackListed",
-  FILTER_BLACKLISTEDEXP: "filterBlackListedExp",
-  FILTER1_ENABLED: "filter1Enabled",
-  FILTER2_ENABLED: "filter2Enabled",
-  FILTER3_ENABLED: "filter3Enabled",
-  FILTER4_ENABLED: "filter4Enabled",
-  FILTER5_ENABLED: "filter5Enabled",
-  FILTER1_DIRECTIONAL: "filter1Directional",
-  FILTER2_DIRECTIONAL: "filter2Directional",
-  FILTER_COUNT1: "filterCount1",
-  FILTER_COUNT2: "filterCount2",
-  FILTER_COUNT5: "filterCount5",
-  DAGRE_SEPERATION: "dagreSeperation",
-  REPULSION: "repulsion",
-  LAYOUT: "layout",
-  ISOLATED_NODES: "isolatednodes",
+  // applied on Run
+  Z_FILTER: "zFilter",
+  CORR_FILTER: "corrFilter",
+  NETWORK_SIZE: "networkSize",
+  TOPK_UPSTREAM: "topkUpstream",
+  TOPK_DOWNSTREAM: "topkDownstream",
+  CORR_TOPK: "corrTopk",
+  SECOND_TOPK: "secondTopk",
+  MAX_NODES: "maxNodes",
+  MAX_EDGES: "maxEdges",
+  COMBINE_METHOD: "combineMethod",
+  // applied instantly
+  SHOW_UPSTREAM: "showUpstream",
+  SHOW_DOWNSTREAM: "showDownstream",
+  SHOW_CORRELATED: "showCorrelated",
+  SHOW_SECOND_ORDER: "showSecondOrder",
+  SIMPLIFIED_VIEW: "simplifiedView",
+  HIDE_NONSPECIFIC: "hideNonspecific",
+  MIN_NEIGHBOURS: "minNeighbours",
+  NODE_STYLE: "nodeStyle",
 };
+// Both network pages use the same settings
+const GeneRegulationCoreSettingsTypes = GeneRegulationSettingsTypes;
 
 const HeatMapSettingsTypes = {
   ROW_DISTANCE: "row_distance",
@@ -178,30 +156,13 @@ const PathFinderSettingsTypes = {
   UPREGULATED_GENES: "upgeneList",
   CUTOFF: "cutoff",
   DEPTH: "depth",
-  CHECK_CORR: "checkCorr",
-  CORR_CUTOFF: "corrCutOff",
   CHECK_BIOGRID: "BioGridData",
   REPULSION: "repulsion",
   LAYOUT: "layout",
-  ISOLATED_NODES: "isolatednodes",
   SHOW_LABELS: "showLabels",
   MAX_NODE_SIZE: "maxNodeSize",
   LABEL_SIZE: "labelSize",
   MIN_NEIGHBOUR_COUNT: "minNeighbourCount",
-  MINIMUM_EDGE_OPACITY: "minEdgeopacity",
-  MINIMUM_NODE_OPACITY: "minNodeopacity",
-  DAGRE_SEPERATION: "dagreSeperation",
-  // Noise filter settings
-  FILTER_BLACKLISTED: "filterBlackListed",
-  FILTER_BLACKLISTED_EXP: "filterBlackListedExp",
-  FILTER_COUNT: "filterCount",
-  FILTER_COUNT_EXP: "filterCountExp",
-  FILTER1_ENABLED: "filter1Enabled",
-  FILTER2_ENABLED: "filter2Enabled",
-  FILTER3_ENABLED: "filter3Enabled",
-  FILTER4_ENABLED: "filter4Enabled",
-  FILTER1_DIRECTIONAL: "filter1Directional",
-  FILTER2_DIRECTIONAL: "filter2Directional",
   MAX_NODES: "maxNodes",
   SELECTED_DATASETS: "selectedDatasets",
   COMBINATION_STRATEGY: "combinationStrategy",
@@ -228,24 +189,19 @@ const GeneSetEnrichmentSettingsTypes = {
 };
 
 const GeneSignatureSettingsTypes = {
-  FILTER_BLACKLISTED: "filterBlackListed",
   FILTER: "filter",
   GENES_TO_LABEL: "genesTolabel",
   SELECTED_DATASETS: "selectedDatasets",
-  MIN_DATASETS: "minDatasets",
-  RANKING_ENABLED: "rankingEnabled",
-  RANKING_ORDER: "rankingOrder",
 };
 
 const ExpressionAnalyzerSettingsTypes = {
-  FILTER_BLACKLISTED: "filterBlackListed",
+  FILTER: "filter",
   GENES_TO_LABEL: "genesTolabel",
   SELECTED_GENE: "selectedGene",
   CORRTYPE: "corrType",
   TARGET_LIST: "targetList",
   ABSOLUTE_Z_SCORE: "absoluteZScore",
   CORR_CUTOFF: "corr_cutoff",
-  HIGHLIGHT_LIST: "highlightList",
 };
 
 const GenelistCompareSettingsTypes = {
@@ -277,6 +233,7 @@ const MultiDatasetComparisonSettingsTypes = {
   SELECTED_GENE: "selectedGene",
   CORR_TYPE: "corrType",
   TARGET_LIST: "targetList",
+  SELECTED_DATASETS: "selectedDatasets",
 };
 
 const DeregulatedGenesSettingsTypes = {
@@ -284,12 +241,10 @@ const DeregulatedGenesSettingsTypes = {
   MIN_PERTURBATIONS: "minPerturbations",
   MIN_PERTURBATIONS_TYPE: "minPerturbationsType",
   Z_SCORE_THRESHOLD: "zScoreThreshold",
-  AVERAGE_METHOD: "averageMethod",
   REQUIRE_SAME_DIRECTION: "requireSameDirection",
   MIN_DATASETS: "minDatasets",
   SELECTED_DATASETS: "selectedDatasets",
   DIRECTION_MODE: "directionMode",
-  FILTER_BLACKLISTED: "filterBlackListed",
   FILTER_BLACKLIST_ENABLED: "filterBlacklistEnabled",
 };
 
@@ -307,54 +262,10 @@ const PrecomputedDrSettingsTypes = {
   BATCH_CORRECTION_MAX_ITER: "batchCorrectionMaxIter",
 };
 
-const GeneRegulationEnhancedSettingsTypes = {
-  SELECTED_GENE: "selectedGene",
-  SELECTED_EXPERIMENTS: "selectedExperiments",
-  EXPERIMENT_WEIGHTS: "experimentWeights",
-  COMBINE_METHOD: "combineMethod",
-  Z_FILTER: "zFilter",
-  CORR_FILTER: "corrFilter",
-  TOPK_UPSTREAM: "topkUpstream",
-  TOPK_DOWNSTREAM: "topkDownstream",
-  CORR_TOPK: "corrTopk",
-  MAX_NODES: "maxNodes",
-  MAX_EDGES: "maxEdges",
-  INCLUDE_EXP: "includeExp",
-  INCLUDE_CORR: "includeCorr",
-  LAYOUT: "layout",
-  REPULSION: "repulsion",
-  DAGRE_SEPERATION: "dagreSeperation",
-  ISOLATED_NODES: "isolatedNodes",
-  UPR: "upr",
-  DPR: "dpr",
-  UNR: "unr",
-  DNR: "dnr",
-  UPR_DPR: "upr_dpr",
-  UPR_DNR: "upr_dnr",
-  UNR_DPR: "unr_dpr",
-  UNR_DNR: "unr_dnr",
-  UPR_UNR: "upr_unr",
-  UNR_UPR: "unr_upr",
-  DPR_DNR: "dpr_dnr",
-  DNR_DPR: "dnr_dpr",
-  AMONG_DPR: "among_dpr",
-  AMONG_UPR: "among_upr",
-  AMONG_DNR: "among_dnr",
-  AMONG_UNR: "among_unr",
-  // Enhanced visualization settings
-  NETWORK_RENDERER: "networkRenderer",
-  NODE_STYLE: "nodeStyle",
-  EDGE_STYLE: "edgeStyle",
-  GRAPH_HEIGHT: "graphHeight",
-  SHOW_LEGEND: "showLegend",
-  ANIMATE_CORRELATIONS: "animateCorrelations",
-  SIMPLIFIED_VIEW_ENABLED: "simplifiedViewEnabled",
-  SIMPLIFIED_VIEW_MIN_NEIGHBORS: "simplifiedViewMinNeighbors",
-};
+const GeneRegulationEnhancedSettingsTypes = GeneRegulationSettingsTypes;
 
 export {
   SettingsTypes,
-  BiClusteringSettingsTypes,
   ClusteringSettingsTypes,
   PcaSettingsTypes,
   CoreSettingsTypes,
@@ -362,6 +273,7 @@ export {
   MdeSettingsTypes,
   UmapSettingsTypes,
   TsneSettingsTypes,
+  GeneRegulationSettingsTypes,
   GeneRegulationCoreSettingsTypes,
   GeneRegulationEnhancedSettingsTypes,
   HeatMapSettingsTypes,

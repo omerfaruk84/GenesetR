@@ -3,7 +3,6 @@ import { updateGeneLists } from "../../../store/api";
 import { connect } from "react-redux";
 import {
   Field,
-  Slider,
   CheckBox,
   Select,
   TextArea,
@@ -11,18 +10,16 @@ import {
 import { expressionanalyzerSettingsChanged } from "../../../store/settings/expression-analyzer-settings";
 import { get } from "../../../store/safeIdb";
 import { ExpressionAnalyzerSettingsTypes } from "./enums";
-import styles from "./settings.module.scss";
+import { AdvancedSection } from "./advanced-section";
+import { MIN_TARGET_GENES } from "../../../store/api";
 import { runCalculation } from "../../../store/results";
 import { useLocation } from "react-router-dom";
-import { coreSettingsChanged } from "../../../store/settings/core-settings";
-import { CoreSettingsTypes } from "./enums";
 
 const ExpressionAnalyzerSettings = ({
   runCalculation,
   expressionanalyzerSettings,
   expressionanalyzerSettingsChanged,
   coreSettings,
-  coreSettingsChanged,
 }) => {
   const [geneOptions, setGeneOptions] = useState([]);
   const corrtypeOptions = [
@@ -33,10 +30,6 @@ const ExpressionAnalyzerSettings = ({
     {
       label: "Spearman",
       value: "spearman",
-    },
-    {
-      label: "Kendall",
-      value: "kendall",
     },
   ];
   const location = useLocation();
@@ -88,10 +81,6 @@ const ExpressionAnalyzerSettings = ({
               settingName: ExpressionAnalyzerSettingsTypes.SELECTED_GENE,
               newValue: value,
             });
-            coreSettingsChanged({
-              settingName: CoreSettingsTypes.SHOW_HELP,
-              newValue: false,
-            });
             runCalculation(pathname);
           }}
           options={geneOptions}
@@ -102,7 +91,7 @@ const ExpressionAnalyzerSettings = ({
         label="Correlation Algorithm"
         labelLeft
         labelWidth={150}
-        helpText="Set the correlation algorithm. Note that Pearson measures a linear relationship between two variables, while Kendall and Spearman measure how likely it is for two variables to move in the same direction, but not necessarily at a constant rate. Pearson provides information about the strength and direction of the linear relationship between two variables but is sensitive to outliers."
+        helpText="Pearson measures a linear relationship and is sensitive to outliers; Spearman works on ranks and measures whether two profiles move in the same direction."
       >
         <Select
           small
@@ -111,70 +100,47 @@ const ExpressionAnalyzerSettings = ({
               settingName: ExpressionAnalyzerSettingsTypes.CORRTYPE,
               newValue: value,
             });
-            coreSettingsChanged({
-              settingName: CoreSettingsTypes.SHOW_HELP,
-              newValue: false,
-            });
             runCalculation(pathname);
           }}
           options={corrtypeOptions}
           value={expressionanalyzerSettings?.corrType}
         />
       </Field>
-      <Field
-        label="Correlation Filter"
-        labelLeft
-        labelWidth="130px"
-        helpText="Enter the genes that would limit the correlation analyses. Instead of whole data, only these genes will be considered during correlations. If you enter less than 10 valid genes still whole data will be considered during the analysis."
-      >
-        <TextArea
-          placeholder="Please enter at least 10 genes,  seperated by comma, new line, space, or semicolon."
-          rows={6}
-          resize="vertical"
-          value={expressionanalyzerSettings?.targetList}
-          onChange={({ target: { value } }) =>
-            expressionanalyzerSettingsChanged({
-              settingName: ExpressionAnalyzerSettingsTypes.TARGET_LIST,
-              newValue: value,
-            })
-          }
-        />
-      </Field>
-
-      <Field helpText="Filter out sgRNAs that are known to cause off-target effects or are generally unreliable in CRISPR screens.">
-        <CheckBox
-          label="Filter Black Listed sgRNAs"
-          onChange={({ target: { checked } }) =>
-            expressionanalyzerSettingsChanged({
-              settingName: ExpressionAnalyzerSettingsTypes.FILTER,
-              newValue: checked,
-            })
-          }
-          checked={expressionanalyzerSettings?.filter}
-        />
-      </Field>
-
-      <Field
-        labelLeft
-        label="Filter Threshold"
-        helpText="Adjusts the minimum threshold for the absolute Z Score."
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            disabled={!expressionanalyzerSettings?.filter}
-            label={expressionanalyzerSettings?.filterBlackListed}
-            max={100}
-            min={24}
-            value={expressionanalyzerSettings?.filterBlackListed * 20}
+      <AdvancedSection>
+        <Field
+          label="Correlation Filter"
+          labelLeft
+          labelWidth="130px"
+          helpText={`Restricts the two correlation tabs: "Perturbation correlation" compares knock-down profiles over these genes only, "Expression correlation" compares gene responses over the knock-downs of these genes only. The Upstream and Downstream tabs are not affected. With fewer than ${MIN_TARGET_GENES} genes found the list is ignored and the precomputed genome-wide correlations are shown.`}
+        >
+          <TextArea
+            placeholder={`At least ${MIN_TARGET_GENES} genes, separated by comma, new line, space, or semicolon.`}
+            rows={6}
+            resize="vertical"
+            value={expressionanalyzerSettings?.targetList}
             onChange={({ target: { value } }) =>
               expressionanalyzerSettingsChanged({
-                settingName: ExpressionAnalyzerSettingsTypes.FILTER_BLACKLISTED,
-                newValue: value / 20,
+                settingName: ExpressionAnalyzerSettingsTypes.TARGET_LIST,
+                newValue: value,
               })
             }
           />
-        </div>
-      </Field>
+        </Field>
+
+        <Field helpText="Computed for the selected dataset. Upstream and Perturbation correlation tabs: hides perturbations that change far more genes than most. Downstream and Expression correlation tabs: hides measured genes that most perturbations move.">
+          <CheckBox
+            label="Hide broad-effect perturbations and genes"
+            onChange={({ target: { checked } }) =>
+              expressionanalyzerSettingsChanged({
+                settingName: ExpressionAnalyzerSettingsTypes.FILTER,
+                newValue: checked,
+              })
+            }
+            checked={expressionanalyzerSettings?.filter}
+          />
+        </Field>
+
+      </AdvancedSection>
 
       <Field
         label="Highlight Perturbations"
@@ -207,7 +173,6 @@ const mapStateToProps = ({ settings }) => ({
 const mapDispatchToProps = {
   expressionanalyzerSettingsChanged,
   runCalculation,
-  coreSettingsChanged,
 };
 
 const MainContainer = connect(

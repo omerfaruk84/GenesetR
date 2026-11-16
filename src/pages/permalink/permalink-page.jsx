@@ -54,7 +54,7 @@ const PermalinkPage = () => {
       setError("This link points to a page that no longer exists.");
       return;
     }
-    dispatch(applySnapshot(link.state));
+    dispatch(applySnapshot(link.state, link.route));
     navigate({ pathname: link.route, search: "?run=1" }, { replace: true });
   }, [link, datasetsReady, datasetsFailed, dispatch, navigate]);
 

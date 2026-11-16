@@ -1,13 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
-  filterBlackListed: 2,
   filter: true,
   genesTolabel: "",
   selectedGene: "AAAS",
   corrType: "spearman",
   targetList: "",
-  highlightList: "",
   //absoluteZScore,
   //corr_cutoff,
 };

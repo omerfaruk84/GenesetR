@@ -5,7 +5,6 @@ import { toast } from "@oliasoft-open-source/react-ui-library";
 import { genelistcompareSettingsChanged } from "../../store/settings/genelist-compare-settings";
 import { withErrorBoundary } from "../error-boundary";
 import { EmptyState, ModuleIntro } from "../ui";
-import { PALETTES } from "../../utils/palette";
 import { usePalette } from "../../utils/theme";
 import { isDrugList } from "../../utils/drugLabels";
 import { deleteGeneList, importWorkspace, listGeneLists, saveGeneList, useWorkspaceVersion } from "../../utils/workspace";
@@ -103,23 +102,21 @@ const GenelistCompare = ({ settings, settingChanged }) => {
 
   // --------------------------------------------------------------- plots --
   const pagePalette = usePalette();
-  const themeSetting = settings.theme || "Colorful";
-  const isVega = themeSetting === "Vega";
-  const plotPalette = themeSetting === "Dark" ? PALETTES.dark : isVega ? PALETTES.light : pagePalette;
+  // The plots follow the app's light/dark theme; the setting only chooses
+  // between one colour per list and a plain rendering.
+  const plotPalette = pagePalette;
   const plot = {
-    theme: isVega ? "vega" : plotPalette.mode,
-    colorful: themeSetting === "Colorful",
-    background: isVega ? "#ffffff" : plotPalette.bg,
-    colors: isVega
-      ? {}
-      : {
-          color: plotPalette.mode === "dark" ? "#aab3c0" : "#4a5462",
-          textColor: plotPalette.text,
-          selectionColor: plotPalette.accent,
-          hoverHintColor: plotPalette.borderStrong,
-          notMemberColor: plotPalette.border,
-          alternatingBackgroundColor: plotPalette.surfaceAlt,
-        },
+    theme: plotPalette.mode,
+    colorful: (settings.theme || "Colorful") === "Colorful",
+    background: plotPalette.bg,
+    colors: {
+      color: plotPalette.muted,
+      textColor: plotPalette.text,
+      selectionColor: plotPalette.accent,
+      hoverHintColor: plotPalette.borderStrong,
+      notMemberColor: plotPalette.border,
+      alternatingBackgroundColor: plotPalette.surfaceAlt,
+    },
   };
   const series = pagePalette.series;
 

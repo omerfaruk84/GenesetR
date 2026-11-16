@@ -2,22 +2,20 @@ import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import { TableExportButtons } from "../export-buttons";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Tabs, Tab, Dialog, DialogTitle, DialogContent } from '@mui/material';
-import Axios from "axios";
-import { waitForTaskCompletion } from "../../store/api/websocket";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { MAX_GENES_IN_ADDRESS, tfRegulatorsPath } from "../../utils/regulators";
-import { fetchBlacklistData } from "../../store/blacklist";
+import { isBroad, useNonspecific } from "../../utils/nonspecific";
 import { GeneSetEnrichmentTable } from "../enrichment";
 import { MaterialReactTable } from 'material-react-table';
 import ReactECharts from 'echarts-for-react';
 import styles from './deregulated-genes.module.scss';
-import { SERVER_ADDRESS } from "../../store/api/config";
+import { isDrugDataset } from "../../utils/perturbationKind";
 import { escapeHtml } from "../../utils/escapeHtml";
 import { withErrorBoundary } from "../error-boundary";
 import { useChartTheme, saveImageFeature } from "../../utils/chartTheme";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
-import { EmptyState, Panel, ToolbarButton, uiStyles } from "../ui";
+import { EmptyState, Notice, Panel, ToolbarButton, uiStyles } from "../ui";
 
 const formatZ = (value) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(3) : "";
@@ -38,33 +36,21 @@ const directionTone = (label) => {
 };
 
 const DeregulatedGenes = ({ data, multiDatasetData }) => {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
   const chart = useChartTheme();
-  const blacklistData = useSelector((state) => state.blacklist?.data);
-  const blacklistLoading = useSelector((state) => state.blacklist?.loading);
   const deregulatedSettings = useSelector((state) => state.settings?.deregulatedGenes);
+  const datasetList = useSelector((state) => state.settings?.core?.datasetList);
   const [activeTab, setActiveTab] = useState("table");
-  const [heatmapData, setHeatmapData] = useState(null);
-  // "ready" | "loading" | "error": what to say while there is no heatmap
-  const [heatmapStatus, setHeatmapStatus] = useState("ready");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailData, setDetailData] = useState({ gene: null, entries: [] });
   const [tableDataset, setTableDataset] = useState(null);
 
-  // Load blacklist data once
-  useEffect(() => {
-    if (!blacklistData && !blacklistLoading) {
-      dispatch(fetchBlacklistData());
-    }
-  }, [blacklistData, blacklistLoading, dispatch]);
-
   const explainer = [
-    "For each selected perturbation we collect the top N most up- and down-regulated genes (by z-score and your threshold).",
+    "For each selected perturbation we collect the top N most up- and down-regulated genes beyond the z threshold (scaled to each dataset's spread). A perturbed gene is not counted in its own profile.",
     "Perturbation Count: how many of the selected perturbations included this gene in their top lists.",
     "Frequency: Perturbation Count expressed as a percentage of all analyzed perturbations.",
-    "Direction uses your mode: Downstream = how perturbations change genes; Upstream = potential positive/negative regulators.",
-    "Avg Z-Score (or Avg Rank): average across all appearances for that gene.",
+    "Direction: Effects of these perturbations = how the perturbations change each gene; Perturbations that change these genes = whether a perturbation raises or lowers the listed genes.",
+    "Avg Z-Score: average over all appearances. Rows are ordered by count, then by the mean |z|.",
     multiDatasetData ? "Select 'Multi' in the dataset picker to see genes common across datasets." : null,
   ].filter(Boolean);
 
@@ -106,26 +92,46 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     return { sourceResults: null, tableDatasetLabel: "", showHeatmap: true };
   }, [tableDataset, multiDatasetData, data]);
 
-  // Table rows. Recomputed whenever the result, the blacklist data (loaded
-  // asynchronously) or the blacklist settings change, so the filter is always
-  // applied to what is on screen.
+  const shownMeta =
+    tableDataset && tableDataset !== "MULTI"
+      ? multiDatasetData?.datasets?.[tableDataset]?.metadata || data?.metadata
+      : data?.metadata || Object.values(multiDatasetData?.datasets || {})[0]?.metadata;
+  const resultMode = shownMeta?.direction_mode || deregulatedSettings?.directionMode || "downstream";
+  const isUpstream = resultMode === "upstream";
+  // Rows of a drug dataset (upstream) are drug labels: never sent to gene tools
+  const shownDatasetIds =
+    tableDataset === "MULTI" ? Object.keys(multiDatasetData?.datasets || {}) : [shownMeta?.dataset || tableDataset].filter(Boolean);
+  const involvesDrugs = shownDatasetIds.some((id) =>
+    isDrugDataset((datasetList || []).find((d) => d?.id === id))
+  );
+  const geneToolsAllowed = !isUpstream && !involvesDrugs;
+
+  // Warnings of the API: perturbations not found, datasets that failed
+  const warnings = useMemo(() => {
+    const lines = [];
+    const missing = shownMeta?.missing_perturbations;
+    if (Array.isArray(missing) && missing.length) {
+      lines.push(`Not found in ${shownMeta?.dataset || "this dataset"} and left out: ${missing.join(", ")}.`);
+    }
+    const errors = multiDatasetData?.metadata?.errors || data?.metadata?.errors;
+    if (errors && typeof errors === "object") {
+      Object.entries(errors).forEach(([ds, message]) => lines.push(`${ds}: ${message}`));
+    }
+    return lines;
+  }, [shownMeta, multiDatasetData, data]);
+
+  // Broad-effect perturbations / genes of the datasets on screen (loaded only
+  // while the filter is on). Rows are measured genes (effects of the
+  // perturbations) or perturbations (perturbations that change the genes).
+  const hideBroad = !!deregulatedSettings?.filterBlacklistEnabled;
+  const broad = useNonspecific(shownDatasetIds, hideBroad);
+
+  // Table rows, recomputed when the result, the broad-effect lists (loaded
+  // asynchronously) or the filter change.
   const tableData = useMemo(() => {
     if (!sourceResults) return [];
-
-    const filterEnabled = !!deregulatedSettings?.filterBlacklistEnabled;
-    const threshold = deregulatedSettings?.filterBlackListed ?? 0;
-
-    const passesBlacklist = (gene, avgZ) => {
-      if (!filterEnabled || !blacklistData) return true;
-      if (typeof avgZ !== "number" || Number.isNaN(avgZ)) return true;
-      if (avgZ < 0 && blacklistData.blackListDown && blacklistData.blackListDown[gene] !== undefined) {
-        return blacklistData.blackListDown[gene] <= threshold;
-      }
-      if (avgZ > 0 && blacklistData.blackListUp && blacklistData.blackListUp[gene] !== undefined) {
-        return blacklistData.blackListUp[gene] <= threshold;
-      }
-      return true;
-    };
+    const broadSet = isUpstream ? broad.perturbations : broad.genes;
+    const passesFilter = (label) => !hideBroad || !isBroad(label, broadSet);
 
     return sourceResults
       .map((gene, index) => {
@@ -141,13 +147,8 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
           datasetCount: gene.dataset_count || 0,
         };
       })
-      .filter((row) => passesBlacklist(row.gene, row.avgZScore));
-  }, [
-    sourceResults,
-    blacklistData,
-    deregulatedSettings?.filterBlacklistEnabled,
-    deregulatedSettings?.filterBlackListed,
-  ]);
+      .filter((row) => passesFilter(row.gene));
+  }, [sourceResults, broad, isUpstream, hideBroad]);
 
   // The heatmap tab does not exist for the multi-dataset aggregate.
   useEffect(() => {
@@ -156,88 +157,16 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     }
   }, [showHeatmap, activeTab]);
 
-  useEffect(() => {
-    // Set when the selection changes or the component unmounts, so a slow
-    // request for a previous dataset can never overwrite the current heatmap.
-    let cancelled = false;
-
-    // Process heatmap when a single dataset is selected
-    const loadHeatmap = async () => {
-      if (tableDataset === "MULTI" || !tableDataset) {
-        setHeatmapData(null);
-        return;
-      }
-
-      // If current single-dataset payload matches selection and has heatmap, reuse it
-      if (data?.metadata?.dataset === tableDataset && data?.heatmap_data) {
-        setHeatmapData(usableHeatmap(data.heatmap_data));
-        return;
-      }
-
-      // Do not keep showing another dataset's heatmap while loading
-      setHeatmapData(null);
-      setHeatmapStatus("ready");
-
-      // Try to fetch heatmap for selected dataset using existing metadata
-      const meta =
-        multiDatasetData?.datasets?.[tableDataset]?.metadata ||
-        data?.metadata;
-
-      const perturbations = meta?.perturbations_requested || [];
-      if (!perturbations.length) {
-        setHeatmapData(null);
-        return;
-      }
-
-      const payload = {
-        request: "calcDeregulatedGenes",
-        perturbation_list: perturbations.join(";"),
-        cell_line: tableDataset,
-        top_n_genes: meta?.top_n_genes || 500,
-        min_perturbations: meta?.min_perturbations_applied || meta?.min_perturbations || 2,
-        min_perturbations_type: meta?.min_perturbations_type || "number",
-        z_score_threshold: meta?.z_score_threshold ?? 0,
-        average_method: meta?.average_method || "zscore",
-        require_same_direction: meta?.require_same_direction ?? true,
-        direction_mode: meta?.direction_mode || "downstream",
-      };
-
-      setHeatmapStatus("loading");
-      try {
-        const response = await Axios.post(
-          `${SERVER_ADDRESS}/getData`,
-          { body: JSON.stringify(payload) },
-          { headers: { "ngrok-skip-browser-warning": "69420" } }
-        );
-        const { task_id } = response.data;
-        const taskResult = await waitForTaskCompletion(task_id, null, {
-          useWebSocket: true,
-          fallbackToPolling: true,
-          useVersionedEndpoint: false,
-        });
-        if (cancelled) return;
-        const parsed = typeof taskResult === "string" ? JSON.parse(taskResult) : taskResult;
-        setHeatmapData(usableHeatmap(parsed?.heatmap_data));
-        setHeatmapStatus("ready");
-      } catch (e) {
-        if (!cancelled) {
-          setHeatmapData(null);
-          setHeatmapStatus("error");
-        }
-      }
-    };
-
-    loadHeatmap();
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // The heatmap computed with the result of the dataset on screen
+  const heatmapData = useMemo(() => {
+    if (!tableDataset || tableDataset === "MULTI") return null;
+    const usable = (payload) =>
+      payload && payload.genes && payload.perturbations && payload.matrix ? payload : null;
+    const fromMulti = multiDatasetData?.datasets?.[tableDataset]?.heatmap_data;
+    if (fromMulti) return usable(fromMulti);
+    if (data?.metadata?.dataset === tableDataset || !multiDatasetData?.datasets) return usable(data?.heatmap_data);
+    return null;
   }, [data, multiDatasetData, tableDataset]);
-
-  // The heatmap payload, or null when it is unusable
-  const usableHeatmap = (payload) =>
-    payload && payload.genes && payload.perturbations && payload.matrix ? payload : null;
 
   // ECharts option of the heatmap; rebuilt when the theme changes
   const heatmapOption = useMemo(() => {
@@ -556,6 +485,14 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
         )}
       </div>
 
+      {warnings.length > 0 && (
+        <Notice kind="warning">
+          {warnings.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </Notice>
+      )}
+
       <div className={styles.tabBody}>
         {activeTab === "table" && (
           <div className={styles.tableContainer}>
@@ -578,7 +515,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
                         columns={tableColumns}
                         rows={() => table.getPrePaginationRowModel().rows.map((row) => row.original)}
                       />
-                      {signatureLists.up.length + signatureLists.down.length >= 3 && (
+                      {geneToolsAllowed && signatureLists.up.length + signatureLists.down.length >= 3 && (
                         <ToolbarButton
                           size="sm"
                           title={`Find transcription factors that switch these genes on or off (${Math.min(signatureLists.up.length, MAX_GENES_IN_ADDRESS)} up, ${Math.min(signatureLists.down.length, MAX_GENES_IN_ADDRESS)} down; of longer lists the genes shared by most perturbations)`}
@@ -597,7 +534,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
                     sx: { ...look.muiTableBodyRowProps.sx, cursor: 'pointer' },
                   })}
                 />
-                {enrichmentGeneLists && Object.keys(enrichmentGeneLists).length > 0 && (
+                {geneToolsAllowed && enrichmentGeneLists && Object.keys(enrichmentGeneLists).length > 0 && (
                   <div style={{ marginTop: "14px" }}>
                     <GeneSetEnrichmentTable genesets={enrichmentGeneLists} />
                   </div>
@@ -606,7 +543,15 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
             ) : (
               <EmptyState
                 title="No results available"
-                hint="No gene passed the thresholds. Lower the z-score threshold or the minimum number of perturbations in the sidebar."
+                hint={
+                  sourceResults && sourceResults.length > 0
+                    ? "Every row was hidden by the broad-effect filter (Advanced in the sidebar)."
+                    : tableDataset === "MULTI"
+                    ? `No gene passed in at least ${multiDatasetData?.metadata?.min_datasets ?? 2} datasets. Lower "Min datasets", the z threshold or the minimum number of perturbations.`
+                    : shownMeta && Array.isArray(shownMeta.perturbations_analyzed) && shownMeta.perturbations_analyzed.length === 0
+                    ? "None of the listed perturbations is in this dataset."
+                    : `No gene passed |z| ≥ ${shownMeta?.z_score_threshold_applied ?? shownMeta?.z_score_threshold ?? "?"} (this dataset's scale) in at least ${shownMeta?.min_perturbations_applied ?? "?"} perturbations${shownMeta?.require_same_direction ? " in the same direction" : ""}. Lower the z threshold or the minimum number of perturbations.`
+                }
               />
             )}
           </div>
@@ -629,13 +574,8 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
               />
             ) : (
               <EmptyState
-                title={
-                  heatmapStatus === "loading"
-                    ? "Computing the heatmap for this dataset…"
-                    : heatmapStatus === "error"
-                    ? "The heatmap for this dataset could not be computed. Try again or pick another dataset."
-                    : "No heatmap data available"
-                }
+                title="No heatmap data available"
+                hint="No gene passed the thresholds in this dataset."
               />
             )}
           </Panel>

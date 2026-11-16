@@ -31,3 +31,26 @@ div.edgeArea div[class*="labelLeft"] {
   margin-bottom: -2px;
   height: 35px;
 }
+
+.advanced {
+  margin-top: 8px;
+  border-top: 1px solid var(--gs-border);
+  padding-top: 6px;
+
+  > summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gs-muted);
+    padding: 4px 0;
+    user-select: none;
+  }
+
+  &[open] > summary {
+    color: var(--gs-text);
+  }
+}
+
+.advancedBody {
+  padding-top: 4px;
+}

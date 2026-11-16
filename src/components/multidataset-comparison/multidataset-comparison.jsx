@@ -23,7 +23,7 @@ import {
 import { GeneSetEnrichmentTable } from "../enrichment";
 import { withErrorBoundary } from "../error-boundary";
 import styles from "./multidataset-comparison.module.scss";
-import { EmptyState, ToolbarButton } from "../ui";
+import { EmptyState, Notice, ToolbarButton } from "../ui";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
 
 // Table look shared with the other result tables (no pagination: rows are virtualised)
@@ -47,7 +47,6 @@ const MultiDatasetComparison = ({ data }) => {
   const [minDatasets, setMinDatasets] = useState(1); // Filter: minimum datasets per gene
   const [rankOrder, setRankOrder] = useState('asc'); // 'asc' = lowest values get rank 1, 'desc' = highest values get rank 1
   const [selectedDatasets, setSelectedDatasets] = useState(new Set()); // Selected datasets for filtering
-  const [isDatasetDropdownOpen, setIsDatasetDropdownOpen] = useState(false); // Dropdown state
   
   // Enrichment tab state
   const [enrichmentTab, setEnrichmentTab] = useState({
@@ -67,7 +66,6 @@ const MultiDatasetComparison = ({ data }) => {
   // Use refs instead of state to avoid re-renders
   const currentTooltipRef = React.useRef(null);
   const tooltipTimeoutRef = React.useRef(null);
-  const dropdownRef = React.useRef(null);
   // Incremented on every hover start/end so a slow gene-info lookup cannot
   // show a tooltip for a cell the pointer has already left.
   const hoverTokenRef = React.useRef(0);
@@ -128,23 +126,6 @@ const MultiDatasetComparison = ({ data }) => {
   React.useEffect(() => {
     cleanupTooltip();
   }, [selectedMainTab, selectedSubTab]);
-
-  // Close dropdown when clicking outside
-  React.useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDatasetDropdownOpen(false);
-      }
-    };
-
-    if (isDatasetDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isDatasetDropdownOpen]);
 
   // Reset sub-tab when main tab changes - MUST be before conditional returns
   React.useEffect(() => {
@@ -304,14 +285,17 @@ const MultiDatasetComparison = ({ data }) => {
         datasetValues.sort((a, b) => a.value - b.value);
       }
       
-      // Assign ranks
+      // Rank as a percentile of the dataset ("top 2.5 %"): datasets measure
+      // different numbers of genes, so raw ranks are not comparable and their
+      // average would favour genes measured only in small datasets.
+      const n = datasetValues.length;
       datasetValues.forEach((item, index) => {
-        const rank = index + 1;
-        rankedData[item.gene][`${dataset}_rank`] = rank;
+        const percentile = ((index + 1) / n) * 100;
+        rankedData[item.gene][`${dataset}_rank`] = Math.round(percentile * 10) / 10;
       });
     });
     
-    // Calculate average ranks for each gene
+    // Average percentile of each gene over the datasets that measured it
     Object.keys(rankedData).forEach(gene => {
       const ranks = datasetColumns
         .map(dataset => rankedData[gene][`${dataset}_rank`])
@@ -529,7 +513,7 @@ const MultiDatasetComparison = ({ data }) => {
     
     // Add grouped header for dataset columns
     columns.push({
-      header: showRanks ? "Rank (Score)" : "Score",
+      header: showRanks ? "Top % (Score)" : "Score",
       columns: datasetCols,
       // Don't disable filters on the grouped header - filters should only appear on child columns
       // The grouped header itself doesn't need filter properties
@@ -542,7 +526,7 @@ const MultiDatasetComparison = ({ data }) => {
         header: "", // Empty header for parent column
         columns: [{
           accessorKey: showRanks ? "average_rank" : "average", 
-          header: showRanks ? "Avg Rank" : "Average",
+          header: showRanks ? "Avg top %" : "Average",
           size: 100,
           enableColumnActions: false, // Disable three dots menu
           ...numericColumn,
@@ -590,7 +574,7 @@ const MultiDatasetComparison = ({ data }) => {
           const rank = values[`${dataset}_rank`];
           const value = values[dataset];
           if (rank !== undefined && value !== undefined) {
-            row[`${dataset}_display`] = `${rank} (${typeof value === 'number' ? value.toFixed(3) : value})`;
+            row[`${dataset}_display`] = `${rank}% (${typeof value === 'number' ? value.toFixed(3) : value})`;
           } else {
             row[`${dataset}_display`] = '';
           }
@@ -768,6 +752,19 @@ const MultiDatasetComparison = ({ data }) => {
     };
   }, [columnFilters, globalFilter, tableData.data, handleTableDataChange]);
 
+  // Datasets that failed (`errors`) and correlations that could not be
+  // computed in a dataset (`warnings`: no precomputed table for the method,
+  // no target found), as the API reported them
+  const apiWarnings = useMemo(() => {
+    const lines = [];
+    const names = { pertCorr: "perturbation correlation", expCorr: "expression correlation" };
+    Object.entries(parsedData?.errors || {}).forEach(([ds, message]) => lines.push(`${ds}: ${message}`));
+    Object.entries(parsedData?.warnings || {}).forEach(([ds, parts]) => {
+      Object.entries(parts || {}).forEach(([key, message]) => lines.push(`${ds}, ${names[key] || key}: ${message}`));
+    });
+    return lines;
+  }, [parsedData]);
+
   const minDatasetOptions = useMemo(
     () => Array.from({ length: datasetFilterMax }, (_, idx) => idx + 1),
     [datasetFilterMax]
@@ -799,9 +796,13 @@ const MultiDatasetComparison = ({ data }) => {
 
   return (
     <div className={styles.container}>
-     
-
-      
+      {apiWarnings.length > 0 && (
+        <Notice kind="warning">
+          {apiWarnings.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </Notice>
+      )}
 
       <Tabs
         name="mainTabs"
@@ -853,73 +854,10 @@ const MultiDatasetComparison = ({ data }) => {
             </select> datasets.
           </Flex>
 
-          {/* Dataset Selection Controls */}
-          <Flex alignItems="center" gap="8px">
-            <Text size="small" style={{ whiteSpace: 'nowrap' }}>Datasets:</Text>
-            <div className={styles.datasetDropdown} ref={dropdownRef}>
-              <button
-                type="button"
-                className={styles.datasetDropdownButton}
-                onClick={() => setIsDatasetDropdownOpen(!isDatasetDropdownOpen)}
-              >
-                <span>
-                  {selectedDatasets.size === 0 
-                    ? 'Select datasets...' 
-                    : `${selectedDatasets.size} dataset${selectedDatasets.size > 1 ? 's' : ''} selected`
-                  }
-                </span>
-                <span className={`${styles.dropdownArrow} ${isDatasetDropdownOpen ? styles.open : ''}`}>
-                  ▼
-                </span>
-              </button>
-              
-              {isDatasetDropdownOpen && (
-                <div className={styles.datasetDropdownContent}>
-                  {parsedData?.datasets?.map(dataset => {
-                    const hasData = datasetsWithData.has(dataset);
-                    const isSelected = selectedDatasets.has(dataset);
-                    const datasetName = dataset === 'K562gwps' ? 'K562' : 
-                                       dataset === 'HCT116gwps' ? 'HCT116' : 
-                                       dataset === 'HEK293gwps' ? 'HEK293' : dataset;
-                    
-                    return (
-                      <label
-                        key={dataset}
-                        className={`${styles.datasetDropdownItem} ${!hasData ? styles.disabled : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          disabled={!hasData}
-                          onChange={(e) => {
-                            if (hasData) {
-                              const newSelected = new Set(selectedDatasets);
-                              if (e.target.checked) {
-                                newSelected.add(dataset);
-                              } else {
-                                newSelected.delete(dataset);
-                              }
-                              setSelectedDatasets(newSelected);
-                            }
-                          }}
-                          className={styles.checkbox}
-                        />
-                        <span className={`${styles.datasetLabel} ${!hasData ? styles.disabledText : ''}`}>
-                          {datasetName}
-                          {!hasData && ' (No Data)'}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </Flex>
-          
           {/* Toggle for showing ranks */}
           <Flex alignItems="center" gap="16px">
             <Flex alignItems="center" gap="8px">
-              <Text size="small">Rank based average:</Text>
+              <Text size="small" title="Each gene's position in each dataset as a percentage of the genes that dataset measured (top 1 % = among the strongest), averaged over the datasets">Percentile average:</Text>
               <Toggle
                 checked={showRanks}
                 onChange={(e) => setShowRanks(e.target.checked)}
@@ -929,7 +867,7 @@ const MultiDatasetComparison = ({ data }) => {
             {/* Rank order toggle - only show when ranks are enabled */}
             {showRanks && (
               <Flex alignItems="center" gap="8px">
-                <Text size="small">Rank order:</Text>
+                <Text size="small">Order:</Text>
                 <ToolbarButton
                   onClick={() => setRankOrder(rankOrder === 'asc' ? 'desc' : 'asc')}
                   title={rankOrder === 'asc' ? 'Click to change to: High → Low (1st = highest)' : 'Click to change to: Low → High (1st = lowest)'}
@@ -1014,7 +952,14 @@ const MultiDatasetComparison = ({ data }) => {
             )}
           </>
         ) : (
-          <EmptyState title="No data available for this combination" />
+          <EmptyState
+            title="No data available for this combination"
+            hint={
+              apiWarnings.length > 0
+                ? "See the warnings above for the datasets that could not be used."
+                : `${parsedData.gene} was not perturbed or not measured in the selected datasets for this view, or no gene passes the minimum number of datasets.`
+            }
+          />
         )}
       </Card>
 

@@ -379,11 +379,11 @@ test("gene signature: the table has the z against random gene sets and its q-val
   await expect(page.getByTestId("signature-significance-note")).toContainText("q is its false discovery rate over all perturbations");
   const table = page.locator("table").first();
   const names = await headers(table);
-  expect(names.filter((name) => /^(Gene|Effect|Score|Z-Score|z vs random sets|q)/.test(name)).map((name) => name.replace(/\s*\d.*$/, ""))).toEqual([
+  expect(names.filter((name) => /^(Gene|Effect|Score|Standardised score|z vs random sets|q)/.test(name)).map((name) => name.replace(/\s*\d.*$/, ""))).toEqual([
     "Gene",
     "Effect",
     "Score",
-    "Z-Score",
+    "Standardised score",
     "z vs random sets",
     "q",
   ]);
@@ -391,13 +391,13 @@ test("gene signature: the table has the z against random gene sets and its q-val
   const first = table.locator("tbody tr").first();
   await expect(first).toContainText("HSPA5");
   const cells = (await first.locator("td").allTextContents()).map((text) => text.trim());
-  expect(cells).toContain("30.42");
-  expect(cells).toContain("1.7e-199");
+  expect(cells).toContain("31.15");
+  expect(cells).toContain("2.8e-209");
 
   // both columns are in the exported table
   const lines = await csvLines(page, page.getByRole("button", { name: "CSV", exact: true }).first());
-  expect(lines[0]).toBe("Gene,Effect,Score,Z-Score,z vs random sets,q");
-  expect(lines.find((line) => line.startsWith("HSPA5,"))).toMatch(/^HSPA5,UP,15\.162,[\d.]+,30\.42,1\.66e-199$/);
+  expect(lines[0]).toBe("Gene,Effect,Score,Standardised score,z vs random sets,q");
+  expect(lines.find((line) => line.startsWith("HSPA5,"))).toMatch(/^HSPA5,UP,15\.884,[\d.]+,31\.15,2\.77e-209$/);
   expect(lines.length).toBeGreaterThan(9000);
 
   // two datasets: the multi-dataset table has the z of each dataset as the tooltip of its score,
@@ -412,12 +412,51 @@ test("gene signature: the table has the z against random gene sets and its q-val
   const multiFirst = multi.locator("tbody tr").first();
   await expect(multiFirst).toContainText("HSPA5");
   await expect(multiFirst.locator("td span[title]")).toHaveCount(2);
-  await expect(multiFirst.locator("td span[title]").first()).toHaveText("15.162");
-  await expect(multiFirst.locator("td span[title]").first()).toHaveAttribute("title", "z against random gene sets: 30.42");
+  await expect(multiFirst.locator("td span[title]").first()).toHaveText("15.884");
+  await expect(multiFirst.locator("td span[title]").first()).toHaveAttribute("title", "z against random gene sets: 31.15");
   const multiHeaders = (await headers(multi)).join(" | ");
   expect(multiHeaders).toContain("K562");
   expect(multiHeaders).toContain("HCT116");
   expect(multiHeaders).not.toMatch(/significance/i);
   await expect(multiFirst.locator("td").last()).toHaveText("2"); // two datasets, not three
+  expect(await errors()).toEqual([]);
+});
+
+test("deregulated genes: hiding broad-effect genes uses the list of the dataset on screen", async ({ page }) => {
+  const api = await mockApi(page);
+  const errors = watchErrors(page);
+  await page.goto("/deregulated-genes");
+  const run = page.locator('[data-tour="run"] button').first();
+  await expect(run).toBeVisible();
+  await page.waitForTimeout(800);
+  const dataset = page.getByText("K562 Whole Genome", { exact: true }).first();
+  if ((await dataset.count()) > 0) await dataset.click();
+  await page.locator('[data-tour="example"]').first().click();
+  const item = page.getByRole("menuitem").first();
+  if (await item.isVisible().catch(() => false)) await item.click();
+  await run.click();
+  await expect.poll(() => api.taskRequests).toContain("calcDeregulatedGenes");
+  await expect(page.locator("table").first()).toBeVisible();
+
+  const csv = page.getByRole("button", { name: "CSV", exact: true }).first();
+  // The filter is on by default: rows whose gene is broad in K562gwps (the list
+  // the API gives for the dataset on screen) are hidden.
+  await expect.poll(() => api.requests.filter((r) => r.includes("/api/v1/datasets/K562gwps/nonspecific")).length).toBeGreaterThan(0);
+  const broad = new Set(JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "nonspecific_K562gwps.json"), "utf-8")).genes);
+  const gene = (line) => line.split(",")[0].replace(/"/g, "").toUpperCase();
+  const filtered = await csvLines(page, csv);
+  expect(filtered.slice(1).some((line) => broad.has(gene(line)))).toBe(false);
+
+  // Switched off, every row is back, the broad genes among them
+  await page.locator("summary", { hasText: "Advanced" }).first().click();
+  const toggle = page.getByText("Hide broad-effect genes and perturbations", { exact: true });
+  await toggle.click();
+  await expect.poll(async () => (await csvLines(page, csv)).length).toBeGreaterThan(filtered.length);
+  const all = await csvLines(page, csv);
+  expect(all.some((line) => gene(line) === "RPS2")).toBe(true);
+  expect([all[0], ...all.slice(1).filter((line) => !broad.has(gene(line)))]).toEqual(filtered);
+
+  await toggle.click();
+  await expect.poll(async () => (await csvLines(page, csv)).length).toBe(filtered.length);
   expect(await errors()).toEqual([]);
 });

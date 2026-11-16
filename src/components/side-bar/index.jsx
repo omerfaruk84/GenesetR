@@ -11,18 +11,16 @@ import { SettingsSelector } from "./settings/settings-selector";
 import { runCalculation } from "../../store/results/index";
 import { ModulePathNames } from "../../store/results/enums";
 import { ROUTES } from "../../common/routes";
-import { coreSettingsChanged } from "../../store/settings/core-settings";
-import { CoreSettingsTypes } from "./settings/enums";
 import { ShareMenu } from "../share-menu";
+import { countGenes, normalizeSignatureFormula } from "../../store/api";
 import { isDrugDataset } from "../../utils/perturbationKind";
 import { useActiveDrugDatasets } from "../../utils/drugLabels";
 const SideBar = ({
   runCalculation,
   calcResults,
   coreSettings,
-  coreSettingsChanged,
   multidatasetComparisonSettings,
-  correlationSettings,
+  expressionAnalyzerSettings,
   geneRegulationCoreSettings,
   geneRegulationEnhancedSettings,
 }) => {
@@ -101,36 +99,28 @@ const SideBar = ({
     return buttonLabels[pathname] || buttonLabels.default;
   };
 
-  //To set runcalc button disabled or not
+  // Enable rules count genes the way the requests split them: any mix of new
+  // lines, spaces, commas and semicolons.
+  const perturbationCount = countGenes(coreSettings.peturbationList);
+  const hasSignature =
+    normalizeSignatureFormula(coreSettings.signatureFormula).length >= 2;
+  const hasExpressionGene =
+    String(expressionAnalyzerSettings?.selectedGene || "").trim().length > 0;
+
   let isDisabled = true;
-  
-  // For correlation, require both perturbation list and at least one selected dataset
-  const hasSelectedDatasets = correlationSettings?.selectedDatasets && 
-                               Array.isArray(correlationSettings.selectedDatasets) && 
-                               correlationSettings.selectedDatasets.length > 0;
-  
   if (
-    (isCorrelationRoute &&
-      coreSettings.peturbationList?.trim().split("\n").length > 1 &&
-      hasSelectedDatasets) ||
-    (pathname === ROUTES.DR &&
-      coreSettings.peturbationList?.trim().split("\n").length > 9) ||
+    (isCorrelationRoute && perturbationCount >= 2) ||
+    (pathname === ROUTES.DR && perturbationCount >= 10) ||
     (pathname === ROUTES.GENE_REGULATION &&
       geneRegulationCoreSettings?.selectedGene?.trim()?.length > 0) ||
     (pathname === ROUTES.GENE_REGULATION_ENHANCED &&
       geneRegulationEnhancedSettings?.selectedGene?.trim()?.length > 0 &&
       geneRegulationEnhancedSettings?.selectedExperiments?.length > 0) ||
-    (pathname === ROUTES.HEATMAP &&
-      (coreSettings.peturbationList?.trim().split("\n").length > 2 ||
-        coreSettings.targetGeneList?.trim().split("\n").length > 2)) ||
-    (pathname === ROUTES.PATHFINDER &&
-      coreSettings.peturbationList?.trim().split("\n").length > 1) ||
-    (pathname === ROUTES.GENESIGNATURE &&
-      coreSettings.targetGeneList?.length > 1) ||
-    (pathname === ROUTES.DEREGULATED_GENES &&
-      coreSettings.peturbationList?.trim().split("\n").filter(line => line.trim().length > 0).length > 0) ||
-    pathname === ROUTES.EXPRESSIONANALYZER ||
-    pathname === ROUTES.GENELISTCOMPARE ||
+    (pathname === ROUTES.HEATMAP && perturbationCount >= 2) ||
+    (pathname === ROUTES.PATHFINDER && perturbationCount >= 2) ||
+    (pathname === ROUTES.GENESIGNATURE && hasSignature) ||
+    (pathname === ROUTES.DEREGULATED_GENES && perturbationCount >= 1) ||
+    (pathname === ROUTES.EXPRESSIONANALYZER && hasExpressionGene) ||
     (pathname === ROUTES.MULTIDATASET_COMPARISON &&
       multidatasetComparisonSettings?.selectedGene?.trim()?.length > 0)
   )
@@ -142,15 +132,11 @@ const SideBar = ({
   const listNoun = isDrug && coreSettings.dataType === "pert" ? "drugs" : "genes";
   if (isDisabled && !isCalcRunning) {
     if (isCorrelationRoute) {
-      disabledReason = !hasSelectedDatasets
-        ? "Select at least one dataset"
-        : `Enter at least 2 ${listNoun}`;
+      disabledReason = `Enter at least 2 ${listNoun}`;
     } else if (pathname === ROUTES.DR) {
       disabledReason = `Enter at least 10 ${listNoun}`;
     } else if (pathname === ROUTES.HEATMAP) {
-      disabledReason = isDrug
-        ? "Enter at least 3 drugs or 3 genes"
-        : "Enter at least 3 genes in one of the lists";
+      disabledReason = `Enter at least 2 ${isDrug ? "drugs" : "perturbations"}`;
     } else if (pathname === ROUTES.PATHFINDER) {
       disabledReason = "Enter at least 2 genes";
     } else if (pathname === ROUTES.GENESIGNATURE) {
@@ -159,7 +145,8 @@ const SideBar = ({
       disabledReason = isDrug ? "Enter at least one drug" : "Enter at least one perturbation";
     } else if (
       pathname === ROUTES.MULTIDATASET_COMPARISON ||
-      pathname === ROUTES.GENE_REGULATION
+      pathname === ROUTES.GENE_REGULATION ||
+      pathname === ROUTES.EXPRESSIONANALYZER
     ) {
       disabledReason = "Select a gene";
     } else if (pathname === ROUTES.GENE_REGULATION_ENHANCED) {
@@ -190,10 +177,6 @@ const SideBar = ({
                   disabled={isCalcRunning || isDisabled}
                   onClick={() => {
                     runCalculation(pathname);
-                    coreSettingsChanged({
-                      settingName: CoreSettingsTypes.SHOW_HELP,
-                      newValue: false,
-                    });
                   }}
                 />
                </div>
@@ -239,14 +222,13 @@ const mapStateToProps = ({ calcResults, settings }) => ({
   calcResults,
   coreSettings: settings?.core ?? {},
   multidatasetComparisonSettings: settings?.multidatasetComparison ?? {},
-  correlationSettings: settings?.correlation ?? {},
+  expressionAnalyzerSettings: settings?.expressionanalyzer ?? {},
   geneRegulationCoreSettings: settings?.geneRegulationCore ?? {},
   geneRegulationEnhancedSettings: settings?.geneRegulationEnhanced ?? {},
 });
 
 const mapDispatchToProps = {
   runCalculation,
-  coreSettingsChanged,
 };
 
 const MainContainer = connect(mapStateToProps, mapDispatchToProps)(SideBar);

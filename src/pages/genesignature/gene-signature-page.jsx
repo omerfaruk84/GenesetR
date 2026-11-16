@@ -7,9 +7,8 @@ import VideoHelpPage from '../../components/video-help';
 import helpVideo from '../../common/videos/6.webm';
 import { ModuleIntro } from '../../components/ui';
 import { LoadingPage } from '../../components/loading-page';
+import { normalizeGeneSignatureFormula } from '../../store/results';
 
-const normalizeGeneSignatureFormula = (value = "") =>
-  (value || "").toString().replace(/\s+/g, "").toUpperCase();
 
 const normalizeDatasetIds = (datasets = []) => {
   if (!Array.isArray(datasets)) return [];
@@ -36,8 +35,6 @@ const GeneSignaturePage = ({
   genesignatureSimilarResults, 
   genesignatureMultiDatasetResults,
   genesignatureSimilarLoading, 
-  blacklistData, 
-  blacklistLoading,
   calcResults,
   coreSettings,
   genesignatureSettings,
@@ -45,7 +42,7 @@ const GeneSignaturePage = ({
 }) => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
 
-  const signature = (coreSettings?.targetGeneList || "").trim();
+  const signature = (coreSettings?.signatureFormula || "").trim();
   const formulaKey = normalizeGeneSignatureFormula(signature);
   const selectedDatasets = normalizeDatasetIds(genesignatureSettings?.selectedDatasets || []);
   const cacheForFormula = calcResults?.geneSignatureCache?.[formulaKey] || {};
@@ -113,8 +110,6 @@ const GeneSignaturePage = ({
           similarData={genesignatureSimilarResults} 
           multiDatasetData={genesignatureMultiDatasetResults}
           similarLoading={genesignatureSimilarLoading}
-          blacklistData={blacklistData} 
-          blacklistLoading={blacklistLoading} 
         />
         ) : (
             <div>  
@@ -135,13 +130,11 @@ const GeneSignaturePage = ({
 
 
 
-const mapStateToProps = ({ calcResults, blacklist, settings }, { path }) => ({
+const mapStateToProps = ({ calcResults, settings }, { path }) => ({
   geneRegulationResults: calcResults?.[ModulePathNames?.[path]]?.result ?? null,
   genesignatureSimilarResults: calcResults?.genesignatureSimilarGraph?.result ?? null,
   genesignatureMultiDatasetResults: calcResults?.genesignatureMultiDataset?.result ?? null,
   genesignatureSimilarLoading: calcResults?.genesignatureSimilarGraph?.running ?? false,
-  blacklistData: blacklist?.data,
-  blacklistLoading: blacklist?.loading,
   calcResults,
   coreSettings: settings?.core ?? {},
   genesignatureSettings: settings?.genesignature ?? {},

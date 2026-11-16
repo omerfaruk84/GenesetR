@@ -1,13 +1,10 @@
-import React, { useCallback, useRef, useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import { connect } from "react-redux";
 import {
   Field,
   Select,
-  CheckBox,
-  Flex,
   Button,
   Spacer,
-  Text,
 } from "@oliasoft-open-source/react-ui-library";
 import { coreSettingsChanged } from "../../../store/settings/core-settings";
 import { CoreSettingsTypes } from "./enums";
@@ -16,6 +13,7 @@ import { Genelist } from "../../genelist/index";
 import { DatasetSelector } from "../../dataset-selector";
 import { ROUTES } from "../../../common/routes";
 import { isDrugDataset, perturbationTitle } from "../../../utils/perturbationKind";
+import { MIN_TARGET_GENES } from "../../../store/api";
 
 const CoreSettings = ({
   coreSettings,
@@ -43,11 +41,11 @@ const CoreSettings = ({
   const isDrug = isDrugDataset(coreSettings?.cellLine);
   const dataTypeOptions = [
     {
-      label: isDrug ? "Drug" : "Perturbation",
+      label: isDrug ? "Drugs" : "Perturbations",
       value: "pert",
     },
     {
-      label: "Gene Expression",
+      label: "Measured genes",
       value: "genes",
     },
   ];
@@ -62,59 +60,54 @@ const CoreSettings = ({
     },
   ];
 
-  let helpText1 =
-    "Please enter a minimum of 2 targets (seperated by comma, new line, space, or semicolon) to perform correlation analysis";
-  let helpText2 =
-    "Please enter a minimum of 20 genes (seperated by comma, new line, space, or semicolon) to perform correlation analysis based on a specific subset of detected genes. If the field is left empty or fewer than 20 genes are entered, the analysis will be performed using all detected genes.";
+  // Help texts and list titles per page. Lists accept any mix of new lines,
+  // spaces, commas and semicolons.
+  const SEP = "Separate entries by new lines, spaces, commas or semicolons.";
+  // "Measured genes" mode only exists on the pages that show the switch
+  const byGenes = showdataTypeOptions && coreSettings?.dataType !== "pert";
+  const subsetHelp = (what) =>
+    `Optional. Restrict the profiles to these ${what} (at least ${MIN_TARGET_GENES}; shorter lists are ignored and all ${what} are used). ${SEP}`;
+  let helpText1 = `${SEP}`;
+  let helpText2 = `${SEP}`;
+  perturbationListTitle = byGenes ? "Genes" : "Perturbations";
+  geneListTitle = byGenes ? "Perturbations" : "Genes";
 
-  if (coreSettings?.dataType === "pert" || source === "HEATMAP") {
-    perturbationListTitle = "Perturbations";
-    geneListTitle = "Genes";
-  } else {
-    perturbationListTitle = "Genes";
-    geneListTitle = "Perturbations";
-  }
-
-  if (source === "DR") {
-    helpText1 = helpText1.replace("correlation", "dimensionality reduction");
-    helpText1 = helpText1.replace("2 targets", "10 targets");
-    helpText2 = helpText2.replace("correlation", "dimensionality reduction");
+  if (source === "CORR" || source === "DR") {
+    const minimum = source === "DR" ? 10 : 2;
+    helpText1 = byGenes
+      ? `Measured genes to compare by their response to the perturbations (at least ${minimum}). ${SEP}`
+      : `Perturbations to compare by their effect on gene expression (at least ${minimum}). ${SEP}`;
+    helpText2 = subsetHelp(byGenes ? "perturbations" : "measured genes");
+  } else if (source === "HEATMAP") {
+    helpText1 = `Perturbations shown as rows (at least 2). ${SEP}`;
+    helpText2 = `Optional. Measured genes shown as columns; when empty, the perturbed genes themselves are shown. ${SEP}`;
   } else if (isGeneSignature) {
     helpText2 =
-      "Please input your gene signature, designating each gene by a plus (+) or minus (-) symbol.";
+      "Your gene signature: genes joined by + (up) or - (down), for example ATF4+DDIT3-MYC.";
     geneListTitle = "Gene Signature";
   } else if (source === "PATHFINDER") {
-    helpText1 =
-      "Please enter a minimum of 2 downregulated genes (or genes from a CRISPR screen for instance) seperated by comma, new line, space, or semicolon. More than 200 genes may stall your browser.";
-    helpText2 =
-      "[OPTIONAL] Please enter upregulated genes seperated by comma, new line, space, or semicolon. More than 200 genes may stall your browser.";
+    helpText1 = `Genes whose knock-down starts the search, e.g. hits of a CRISPR screen (at least 2). ${SEP}`;
+    helpText2 = `Optional. Genes that go up; they are only reached as targets, never perturbed. ${SEP}`;
     perturbationListTitle = "Downregulated Genes";
     geneListTitle = "Upregulated Genes";
-  } else if (source === "") {
-    helpText1 =
-      "Please enter the target genes seperated by comma, new line, space, or semicolon.";
-    helpText2 =
-      "Please enter the genes seperated by comma, new line, space, or semicolon.";
-  }
-
-  if (coreSettings?.dataType !== "pert") {
-    helpText1 = helpText1.replace("targets", "genes");
-    helpText1 = helpText1.replace("genes", "targets");
-    helpText2 = helpText2.replaceAll("detected genes", "perturbations");
+  } else {
+    helpText1 = `The list to analyse. ${SEP}`;
   }
 
   // Drug datasets: the perturbations are drugs (the measured genes stay genes)
   if (isDrug) {
     const drugsTitle = perturbationTitle(coreSettings.cellLine);
+    const toDrugs = (text) =>
+      text.replace(/Perturbations/g, "Drugs").replace(/perturbations/g, "drugs");
     if (perturbationListTitle === "Perturbations") {
       perturbationListTitle = drugsTitle;
       helpText1 =
-        helpText1.replace("the target genes", "drugs").replace("targets", "drugs") +
+        toDrugs(helpText1) +
         " Use the search box above the list to find a drug by name, target or mechanism.";
     }
     if (geneListTitle === "Perturbations") {
       geneListTitle = drugsTitle;
-      helpText2 = helpText2.replaceAll("perturbations", "drugs");
+      helpText2 = toDrugs(helpText2);
     }
   }
 
@@ -136,20 +129,17 @@ const CoreSettings = ({
     [coreSettingsChanged]
   );
 
+  // The Gene Signature page edits its formula; the other pages a gene list
+  const secondField = isGeneSignature ? CoreSettingsTypes.SIGNATURE_FORMULA : CoreSettingsTypes.TARGET_LIST;
   const setGeneList = useCallback(
     (value) => {
       coreSettingsChanged({
-        settingName: CoreSettingsTypes.TARGET_LIST,
+        settingName: secondField,
         newValue: value,
       });
     },
-    [coreSettingsChanged]
+    [coreSettingsChanged, secondField]
   );
-  var isMixscape = coreSettings?.cellLine.isMixscape;
-  useEffect(() => {
-    isMixscape = coreSettings?.cellLine.isMixscape;
-  }, [coreSettings?.cellLine.isMixscape]);
-
   var graphData = undefined;
   if (coreSettings?.currentModule === "tsne") graphData = tsneResults;
   else if (coreSettings?.currentModule === "umap") graphData = umapResults;
@@ -203,6 +193,9 @@ const CoreSettings = ({
             }}
             small
           />
+          <div style={{ fontSize: 12, color: "var(--gs-muted)", marginTop: 4 }}>
+            Adds the coordinates as a temporary dataset for 24 hours, to analyse them with the other modules.
+          </div>
           <Spacer height={10} />
         </>
       ) : (
@@ -215,10 +208,10 @@ const CoreSettings = ({
         }}
       >
         <Field
-          label="Data Type"
+          label="Compare"
           labelLeft
           labelWidth="80px"
-          helpText="Datatype that analyzes will be performed on."
+          helpText="Perturbations: compare perturbations by the genes they change. Measured genes: compare genes by how the perturbations change them."
         >
           <Select
             onChange={({ target: { value } }) =>
@@ -232,56 +225,6 @@ const CoreSettings = ({
             value={coreSettings?.dataType}
           />
         </Field>
-      </div>
-      <div
-        style={{
-          display: isMixscape === true ? "block" : "none",
-        }}
-      >
-        <Flex gap="35px" marginBottom="10px">
-          <Field
-            labelLeft
-            label="Perturbed Cells"
-            helpText="Mean experssion based on cells identified as perturbed in Mixscape analyses (GeneSymbol_P)."
-          >
-            <CheckBox
-              disabled={true}
-              small
-              onChange={({ target: { checked } }) =>
-                coreSettingsChanged({
-                  settingName: CoreSettingsTypes.MIXSCAPE_PERTURBED,
-                  newValue: checked,
-                })
-              }
-              checked={coreSettings?.mixscapePerturbed}
-            />
-          </Field>
-          <Field
-            labelLeft
-            label="All Cells"
-            helpText="Mean experssion based on all cells (GeneSymbol_All)."
-          >
-            <CheckBox
-              small
-              disabled={true}
-              onChange={({ target: { checked } }) =>
-                coreSettingsChanged({
-                  settingName: CoreSettingsTypes.MIXSCAPE_ALL,
-                  newValue: checked,
-                })
-              }
-              checked={coreSettings?.mixscapeAll}
-            />
-          </Field>
-        </Flex>
-        <div style={{ display: "flex", justifyContent: "center" }}>
-          <Text warning center>
-            Some of the datasets were anlyzed using Mixscape method. In these
-            datasets, cells are grouped as either "_P" (pertubed) or "_All" (all
-            cells whether identifed perturbed or not). Check boxes above are
-            currently disabled, but will be enabled in the near future.
-          </Text>
-        </div>
       </div>
       <div
         style={{ display: showPerturbationList === true ? "block" : "none" }}
@@ -299,7 +242,7 @@ const CoreSettings = ({
           textTooltip={helpText2}
           listTitle={geneListTitle}
           setPerturbationList={setGeneList}
-          field={CoreSettingsTypes.TARGET_LIST}
+          field={secondField}
           isPerturbationList={!firstListHoldsPerturbations}
           isGeneSignature={isGeneSignature}
         />
@@ -331,7 +274,6 @@ const CoreSettings = ({
 
 const mapStateToProps = ({ settings, calcResults }) => ({
   coreSettings: settings?.core ?? {},
-  currentGraph: calcResults?.currentGraph ?? null,
   tsneResults: calcResults?.["tsneGraph"]?.result ?? null,
   mdeResults: calcResults?.["mdeGraph"]?.result ?? null,
   pcaResults: calcResults?.["pcaGraph"]?.result ?? null,

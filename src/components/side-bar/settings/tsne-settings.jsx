@@ -4,6 +4,7 @@ import { Field, Select, Slider } from "@oliasoft-open-source/react-ui-library";
 import { tsneSettingsChanged } from "../../../store/settings/tsne-settings";
 import { TsneSettingsTypes } from "./enums";
 import styles from "./settings.module.scss";
+import { AdvancedSection } from "./advanced-section";
 
 const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
   const tsneMetricOptions = [
@@ -19,23 +20,6 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
 
   return (
     <>
-      <Field label="Dimesion Count" helpText="Number of dimensions in the output embedding. Higher values preserve more information but may be harder to visualize (2-3 dimensions recommended for visualization).">
-        <div className={styles.inputRange}>
-          <Slider
-            label={tsneSettings?.numcomponents}
-            max={Math.min(200, coreSettings.cellLine.geneCount)}
-            min={3}
-            value={tsneSettings?.numcomponents}
-            onChange={({ target: { value } }) =>
-              tsneSettingsChanged({
-                settingName: TsneSettingsTypes.NUMBER_OF_COMPONENTS,
-                newValue: value,
-              })
-            }
-          />
-        </div>
-      </Field>
-
       <Field label="Distance Metric" helpText="Method for calculating distances between data points. Euclidean works well for most cases, while correlation is useful for gene expression data.">
         <Select
           onChange={({ target: { value } }) =>
@@ -66,21 +50,21 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
         </div>
       </Field>
 
-      <Field label="Learning Rate" helpText="Step size for gradient descent optimization. Higher values may cause instability, lower values slow convergence. Typical range: 10-1000.">
-        <div className={styles.inputRange}>
-          <Slider
-            label={tsneSettings?.learning_rate}
-            max={1000}
-            min={10}
-            value={tsneSettings?.learning_rate}
-            onChange={({ target: { value } }) =>
-              tsneSettingsChanged({
-                settingName: TsneSettingsTypes.LEARNING_RATE,
-                newValue: value,
-              })
-            }
-          />
-        </div>
+      <AdvancedSection>
+      <Field label="Learning Rate" helpText="Step size of the optimisation. Automatic (sample count / 12) suits most data.">
+        <Select
+          onChange={({ target: { value } }) =>
+            tsneSettingsChanged({
+              settingName: TsneSettingsTypes.LEARNING_RATE,
+              newValue: value === "auto" ? "auto" : Number(value),
+            })
+          }
+          options={[
+            { label: "Automatic", value: "auto" },
+            ...[50, 100, 200, 500, 1000].map((v) => ({ label: String(v), value: v })),
+          ]}
+          value={tsneSettings?.learning_rate ?? "auto"}
+        />
       </Field>
 
       <Field label="Number Of Iterations" helpText="Maximum number of optimization iterations. More iterations may improve quality but increase computation time. Typical range: 1000-5000.">
@@ -99,7 +83,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
           />
         </div>
       </Field>
-      <Field label="Early Exaggeration %">
+      <Field label="Early Exaggeration" helpText="How strongly clusters are pulled apart in the first iterations (factor; default 12).">
         <div className={styles.inputRange}>
           <Slider
             label={tsneSettings?.earlyExaggeration}
@@ -115,6 +99,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
           />
         </div>
       </Field>
+      </AdvancedSection>
     </>
   );
 };

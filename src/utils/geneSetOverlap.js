@@ -11,14 +11,24 @@ import { parseGeneFormula } from "./geneFormula";
 /** Default size of the gene universe (approximate number of protein-coding genes). */
 export const DEFAULT_BACKGROUND = 20000;
 
-/** Unique upper-case symbols of a saved list (array, newline list or formula). */
+/**
+ * Unique upper-case symbols of a saved list (array, newline list or formula).
+ *
+ * Only text with a "+" is read as a signature formula: hyphens are part of many
+ * labels (HLA-A, NKX2-1, drug ids such as R-VERAPAMIL-HYDROCHLORIDE-0.5UM)
+ * and must not split them.
+ */
 export const listGenes = (genes) => {
   const text = Array.isArray(genes) ? genes.join("\n") : String(genes || "");
   if (!text.trim()) return [];
+  const isFormula = !Array.isArray(genes) && text.includes("+");
+  const terms = isFormula
+    ? parseGeneFormula(text).map((term) => term.gene)
+    : text.split(/[\s,;]+/).map((token) => token.replace(/^[+-]/, ""));
   const seen = new Set();
   const out = [];
-  parseGeneFormula(text).forEach((term) => {
-    const symbol = String(term.gene || "").trim().toUpperCase();
+  terms.forEach((term) => {
+    const symbol = String(term || "").trim().toUpperCase();
     if (symbol && !seen.has(symbol)) {
       seen.add(symbol);
       out.push(symbol);

@@ -34,7 +34,7 @@ import { AskPage } from "../../pages/ask/ask-page";
 import { PermalinkPage } from "../../pages/permalink/permalink-page";
 import { UrlStateSync } from "../url-state-sync";
 import { Tour } from "../tour";
-import { ResultBadges } from "../result-badges";
+import { ResultBadges, RunError } from "../result-badges";
 
 // A rendering error in one page must not blank the whole application: the
 // page area shows an error box with "Try again", the navigation keeps working,
@@ -55,6 +55,7 @@ const SideBarLayout = () => (
     <div className={styles.flexContainer}>
       <SideBar />
       <div className={styles.routeContent}>
+        <RunError />
         <ResultBadges />
         <PageBoundary>
           <Outlet />

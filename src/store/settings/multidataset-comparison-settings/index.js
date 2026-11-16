@@ -4,6 +4,8 @@ const initialState = {
   selectedGene: "",
   corrType: "pearson",
   targetList: "",
+  // Datasets to compare; empty means every whole-genome screen
+  selectedDatasets: [],
 };
 
 export const multidatasetComparisonSettingsSlice = createSlice({

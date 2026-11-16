@@ -5,12 +5,14 @@ import {
   Field,
   Select,
   TextArea,
+  CheckBox,
 } from "@oliasoft-open-source/react-ui-library";
 import { multidatasetComparisonSettingsChanged } from "../../../store/settings/multidataset-comparison-settings";
 import { get } from "../../../store/safeIdb";
 import { MultiDatasetComparisonSettingsTypes } from "./enums";
 import { useLocation } from "react-router-dom";
 import { ROUTES } from "../../../common/routes";
+import { MIN_TARGET_GENES, comparisonDatasetIds } from "../../../store/api";
 
 const MultiDatasetComparisonSettings = ({
   multidatasetComparisonSettings,
@@ -26,10 +28,6 @@ const MultiDatasetComparisonSettings = ({
     {
       label: "Spearman",
       value: "spearman",
-    },
-    {
-      label: "Kendall",
-      value: "kendall",
     },
   ];
   
@@ -49,8 +47,9 @@ const MultiDatasetComparisonSettings = ({
         }
 
         // Get genes from all whole genome datasets
+        // The compared screens: merged datasets (intersect, Union) only repeat them
         const wholeGenomeDatasets = coreSettings.datasetList
-          .filter(dataset => dataset.isWholeGenome)
+          .filter(dataset => dataset.isWholeGenome && !dataset.derived)
           .map(dataset => dataset.id);
         
         if (wholeGenomeDatasets.length === 0) {
@@ -107,7 +106,7 @@ const MultiDatasetComparisonSettings = ({
 
   return (
     <>
-      <Field label="Gene Selection" labelLeft labelWidth="130px" helpText="Select a gene to compare across all whole genome datasets">
+      <Field label="Gene Selection" labelLeft labelWidth="130px" helpText="A gene to compare across the whole-genome screens (merged datasets such as intersect and Union are left out, so no screen counts twice)">
         <Select
           value={multidatasetComparisonSettings?.selectedGene}
           isSearchable
@@ -122,7 +121,33 @@ const MultiDatasetComparisonSettings = ({
         />
       </Field>
 
-      <Field label="Correlation Type" labelLeft labelWidth="130px" helpText="Select the correlation algorithm for analysis">
+      <Field
+        label="Datasets"
+        helpText="The whole-genome screens to compare (merged datasets are left out, so no screen counts twice). None ticked: all of them. Applied when you run the comparison."
+      >
+        <div>
+          {comparisonDatasetIds(coreSettings?.datasetList).map((id) => {
+            const dataset = (coreSettings?.datasetList || []).find((d) => d.id === id);
+            const selected = multidatasetComparisonSettings?.selectedDatasets || [];
+            return (
+              <CheckBox
+                key={id}
+                small
+                label={dataset?.name || id}
+                checked={selected.includes(id)}
+                onChange={({ target: { checked } }) =>
+                  multidatasetComparisonSettingsChanged({
+                    settingName: MultiDatasetComparisonSettingsTypes.SELECTED_DATASETS,
+                    newValue: checked ? [...selected.filter((d) => d !== id), id] : selected.filter((d) => d !== id),
+                  })
+                }
+              />
+            );
+          })}
+        </div>
+      </Field>
+
+      <Field label="Correlation Type" labelLeft labelWidth="130px" helpText="Pearson measures a linear relationship and is sensitive to outliers; Spearman works on ranks.">
         <Select
           value={multidatasetComparisonSettings?.corrType}
           placeholder="Select correlation type..."
@@ -136,10 +161,10 @@ const MultiDatasetComparisonSettings = ({
         />
       </Field>
 
-      <Field label="Target Gene List" labelLeft labelWidth="130px" helpText="Optional: Enter specific genes to compare (leave empty for all genes)">
+      <Field label="Target Gene List" labelLeft labelWidth="130px" helpText={`Optional: restricts the correlations to these genes (perturbation correlation: profiles over these genes; expression correlation: responses to the knock-downs of these genes). With fewer than ${MIN_TARGET_GENES} genes found the list is ignored and the precomputed genome-wide correlations are used. Upstream and downstream effects are not affected.`}>
         <TextArea
           value={multidatasetComparisonSettings?.targetList}
-          placeholder="Enter genes separated by new lines..."
+          placeholder={`At least ${MIN_TARGET_GENES} genes, one per line`}
           rows={6}
           onChange={(e) => {
             multidatasetComparisonSettingsChanged({

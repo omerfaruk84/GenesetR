@@ -44,9 +44,8 @@ import { withErrorBoundary } from "../error-boundary";
 import { ModulePathNames } from "../../store/results/enums";
 import { LoadingPage } from "../loading-page";
 import { runCalculation } from "../../store/results";
-import { coreSettingsChanged } from "../../store/settings/core-settings";
-import { CoreSettingsTypes } from "../side-bar/settings/enums";
 import { fetchCellCycleComparisonV2 } from "../../store/api/v2";
+import { isBroad, useNonspecific } from "../../utils/nonspecific";
 
 // Export buttons of the cell-cycle charts (the main scatter has its own)
 const cellCycleToolbox = (p) => ({
@@ -177,11 +176,15 @@ const ExpressionAnalyzer = ({
   expressionanalyzerSettings,
   data,
   calcResults,
-  coreSettingsChanged,
-  blacklistData,
-  blacklistLoading,
+  resultParams,
 }) => {
   const chart = useChartTheme();
+  // Dataset and gene the shown result was computed for (the sidebar may have
+  // changed since); before the first result, the sidebar's.
+  const shownDataset = resultParams?.datasetId || coreSettings?.cellLine?.id;
+  const shownGene = resultParams?.gene || expressionanalyzerSettings?.selectedGene;
+  const shownIsGain =
+    (coreSettings?.datasetList || []).find((d) => d?.id === shownDataset)?.perturbationEffect === "gain";
   const [selectedView, setSelectedView] = useState(0);
   const [options, setOptions] = useState({});
   const [pointData, setPointData] = useState([]);
@@ -268,18 +271,14 @@ const ExpressionAnalyzer = ({
 
   useEffect(() => {
     runCalculation(pathname);
-    coreSettingsChanged({
-      settingName: CoreSettingsTypes.SHOW_HELP,
-      newValue: false,
-    });
-  }, [coreSettings.cellLine.id, runCalculation, pathname, coreSettingsChanged]);
+  }, [coreSettings.cellLine.id, runCalculation, pathname]);
 
   useEffect(() => {
     let cancelled = false;
 
     const loadCellCycle = async () => {
-      const target = expressionanalyzerSettings?.selectedGene;
-      const datasetKey = coreSettings?.cellLine?.id;
+      const target = shownGene;
+      const datasetKey = shownDataset;
 
       if (!target || !datasetKey) {
         setCellCycleData(null);
@@ -317,7 +316,7 @@ const ExpressionAnalyzer = ({
     return () => {
       cancelled = true;
     };
-  }, [coreSettings?.cellLine?.id, expressionanalyzerSettings?.selectedGene]);
+  }, [shownDataset, shownGene]);
 
   useEffect(() => {
     setisRunning(
@@ -578,12 +577,21 @@ const ExpressionAnalyzer = ({
     return { min, binSize, bins, pointDistribution, data };
   }
 
+  // Parts of the result the API could not compute (`errors`: pertCorr, expCorr)
+  // Broad-effect perturbations / genes of this dataset, loaded while the filter is on
+  const broad = useNonspecific([shownDataset], !!expressionanalyzerSettings?.filter);
+  const blacklistLoading = broad.loading;
+
+  const apiWarnings = useMemo(() => {
+    const names = { pertCorr: "Perturbation correlation", expCorr: "Expression correlation" };
+    return Object.entries(data?.errors || {}).map(([key, message]) => `${names[key] || key}: ${message}`);
+  }, [data]);
+
   // Memoize expensive calculations
   const processedData = useMemo(() => {
     debugLog('ExpressionAnalyzer - Processing data:', {
       hasData: !!data,
-      hasBlacklistData: !!blacklistData,
-      blacklistLoading,
+      broadLoading: blacklistLoading,
       selectedTab: selectedTab.value,
       selectedInnerTab: selectedInnerTab.value,
       downstream: !!downstream,
@@ -661,24 +669,17 @@ const ExpressionAnalyzer = ({
 
     var result = calculateDataDistribution(zScores, binSize);
     
+    // Rows of the Downstream and Expression correlation tabs are measured
+    // genes, those of the Upstream and Perturbation correlation tabs are
+    // perturbations: each has its own broad-effect list (per dataset).
+    const rowsAreGenes =
+      (selectedTab.value === 0 && selectedInnerTab.value === 0) ||
+      (selectedTab.value === 1 && selectedInnerTab.value === 1);
+    const broadSet = rowsAreGenes ? broad.genes : broad.perturbations;
+    const hiddenAsBroad = (label) => !!expressionanalyzerSettings.filter && isBroad(label, broadSet);
+
     for (let i = 0; i < xValues.length; i++) {
-      if (
-        expressionanalyzerSettings.filter &&
-        blacklistData &&
-        xValues[i] < 0 &&
-        blacklistData.blackListDown?.[labels[i]] !== undefined &&
-        blacklistData.blackListDown[labels[i]] >
-          expressionanalyzerSettings.filterBlackListed
-      )
-        continue;
-      else if (
-        expressionanalyzerSettings.filter &&
-        blacklistData &&
-        xValues[i] > 0 &&
-        blacklistData.blackListUp?.[labels[i]] !== undefined &&
-        blacklistData.blackListUp[labels[i]] > expressionanalyzerSettings.filterBlackListed
-      )
-        continue;
+      if (hiddenAsBroad(labels[i], xValues[i])) continue;
 
       const highlighted = isHighlighted(labels[i]);
 
@@ -846,8 +847,7 @@ const ExpressionAnalyzer = ({
     pertCorr,
     expCorr,
     selectedProbe,
-    blacklistData,
-    blacklistLoading,
+    broad,
   ]);
 
   useEffect(() => {
@@ -1323,8 +1323,8 @@ const ExpressionAnalyzer = ({
           <Panel
             title="Cell-cycle impact"
             subtitle={[
-              coreSettings?.cellLine?.id ? `Dataset: ${coreSettings.cellLine.id}` : "",
-              expressionanalyzerSettings?.selectedGene ? `Perturbation: ${expressionanalyzerSettings.selectedGene}` : "",
+              shownDataset ? `Dataset: ${shownDataset}` : "",
+              shownGene ? `Perturbation: ${shownGene}` : "",
               cellCycleData?.control?.gene_target ? `Control: ${cellCycleData.control.gene_target}` : "",
             ].filter(Boolean).join(" · ")}
             actions={
@@ -1524,35 +1524,35 @@ const ExpressionAnalyzer = ({
               {selectedInnerTab.value === 1 && selectedTab.value === 0 && (
                 <>
                   Which perturbations show similar effects to
-                  {coreSettings.cellLine.id === "TFAtlas"
+                  {shownIsGain
                     ? " overexpression "
                     : " perturbation "}
                   of
-                  {" " + expressionanalyzerSettings.selectedGene}?
+                  {" " + shownGene}?
                 </>
               )}
               {selectedInnerTab.value === 0 && selectedTab.value === 0 && (
                 <>
                   Which genes are up or down regulated upon
-                  {coreSettings.cellLine.id === "TFAtlas"
+                  {shownIsGain
                     ? " overexpression "
                     : " perturbation "}
                   of
-                  {" " + expressionanalyzerSettings.selectedGene}?
+                  {" " + shownGene}?
                 </>
               )}
               {selectedInnerTab.value === 0 && selectedTab.value === 1 && (
                 <>
-                  {coreSettings.cellLine.id === "TFAtlas"
+                  {shownIsGain
                     ? "Overexpression"
                     : "Perturbation"}{" "}
                   of which{" "}
-                  {coreSettings.cellLine.id === "TFAtlas"
+                  {shownIsGain
                     ? "transcription factors"
                     : "genes"}{" "}
                   up or down regulate
                   {" " +
-                    expressionanalyzerSettings.selectedGene +
+                    shownGene +
                     " expression"}
                   ?
                 </>
@@ -1561,7 +1561,7 @@ const ExpressionAnalyzer = ({
                 <>
                   Expression of which genes show similar pattern to
                   {" " +
-                    expressionanalyzerSettings.selectedGene +
+                    shownGene +
                     " expression upon perturbation of genome?"}
                 </>
               )}
@@ -1585,8 +1585,15 @@ const ExpressionAnalyzer = ({
               />
               <PlotHelp kind="expressionAnalyzer" />
             </Toolbar>
+            {apiWarnings.length > 0 && (
+              <Notice kind="warning">
+                {apiWarnings.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </Notice>
+            )}
             {blacklistLoading && (
-              <Notice kind="info">Loading blacklist data for filtering...</Notice>
+              <Notice kind="info">Loading the broad-effect genes of this dataset…</Notice>
             )}
             {keyedData && selectedView === 1 && (
               <>
@@ -1636,7 +1643,13 @@ const ExpressionAnalyzer = ({
                 ) : (
                   <EmptyState
                     title="Nothing to plot here"
-                    hint="This result has no values for the selected tab. Try another tab, gene or dataset."
+                    hint={
+                      apiWarnings.length > 0
+                        ? "This tab could not be computed; the warning above says why. Try another tab, gene, correlation method or dataset."
+                        : selectedInnerTab.value === 0
+                        ? "The gene was not perturbed (Downstream) or not measured (Upstream) in this dataset. Try another tab, gene or dataset."
+                        : "The gene has no correlation profile in this dataset (not perturbed, or not measured). Try another tab, gene or dataset."
+                    }
                   />
                 )}
               </>
@@ -1659,11 +1672,11 @@ const mapStateToProps = ({ settings, calcResults }) => ({
   calcResults,
   coreSettings: settings?.core ?? {},
   expressionanalyzerSettings: settings?.expressionanalyzer ?? {},
+  resultParams: calcResults?.geneExpressionGraph?.requestParams ?? null,
   // Note: data is passed as a prop from the parent page component
 });
 const mapDispatchToProps = {
   runCalculation,
-  coreSettingsChanged,
 };
 
 const ConnectedExpressionAnalyzer = connect(

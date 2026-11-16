@@ -122,13 +122,14 @@ const moduleDescription = {
 
 const HeatMap = ({
   graphData,
-  correlationSettings,
   inchlibSettings,
   calcResults,
   showDescription = true,
   datasetScores = null,
   datasets = null,
   isMultiDataset = false,
+  // Order the columns like the rows (only for a symmetric correlation matrix)
+  sameOrder = false,
 }) => {
   const dispatch = useDispatch();
   const [selectedGenes, setSelectedGenes] = useState([]);
@@ -1204,7 +1205,7 @@ const keyedData = useMemo(() => {
     // Apply same order if needed
     // Very small results come without a column dendrogram; their columns are
     // left in the order of the data, where header and cells agree.
-    if (correlationSettings?.row_col_sameorder && graphData.column_dendrogram?.nodes) {
+    if (sameOrder && graphData.column_dendrogram?.nodes) {
       // Check if properties exist before calling Object.entries
       if (inchlib.leaves_y_coordinates && inchlib.objects2leaves) {
         let coordinates = Object.entries(inchlib.leaves_y_coordinates).sort(
@@ -1268,7 +1269,7 @@ const keyedData = useMemo(() => {
     };
   }, [
     graphData,
-    correlationSettings?.row_col_sameorder,
+    sameOrder,
     heatmapWidth,
     destroyInchlibInstance,
     handleFitToScreen,
@@ -1995,7 +1996,6 @@ const keyedData = useMemo(() => {
 
 const mapStateToProps = ({ settings, calcResults }) => ({
   calcResults,
-  correlationSettings: settings?.correlation ?? {},
   inchlibSettings: settings?.inchlib ?? {},
 });
 

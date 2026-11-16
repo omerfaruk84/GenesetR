@@ -14,13 +14,13 @@ import {
   runGeneExp,
   runPathFinderCalc,
   runGeneSignature,
-  runGeneSignatureMultiDataset,
-  runGeneSignatureMultiDatasetSimilar,
   runMultiDatasetComparison,
   runDeregulatedGenes,
   runDeregulatedGenesMultiDataset,
   cancelTask,
   isTaskCancelledError,
+  normalizeSignatureFormula,
+  inFlightTaskIds,
 } from "../api";
 import { ModulePathNames } from "./enums";
 
@@ -78,8 +78,13 @@ const sanitizeInvalidJsonNumbers = (input) => {
   return sanitized;
 };
 
-const normalizeGeneSignatureFormula = (value = "") =>
-  (value || "").toString().replace(/\s+/g, "").toUpperCase();
+// Cache key of a signature: the formula exactly as it is sent ("A B" is A+B,
+// "AB" is one gene), upper-cased because the backend ignores case.
+export const normalizeGeneSignatureFormula = (value = "") =>
+  normalizeSignatureFormula(value).toUpperCase();
+
+// Datasets of a multi-dataset signature run that are computed at the same time
+const GENE_SIGNATURE_PARALLEL = 2;
 
 const MAX_GENE_SIGNATURE_CACHE_ENTRIES = 25;
 
@@ -115,6 +120,8 @@ const resultState = {
   // Settings the stored result was calculated with (set by modules that need
   // to issue follow-up requests for exactly the same inputs).
   requestParams: null,
+  // Message of the last failed run; shown on the page until the next run.
+  error: null,
 };
 
 const initialState = {
@@ -122,7 +129,6 @@ const initialState = {
   mdeGraph: { ...resultState },
   umapGraph: { ...resultState },
   tsneGraph: { ...resultState },
-  biClusteringGraph: { ...resultState },
   geneRegulationGraph: { ...resultState },
   geneRegulationEnhancedGraph: { ...resultState },
   pathFinderGraph: { ...resultState },
@@ -156,6 +162,7 @@ export const calculationResults = createSlice({
       
       state[module].result = parsedResult;
       state[module].running = false;
+      state[module].error = null;
       if (requestParams !== undefined) {
         state[module].requestParams = requestParams;
       }
@@ -168,11 +175,20 @@ export const calculationResults = createSlice({
       const { module, status } = action.payload;
       if (!module || !state[module]) return;
       state[module].running = status;
+      if (status) state[module].error = null;
       // Clear progress when calculation starts or stops
       if (!status) {
         state[module].progressMessage = null;
         state[module].progressPercentage = null;
       }
+    },
+    calcFailed: (state, action) => {
+      const { module, message } = action.payload;
+      if (!module || !state[module]) return;
+      state[module].running = false;
+      state[module].error = message || "The calculation failed.";
+      state[module].progressMessage = null;
+      state[module].progressPercentage = null;
     },
     progressUpdateReceived: (state, action) => {
       const { module, message, percentage } = action.payload;
@@ -244,6 +260,7 @@ const calculationResultsReducer = calculationResults.reducer;
 export const { 
   resultReceived, 
   calcRunningChanged, 
+  calcFailed,
   progressUpdateReceived, 
   clearResult,
   taskStarted,
@@ -275,7 +292,11 @@ const normalizeDatasetIds = (datasets = []) => {
     .filter(Boolean);
 };
 
+// Bumped by Cancel: a running multi-dataset loop stops starting new datasets.
+let multiRunEpoch = 0;
+
 const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
+  const epoch = multiRunEpoch;
   const {
     settings: { core, genesignature },
     calcResults,
@@ -285,7 +306,7 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
   if (selectedDatasets.length < 2) return;
   const primaryDatasetId = selectedDatasets[0];
 
-  const signature = (core?.targetGeneList || "").trim();
+  const signature = (core?.signatureFormula || "").trim();
   if (!signature) return;
 
   const formulaKey = normalizeGeneSignatureFormula(signature);
@@ -316,31 +337,40 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
   dispatch(calcRunningChanged({ module: "genesignatureMultiDataset", status: true }));
 
   try {
-    for (let i = 0; i < missing.length; i++) {
-      const datasetId = missing[i];
-      const percentage = Math.round((i / Math.max(missing.length, 1)) * 100);
-
+    let next = 0;
+    let done = 0;
+    const report = () =>
       dispatch(
         progressUpdateReceived({
           module: "genesignatureMultiDataset",
-          message: `Calculating gene signature (${i + 1}/${missing.length}): ${datasetId}`,
-          percentage,
+          message: `Calculating gene signature (${done}/${missing.length} done)`,
+          percentage: Math.round((done / Math.max(missing.length, 1)) * 100),
         })
       );
+    report();
+    // Compute and cache each dataset (silent: no per-dataset running/progress
+    // flicker); the primary dataset also becomes the single-dataset result.
+    const worker = async () => {
+      while (next < missing.length && epoch === multiRunEpoch) {
+        const datasetId = missing[next];
+        next += 1;
+        await dispatch(
+          fetchGeneSignatureDataset({
+            datasetId,
+            formulaKey,
+            setPrimaryResult: datasetId === primaryDatasetId,
+            silent: true,
+          })
+        );
+        done += 1;
+        report();
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(GENE_SIGNATURE_PARALLEL, missing.length) }, worker)
+    );
 
-      // Compute and cache dataset result (silent: no per-dataset running/progress flicker)
-      // Also set the single-dataset primary result once so the GeneSignature page renders consistently.
-      // We only do this on the first requested dataset in this batch.
-      await dispatch(
-        fetchGeneSignatureDataset({
-          datasetId,
-          formulaKey,
-          setPrimaryResult: datasetId === primaryDatasetId,
-          silent: true,
-        })
-      );
-    }
-
+    if (epoch !== multiRunEpoch) return; // cancelled
     dispatch(
       progressUpdateReceived({
         module: "genesignatureMultiDataset",
@@ -456,21 +486,25 @@ const runCalculation = (module) => async (dispatch, getState) => {
         return deliver({ result, module: ModulePathNames[module] });
       }
       case ROUTES.CORRELATION: {
-        // Validate that at least one dataset is selected
-        if (!correlation?.selectedDatasets || correlation.selectedDatasets.length === 0) {
-          throw new Error("Please select at least one dataset to calculate correlation.");
-        }
+        // Nothing ticked means the active dataset (as on the other pages)
+        const ticked = Array.isArray(correlation?.selectedDatasets)
+          ? correlation.selectedDatasets.filter(Boolean)
+          : [];
+        const corrSettings = {
+          ...correlation,
+          selectedDatasets: ticked.length ? ticked : [core.cellLine.id],
+        };
 
         // Check if multiple datasets are selected
-        if (correlation.selectedDatasets.length > 1) {
+        if (corrSettings.selectedDatasets.length > 1) {
           // Prepare core params for multi-dataset mode
           const multiCore = {
             ...core,
-            selectedDatasets: correlation.selectedDatasets,
+            selectedDatasets: corrSettings.selectedDatasets,
           };
           const multiCorr = {
-            ...correlation,
-            combineMethod: correlation.combineMethod || "average",
+            ...corrSettings,
+            combineMethod: corrSettings.combineMethod || "average",
           };
           const result = await runCorrCalcMultiDataset(multiCore, multiCorr);
           return deliver({
@@ -478,7 +512,7 @@ const runCalculation = (module) => async (dispatch, getState) => {
             module: ModulePathNames[module],
             requestParams: {
               multiDataset: true,
-              datasets: [...correlation.selectedDatasets],
+              datasets: [...corrSettings.selectedDatasets],
               core: {
                 dataType: core.dataType,
                 targetGeneList: core.targetGeneList,
@@ -493,29 +527,34 @@ const runCalculation = (module) => async (dispatch, getState) => {
             ...core,
             cellLine: {
               ...core.cellLine,
-              id: correlation.selectedDatasets[0],
+              id: corrSettings.selectedDatasets[0],
             },
           };
-          const result = await runCorrCalc(singleCore, correlation);
+          const result = await runCorrCalc(singleCore, corrSettings);
           return deliver({
             result,
             module: ModulePathNames[module],
             requestParams: {
               multiDataset: false,
-              datasets: [...correlation.selectedDatasets],
+              datasets: [...corrSettings.selectedDatasets],
               core: {
                 dataType: core.dataType,
                 targetGeneList: core.targetGeneList,
                 cellLine: { ...singleCore.cellLine },
               },
-              correlation: { ...correlation },
+              correlation: { ...corrSettings },
             },
           });
         }
       }
       case ROUTES.EXPRESSIONANALYZER: {
         const result = await runGeneExp(core, expressionanalyzer);
-        return deliver({ result, module: ModulePathNames[module] });
+        return deliver({
+          result,
+          module: ModulePathNames[module],
+          // The page labels the result with these, not with the current sidebar
+          requestParams: { datasetId: core.cellLine.id, gene: expressionanalyzer.selectedGene },
+        });
       }
       case ROUTES.GENESIGNATURE: {
         // Clear downstream multi-dataset results when starting a new gene signature calculation
@@ -543,7 +582,7 @@ const runCalculation = (module) => async (dispatch, getState) => {
         dispatch(resultReceived({ result, module: ModulePathNames[module] }));
 
         // Cache the primary dataset result for reuse in multi-dataset aggregation
-        const formulaKey = normalizeGeneSignatureFormula(singleCore.targetGeneList);
+        const formulaKey = normalizeGeneSignatureFormula(singleCore.signatureFormula);
         const parsedResult = parseResultPayload({
           result,
           module: ModulePathNames[module],
@@ -569,31 +608,35 @@ const runCalculation = (module) => async (dispatch, getState) => {
           ? { ...core, cellLine: { ...core.cellLine, id: selectedDatasets[0] } }
           : core;
 
-        const result = await runDeregulatedGenes(singleCore, deregulatedGenesSettings);
-        if (isStale()) return;
-        dispatch(resultReceived({ result, module: ModulePathNames[module] }));
-
-        // Fire multi-dataset aggregation when more than one dataset is selected
-        if (selectedDatasets.length > 1) {
-          dispatch(calcRunningChanged({ module: "deregulatedGenesMultiDataset", status: true }));
-          try {
-            const multiResult = await runDeregulatedGenesMultiDataset(singleCore, deregulatedGenesSettings);
-            if (isStale()) return;
-            dispatch(resultReceived({ result: multiResult, module: "deregulatedGenesMultiDataset" }));
-          } catch (multiErr) {
-            if (isStale()) return;
-            dispatch(calcRunningChanged({ module: "deregulatedGenesMultiDataset", status: false }));
-            if (isTaskCancelledError(multiErr)) return;
-            toast({
-              message: {
-                type: "Error",
-                icon: true,
-                content: "Multi-dataset calculation failed",
-                details: multiErr.message,
-              },
-            });
-          }
+        if (selectedDatasets.length <= 1) {
+          const result = await runDeregulatedGenes(singleCore, deregulatedGenesSettings);
+          if (isStale()) return;
+          dispatch(resultReceived({ result, module: ModulePathNames[module] }));
+          return;
         }
+
+        // Several datasets: one multi-dataset run. Its per-dataset results hold
+        // the first dataset's table, which is therefore not computed twice.
+        dispatch(calcRunningChanged({ module: "deregulatedGenesMultiDataset", status: true }));
+        let multiResult;
+        try {
+          multiResult = await runDeregulatedGenesMultiDataset(singleCore, deregulatedGenesSettings);
+        } catch (multiErr) {
+          if (!isStale()) {
+            dispatch(calcRunningChanged({ module: "deregulatedGenesMultiDataset", status: false }));
+          }
+          throw multiErr;
+        }
+        if (isStale()) return;
+        const parsedMulti = parseResultPayload({ result: multiResult, module: "deregulatedGenesMultiDataset" });
+        const perDataset = parsedMulti?.datasets || {};
+        const requestedIds = normalizeDatasetIds(selectedDatasets);
+        const firstId = requestedIds.find((id) => perDataset[id]) || Object.keys(perDataset)[0];
+        const single = firstId
+          ? perDataset[firstId]
+          : { results: [], heatmap_data: null, metadata: { dataset: requestedIds[0], errors: parsedMulti?.metadata?.errors } };
+        dispatch(resultReceived({ result: single, module: ModulePathNames[module] }));
+        dispatch(resultReceived({ result: parsedMulti, module: "deregulatedGenesMultiDataset" }));
         return;
       }
       case ROUTES.MULTIDATASET_COMPARISON: {
@@ -616,88 +659,18 @@ const runCalculation = (module) => async (dispatch, getState) => {
     // Cancelled by the user: not an error.
     if (isTaskCancelledError(error)) return;
 
-    console.log(error);
-    
     // Handle standardized error format from API
     const errorMessage = error.code 
       ? `${error.code}: ${error.message}` 
       : error.message || "An unknown error occurred";
     
+    dispatch(calcFailed({ module: resultModule, message: error.message || errorMessage }));
     toast({
       message: {
         type: "Error",
         icon: true,
         content: "Calculation failed",
         details: errorMessage,
-      },
-    });
-  }
-};
-
-// Add a separate function for multi-dataset gene signature calculation
-const runMultiDatasetGeneSignature = (settings) => async (dispatch, getState) => {
-  const { settings: allSettings } = getState();
-  const { core, genesignature } = allSettings;
-  const mergedSettings = { ...genesignature, ...settings };
-  
-  try {
-    dispatch(
-      calcRunningChanged({ module: "genesignatureMultiDataset", status: true })
-    );
-    
-    const result = await runGeneSignatureMultiDataset(core, mergedSettings);
-    
-    return dispatch(
-      resultReceived({ result, module: "genesignatureMultiDataset" })
-    );
-  } catch (error) {
-    dispatch(
-      calcRunningChanged({ module: "genesignatureMultiDataset", status: false })
-    );
-    
-    console.log(error);
-    toast({
-      message: {
-        type: "Error",
-        icon: true,
-        content: "Multi-dataset calculation failed",
-        details: error.message,
-      },
-    });
-  }
-};
-
-export const runMultiDatasetGeneSignatureSimilar = (settings) => async (
-  dispatch,
-  getState
-) => {
-  const {
-    settings: { core, genesignature },
-  } = getState();
-  const mergedSettings = { ...genesignature, ...settings };
-  
-  try {
-    dispatch(
-      calcRunningChanged({ module: "genesignatureSimilarGraph", status: true })
-    );
-    
-    const result = await runGeneSignatureMultiDatasetSimilar(core, mergedSettings);
-    
-    return dispatch(
-      resultReceived({ result, module: "genesignatureSimilarGraph" })
-    );
-  } catch (error) {
-    dispatch(
-      calcRunningChanged({ module: "genesignatureSimilarGraph", status: false })
-    );
-    
-    console.log(error);
-    toast({
-      message: {
-        type: "Error",
-        icon: true,
-        content: "Multi-dataset similar genes calculation failed",
-        details: error.message,
       },
     });
   }
@@ -716,7 +689,7 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
     return null;
   }
 
-  const normalizedKey = formulaKey || normalizeGeneSignatureFormula(core.targetGeneList);
+  const normalizedKey = formulaKey || normalizeGeneSignatureFormula(core.signatureFormula);
   const cachedEntry =
     calcResults?.geneSignatureCache?.[normalizedKey]?.[datasetId] || null;
   // A cached failure is not a result: calculate it again.
@@ -769,7 +742,11 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
     return parsedResult;
   } catch (error) {
     if (silent) {
+      if (isTaskCancelledError(error)) return null; // nothing to cache or clear
       const errorPayload = { _error: true, message: error?.message || "Failed to calculate" };
+      // The single-dataset table of an earlier signature must not stay on
+      // screen as if it belonged to this one.
+      if (setPrimaryResult) dispatch(clearResult({ module: ModulePathNames[ROUTES.GENESIGNATURE] }));
       dispatch(
         setGeneSignatureCache({
           formulaKey: normalizedKey,
@@ -799,40 +776,52 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
 /**
  * Cancel a running calculation task.
  */
+// Result modules whose requests belong to the same run as a page's own module
+const RELATED_MODULES = {
+  genesignatureGraph: ["genesignatureMultiDataset", "genesignatureSimilarGraph"],
+  deregulatedGenesGraph: ["deregulatedGenesMultiDataset"],
+};
+
 const cancelCalculation = (module) => async (dispatch, getState) => {
   const state = getState();
-  const moduleName = module === ROUTES.DR 
+  const moduleName = module === ROUTES.DR
     ? ModulePathNames["/" + state.settings.core.currentModule]
     : ModulePathNames[module];
-  
-  const taskId = state.calcResults[moduleName]?.taskId;
-  
-  if (!taskId) {
-    console.warn(`No task ID found for module: ${moduleName}`);
-    return;
-  }
-  
-  try {
-    await cancelTask(taskId);
-    dispatch(taskCancelled({ module: moduleName }));
-    dispatch(calcRunningChanged({ module: moduleName, status: false }));
-    
+  const modules = [moduleName, ...(RELATED_MODULES[moduleName] || [])];
+
+  // Every task still waited on for this run: the tracked one of each module and
+  // the silent ones (one dataset each of a multi-dataset run).
+  const taskIds = new Set();
+  modules.forEach((name) => {
+    if (state.calcResults[name]?.taskId) taskIds.add(state.calcResults[name].taskId);
+    inFlightTaskIds(name).forEach((id) => taskIds.add(id));
+  });
+  multiRunEpoch += 1; // stop multi-dataset loops from starting more datasets
+  modules.forEach((name) => {
+    beginRequest(name); // a late answer of the cancelled run is dropped
+    dispatch(taskCancelled({ module: name }));
+    dispatch(calcRunningChanged({ module: name, status: false }));
+  });
+
+  if (taskIds.size === 0) return;
+  const outcomes = await Promise.allSettled([...taskIds].map((id) => cancelTask(id)));
+  const failed = outcomes.filter((outcome) => outcome.status === "rejected");
+  if (failed.length === 0) {
     toast({
       message: {
         type: "Info",
         icon: true,
         content: "Calculation cancelled",
-        details: "The calculation has been cancelled successfully.",
+        details: taskIds.size > 1 ? `${taskIds.size} running tasks were cancelled.` : "The calculation has been cancelled.",
       },
     });
-  } catch (error) {
-    console.error("Error cancelling task:", error);
+  } else {
     toast({
       message: {
         type: "Error",
         icon: true,
         content: "Failed to cancel calculation",
-        details: error.message || "Could not cancel the calculation.",
+        details: failed[0].reason?.message || "Could not cancel the calculation.",
       },
     });
   }
@@ -841,7 +830,6 @@ const cancelCalculation = (module) => async (dispatch, getState) => {
 export {
   calculationResultsReducer,
   runCalculation,
-  runMultiDatasetGeneSignature,
   fetchGeneSignatureDataset,
   runGeneSignatureMultiSelection,
   cancelCalculation,

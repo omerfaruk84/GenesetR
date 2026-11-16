@@ -9,6 +9,7 @@ import { progressUpdateReceived } from "../results";
 import { waitForTaskCompletion, cancelTask, isTaskCancelledError } from "./websocket";
 
 import { SERVER_ADDRESS, isDevEnv } from "./config";
+import { cleanWeight, networkRequestParams } from "../settings/gene-regulation-core-settings";
 
 // Backend address (configured in ./config.js, REACT_APP_API_URL)
 const SERVER_ADRESS = SERVER_ADDRESS;
@@ -32,7 +33,6 @@ const requestToModuleMap = {
   "MDEGraph": "mdeGraph",
   "UMAPGraph": "umapGraph",
   "tSNEGraph": "tsneGraph",
-  "biClustering": "biClusteringGraph",
   "expandGene": "geneRegulationGraph",
   "expandGeneEnhanced": "geneRegulationEnhancedGraph",
   "findPath": "pathFinderGraph",
@@ -40,8 +40,6 @@ const requestToModuleMap = {
   "corrClusterMultiDataset": "corrCluster",
   "heatMap": "heatmapGraph",
   "calcGeneSignature": "genesignatureGraph",
-  "calcGeneSignatureMultiDataset": "genesignatureMultiDataset",
-  "calcGeneSignatureMultiDatasetSimilar": "genesignatureSimilarGraph",
   "geneExpression": "geneExpressionGraph",
   "multiDatasetComparison": "multiDatasetComparison",
   "calcDeregulatedGenes": "deregulatedGenesGraph",
@@ -57,9 +55,20 @@ const toGeneListParam = (value) =>
     ? String(value).replaceAll(/[\s,;\r\n]+/g, ";").split(";").filter(Boolean).join(";")
     : "";
 
-// Minimum size of the optional gene subset for dimensionality reduction. The
-// sidebar help text promises that shorter lists are ignored (all genes are used).
-const DR_MIN_TARGET_GENES = 20;
+// Minimum size of the optional gene subset (second sidebar list). Shorter lists
+// are ignored and all genes are used; the backend applies the same rule to
+// correlations (API/tasks/correlation.py) and the sidebar says so.
+export const MIN_TARGET_GENES = 10;
+
+/** Number of genes in a list typed with any separator (as the requests split it). */
+export const countGenes = (value) => {
+  const list = toGeneListParam(value);
+  return list ? list.split(";").length : 0;
+};
+const DR_MIN_TARGET_GENES = MIN_TARGET_GENES;
+
+// Embeddings are drawn in 2-D or 3-D: compute exactly as many axes as shown.
+const embeddingDim = (core) => (core?.graphType === "3D" ? 3 : 2);
 
 /**
  * Optional gene subset (second list in the sidebar) a dimensionality reduction
@@ -101,8 +110,15 @@ const toPythonBoolString = (value) =>
 const lastRequests = {};
 const getLastRequest = (moduleName) => lastRequests[moduleName] || null;
 
+// Task ids still being waited on, per result module (including silent
+// requests that are not tracked in Redux, e.g. one dataset of a multi-dataset
+// run), so that Cancel can stop all of them.
+const inFlight = {};
+export const inFlightTaskIds = (moduleName) => [...(inFlight[moduleName] || [])];
+
 const getData = async (body, moduleName = null, options = {}) => {
   const disableModuleTracking = !!options.disableModuleTracking;
+  let inFlightEntry = null;
   try {
     // Determine module name from request type if not provided
     let trackedModuleName = moduleName;
@@ -127,6 +143,11 @@ const getData = async (body, moduleName = null, options = {}) => {
 
     const { task_id } = response.data;
     debugLog(`Task created: ${task_id} for ${body.request}`);
+    if (requestModule && task_id) {
+      inFlight[requestModule] = inFlight[requestModule] || new Set();
+      inFlight[requestModule].add(task_id);
+      inFlightEntry = [requestModule, task_id];
+    }
 
     // Store task ID in Redux for cancellation support
     if (!disableModuleTracking && trackedModuleName && store && store.dispatch) {
@@ -183,6 +204,8 @@ const getData = async (body, moduleName = null, options = {}) => {
     }
     
     throw error;
+  } finally {
+    if (inFlightEntry) inFlight[inFlightEntry[0]]?.delete(inFlightEntry[1]);
   }
 };
 
@@ -215,7 +238,7 @@ const runMdeGraphCalc = async (core, mde, clustering) => {
     cell_line: core.cellLine.id,
     ...drTargetListParam(core),
 
-    numcomponents: mde.numcomponents,
+    numcomponents: embeddingDim(core),
     PreprocessingMethod: mde.preprocessingMethod,
     pyMdeConstraint: mde.pyMdeConstraint,
     repulsiveFraction: mde.repulsiveFraction,
@@ -241,7 +264,7 @@ const runUMAPGraphCalc = async (core, umap, clustering) => {
     cell_line: core.cellLine.id,
     ...drTargetListParam(core),
 
-    numcomponents: umap.numcomponents,
+    numcomponents: embeddingDim(core),
     n_neighbors: umap.n_neighbors,
     min_dist: umap.min_dist,
     metric: umap.metric,
@@ -266,7 +289,7 @@ const runtSNEGraphCalc = async (core, tsne, clustering) => {
     cell_line: core.cellLine.id,
     ...drTargetListParam(core),
 
-    numcomponents: tsne.numcomponents,
+    numcomponents: embeddingDim(core),
     // Sent under both names: the backend reads "early_exaggeration"
     early_exaggeration: tsne.earlyExaggeration,
     earlyExaggeration: tsne.earlyExaggeration,
@@ -282,25 +305,6 @@ const runtSNEGraphCalc = async (core, tsne, clustering) => {
     clusterSelectionEpsilon: clustering.clusterSelectionEpsilon,
     retType: 0,
     request: "tSNEGraph",
-  };
-  return await getData(body);
-};
-
-const runbiClusteringCalc = async (core, biClustering) => {
-  const body = {
-    geneList: core.peturbationList
-      ?.replaceAll(/[\s,;\r\n]+/g, ";")
-      .split(";")
-      .filter(Boolean)
-      .join(";"),
-    dataType: core.dataType,
-    cell_line: core.cellLine.id,
-
-    n_clusters: biClustering.n_clusters, //Anyway to set this to default value is number of genes divided by 20
-    n_init: biClustering.n_init,
-
-    retType: 0,
-    request: "biClustering",
   };
   return await getData(body);
 };
@@ -323,6 +327,7 @@ const runPathFinderCalc = async (core, pathfinder) => {
   if (selectedDatasets.length === 0 && core.cellLine?.id) {
     selectedDatasets = [core.cellLine.id];
   }
+  selectedDatasets = [...new Set(selectedDatasets)];
 
   const body = {
     downgeneList: core.peturbationList
@@ -335,13 +340,9 @@ const runPathFinderCalc = async (core, pathfinder) => {
     selectedDatasets: selectedDatasets,
     combinationStrategy: pathfinder.combinationStrategy || 'intersection',
     upgeneList: core.targetGeneList?.replaceAll(/[\s,;\r\n]+/g, ";").split(";").filter(Boolean).join(";"),
-    // Z-score cutoff from the sidebar (0.2 when it is not set)
-    cutoff: Number.isFinite(Number(pathfinder.cutoff)) && pathfinder.cutoff !== null && pathfinder.cutoff !== ""
-      ? Number(pathfinder.cutoff)
-      : 0.2,
-    depth: pathfinder.depth,
-    checkCorr: toPythonBoolString(pathfinder.checkCorr),
-    corrCutOff: pathfinder.corrCutOff,
+    // Z-score cutoff from the sidebar (3, the backend default, when it is not set)
+    cutoff: Number(pathfinder.cutoff) > 0 ? Number(pathfinder.cutoff) : 3,
+    depth: Number(pathfinder.depth) === 2 ? 2 : 1,
     BioGridData: toPythonBoolString(pathfinder.BioGridData),
 
     retType: 0,
@@ -366,10 +367,11 @@ const runCorrCalc = async (core, corr, options = {}) => {
     column_distance: corr.column_distance,
     row_linkage: corr.row_linkage,
     column_linkage: corr.column_linkage,
-    axis: corr.axis,
-    normalize: corr.normalize,
+    // Symmetric matrix: cluster both axes on the raw correlations
+    axis: "both",
+    normalize: false,
     write_original: corr.write_original,
-    processtype: corr.corrType,
+    processtype: corr.corrType === "pearson" ? "pearson" : "spearman",
     retType: 0,
     request: "corrCluster",
   };
@@ -402,10 +404,11 @@ const runCorrCalcMultiDataset = async (core, corr, options = {}) => {
     column_distance: corr.column_distance,
     row_linkage: corr.row_linkage,
     column_linkage: corr.column_linkage,
-    axis: corr.axis,
-    normalize: corr.normalize,
+    // Symmetric matrix: cluster both axes on the raw correlations
+    axis: "both",
+    normalize: false,
     write_original: corr.write_original,
-    processtype: corr.corrType,
+    processtype: corr.corrType === "pearson" ? "pearson" : "spearman",
     request: "corrClusterMultiDataset",
   };
   
@@ -426,96 +429,47 @@ const runHeatMap = async (core, heatMap) => {
     column_distance: heatMap.column_distance,
     row_linkage: heatMap.row_linkage,
     column_linkage: heatMap.column_linkage,
-    axis: heatMap.axis,
-    normalize: heatMap.normalize,
-    write_original: heatMap.write_original,
+    // Both axes are clustered on the z-scores as they are: min-max scaling
+    // each gene first inflated genes that hardly change.
+    axis: "both",
+    normalize: false,
     request: "heatMap",
   };
-  debugLog("Here we  go");
   return await getData(body);
 };
 
-const runGeneRegulation = async (core, geneRegulationCore) => {
-  const body = {
-    gene: geneRegulationCore.selectedGene,
-    cell_line: core.cellLine.id,
-    request: "expandGene",
-  };
-  return await getData(body);
-};
+// Both network pages run the same engine (expandGeneEnhanced): /gene-regulation
+// with the sidebar's dataset as its only experiment, /gene-regulation-enhanced
+// with the datasets picked on the page.
+const regulationBody = (settings, experiments, weights) => ({
+  gene: settings.selectedGene,
+  experiments,
+  exp_weights: experiments.map((_, index) => cleanWeight(weights?.[index])),
+  combine: settings.combineMethod === "median" ? "median" : "weighted_mean",
+  ...networkRequestParams(settings),
+  request: "expandGeneEnhanced",
+});
 
-const runGeneRegulationEnhanced = async (core, geneRegulationEnhanced) => {
-  const body = {
-    gene: geneRegulationEnhanced.selectedGene,
-    experiments: geneRegulationEnhanced.selectedExperiments,
-    exp_weights: geneRegulationEnhanced.experimentWeights,
-    combine: geneRegulationEnhanced.combineMethod,
-    filter: geneRegulationEnhanced.zFilter,
-    corrFilter: geneRegulationEnhanced.corrFilter,
-    topk_upstream: geneRegulationEnhanced.topkUpstream,
-    topk_downstream: geneRegulationEnhanced.topkDownstream,
-    corr_topk: geneRegulationEnhanced.corrTopk,
-    max_nodes: geneRegulationEnhanced.maxNodes,
-    max_edges: geneRegulationEnhanced.maxEdges,
-    request: "expandGeneEnhanced",
-  };
-  
-  return await getData(body);
-};
+const runGeneRegulation = async (core, geneRegulationCore) =>
+  await getData(regulationBody(geneRegulationCore, [core.cellLine.id], [1]), "geneRegulationGraph");
+
+const runGeneRegulationEnhanced = async (core, geneRegulationEnhanced) =>
+  await getData(
+    regulationBody(
+      geneRegulationEnhanced,
+      geneRegulationEnhanced.selectedExperiments || [core.cellLine.id],
+      geneRegulationEnhanced.experimentWeights
+    ),
+    "geneRegulationEnhancedGraph"
+  );
 
 const runGeneSignature = async (core, options = {}) => {
   const body = {
-    formula: normalizeSignatureFormula(core.targetGeneList),
+    formula: normalizeSignatureFormula(core.signatureFormula),
     cell_line: core.cellLine.id,
     request: "calcGeneSignature",
   };
   return await getData(body, null, options);
-};
-
-const runGeneSignatureMultiDataset = async (core, genesignatureSettings) => {
-  let datasets = genesignatureSettings.selectedDatasets || [];
-  if (Array.isArray(datasets)) {
-    datasets = datasets
-      .map((ds) => {
-        if (typeof ds === "object" && ds !== null) {
-          return ds.id || ds.value || String(ds);
-        }
-        return String(ds);
-      })
-      .filter(Boolean);
-  }
-
-  const body = {
-    formula: normalizeSignatureFormula(core.targetGeneList),
-    datasets: datasets,
-    min_datasets: genesignatureSettings.minDatasets ?? 1,
-    ranking_enabled: genesignatureSettings.rankingEnabled ?? true,
-    ranking_order: genesignatureSettings.rankingOrder || "desc",
-    request: "calcGeneSignatureMultiDataset",
-  };
-  return await getData(body);
-};
-
-const runGeneSignatureMultiDatasetSimilar = async (core, genesignatureSettings) => {
-  let datasets = genesignatureSettings.selectedDatasets || [];
-  if (Array.isArray(datasets)) {
-    datasets = datasets
-      .map((ds) => {
-        if (typeof ds === "object" && ds !== null) {
-          return ds.id || ds.value || String(ds);
-        }
-        return String(ds);
-      })
-      .filter(Boolean);
-  }
-
-  const body = {
-    formula: normalizeSignatureFormula(core.targetGeneList),
-    datasets: datasets,
-    ranking_order: genesignatureSettings.rankingOrder || "desc",
-    request: "calcGeneSignatureMultiDatasetSimilar",
-  };
-  return await getData(body);
 };
 
 const runDeregulatedGenes = async (core, deregulatedGenesSettings) => {
@@ -530,7 +484,6 @@ const runDeregulatedGenes = async (core, deregulatedGenesSettings) => {
     min_perturbations: deregulatedGenesSettings.minPerturbations,
     min_perturbations_type: deregulatedGenesSettings.minPerturbationsType,
     z_score_threshold: deregulatedGenesSettings.zScoreThreshold,
-    average_method: deregulatedGenesSettings.averageMethod,
     require_same_direction: deregulatedGenesSettings.requireSameDirection,
     direction_mode: deregulatedGenesSettings.directionMode,
     request: "calcDeregulatedGenes",
@@ -545,14 +498,18 @@ const runDeregulatedGenesMultiDataset = async (core, deregulatedGenesSettings) =
       .split(";")
       .filter(Boolean)
       .join(";"),
-    datasets: deregulatedGenesSettings.selectedDatasets,
+    datasets: (deregulatedGenesSettings.selectedDatasets || [])
+      .map((ds) => (ds && typeof ds === "object" ? ds.id || ds.value : ds))
+      .filter(Boolean),
     top_n_genes: deregulatedGenesSettings.topNGenes,
     min_perturbations: deregulatedGenesSettings.minPerturbations,
     min_perturbations_type: deregulatedGenesSettings.minPerturbationsType,
     z_score_threshold: deregulatedGenesSettings.zScoreThreshold,
-    average_method: deregulatedGenesSettings.averageMethod,
     require_same_direction: deregulatedGenesSettings.requireSameDirection,
-    min_datasets: deregulatedGenesSettings.minDatasets,
+    // an empty field means "all selected datasets"
+    min_datasets: Number.isFinite(Number(deregulatedGenesSettings.minDatasets)) && Number(deregulatedGenesSettings.minDatasets) >= 1
+      ? Math.round(Number(deregulatedGenesSettings.minDatasets))
+      : (deregulatedGenesSettings.selectedDatasets || []).length || 2,
     direction_mode: deregulatedGenesSettings.directionMode,
     request: "calcDeregulatedGenesMultiDataset",
   };
@@ -562,7 +519,6 @@ const runDeregulatedGenesMultiDataset = async (core, deregulatedGenesSettings) =
 const runGeneExp = async (core, geneExp) => {
   const body = {
     gene: geneExp.selectedGene,
-    dataType: core.dataType,
     cell_line: core.cellLine.id,
     targetList: geneExp.targetList
       ?.replaceAll(/[\s,;\r\n]+/g, ";")
@@ -570,7 +526,6 @@ const runGeneExp = async (core, geneExp) => {
       .filter(Boolean)
       .join(";"),
     correlationType: geneExp.corrType,
-    retType: 0,
     request: "geneExpression",
   };
   return await getData(body);
@@ -608,10 +563,27 @@ const fetchWholeGenomeDatasets = async () => {
   }
 };
 
+/**
+ * Whole-genome screens of the dataset list, without the merged ones
+ * (`derived`: intersect, Union), which would count the same screens twice.
+ */
+export const comparisonDatasetIds = (datasetList) =>
+  (Array.isArray(datasetList) ? datasetList : [])
+    .filter((dataset) => dataset?.isWholeGenome && !dataset?.derived)
+    .map((dataset) => dataset.id);
+
 const runMultiDatasetComparison = async (core, multiDatasetSettings) => {
-  // Get list of whole genome datasets from backend
-  const wholeGenomeDatasets = await fetchWholeGenomeDatasets();
-  const datasetIds = wholeGenomeDatasets.map(dataset => dataset.id);
+  let datasetIds = comparisonDatasetIds(core?.datasetList);
+  if (!datasetIds.length) {
+    // The dataset list has not been loaded yet
+    datasetIds = comparisonDatasetIds(await fetchWholeGenomeDatasets());
+  }
+  // Only the ticked screens (none ticked: all of them)
+  const ticked = new Set(multiDatasetSettings?.selectedDatasets || []);
+  if (ticked.size > 0) {
+    const chosen = datasetIds.filter((id) => ticked.has(id));
+    if (chosen.length > 0) datasetIds = chosen;
+  }
 
   const body = {
     gene: multiDatasetSettings.selectedGene,
@@ -625,17 +597,6 @@ const runMultiDatasetComparison = async (core, multiDatasetSettings) => {
     request: "multiDatasetComparison",
   };
   return await getData(body);
-};
-
-const getBlackList = async () => {
-  const response = await Axios.get(SERVER_ADRESS + "/getBlackList", {
-    headers: {
-      "ngrok-skip-browser-warning": "69420",
-    },
-  }).then((response) => response.data);
-
-  if (response === "FAILURE") throw new Error(response);
-  return response;
 };
 
 const updateGeneLists = async (dataType) => {
@@ -917,17 +878,6 @@ export { cancelTask, isTaskCancelledError } from "./websocket";
 export { getLastRequest, runSignatureProjection };
 export { SERVER_ADDRESS } from "./config";
 
-// Export new RESTful API functions (optional - can be used instead of legacy functions)
-export {
-  runCorrelationClusterV2,
-  runPCAGraphV2,
-  runMultiDatasetComparisonV2,
-  fetchDatasetsV2,
-  fetchWholeGenomeDatasetsV2,
-  getDatasetMetadataV2,
-  getDatasetGenesV2,
-} from "./v2";
-
 export {
   runPcaGraphCalc,
   runMdeGraphCalc,
@@ -935,17 +885,13 @@ export {
   runtSNEGraphCalc,
   runCorrCalc,
   runCorrCalcMultiDataset,
-  runbiClusteringCalc,
   runPathFinderCalc,
   runGeneRegulation,
   runGeneRegulationEnhanced,
   runHeatMap,
   runGeneSignature,
-  runGeneSignatureMultiDataset,
-  runGeneSignatureMultiDatasetSimilar,
   runDeregulatedGenes,
   runDeregulatedGenesMultiDataset,
-  getBlackList,
   updateGeneLists,
   fetchHugoGenes,
   runGeneExp,

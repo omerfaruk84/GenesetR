@@ -167,6 +167,15 @@ html:root[data-theme="dark"] {
   --color-background-primary-muted: var(--gs-accent-soft);
 }
 
+/* Zoom buttons of the Sigma network view (@react-sigma/core/lib/style.css) */
+html:root {
+  --sigma-background-color: var(--gs-bg);
+  --sigma-controls-background-color: var(--gs-surface);
+  --sigma-controls-background-color-hover: var(--gs-hover);
+  --sigma-controls-border-color: var(--gs-border-strong);
+  --sigma-controls-color: var(--gs-text);
+}
+
 /* Thin scrollbars that follow the theme */
 * {
   scrollbar-width: thin;

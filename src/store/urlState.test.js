@@ -70,8 +70,32 @@ describe("urlState", () => {
 
   test("a signature formula keeps its signs", () => {
     const store = makeStore();
-    store.dispatch(applySnapshot(queryToSnapshot("?targets=ATF4%2BDDIT3-XBP1", ROUTES.GENESIGNATURE)));
-    expect(store.getState().settings.core.targetGeneList).toBe("ATF4+DDIT3-XBP1");
+    store.dispatch(applySnapshot(queryToSnapshot("?sig=ATF4%2BDDIT3-XBP1", ROUTES.GENESIGNATURE), ROUTES.GENESIGNATURE));
+    expect(store.getState().settings.core.signatureFormula).toBe("ATF4+DDIT3-XBP1");
+  });
+
+  test("older signature links (formula in targets) fill the formula, not the gene list", () => {
+    const store = makeStore();
+    store.dispatch(applySnapshot(queryToSnapshot("?targets=ATF4%2BDDIT3-XBP1", ROUTES.GENESIGNATURE), ROUTES.GENESIGNATURE));
+    expect(store.getState().settings.core.signatureFormula).toBe("ATF4+DDIT3-XBP1");
+    expect(store.getState().settings.core.targetGeneList).toBe("");
+    // and a permalink snapshot of that time
+    const second = makeStore();
+    second.dispatch(applySnapshot({ v: 1, core: { targetGeneList: "A+B-C" }, slices: {} }, ROUTES.GENESIGNATURE));
+    expect(second.getState().settings.core.signatureFormula).toBe("A+B-C");
+    expect(second.getState().settings.core.targetGeneList).toBe("");
+  });
+
+  test("the formula and the second gene list do not leak into each other's pages", () => {
+    const store = makeStore();
+    store.dispatch({ type: "core/coreSettingsChanged", payload: { settingName: "signatureFormula", newValue: "A+B-C" } });
+    store.dispatch({ type: "core/coreSettingsChanged", payload: { settingName: "targetGeneList", newValue: "X\nY" } });
+    const corr = new URLSearchParams(snapshotToQuery(takeSnapshot(store.getState().settings, ROUTES.CORRELATION)));
+    expect(corr.get("targets")).toBe("X,Y");
+    expect(corr.has("sig")).toBe(false);
+    const sig = new URLSearchParams(snapshotToQuery(takeSnapshot(store.getState().settings, ROUTES.GENESIGNATURE)));
+    expect(sig.get("sig")).toBe("A+B-C");
+    expect(sig.has("targets")).toBe(false);
   });
 
   test("unknown slices and settings in an address are ignored", () => {
@@ -142,9 +166,9 @@ describe("urlState", () => {
     test("a signature formula on a drug dataset still keeps its signs", () => {
       const store = drugStore();
       set(store, "cellLine", drugDataset);
-      set(store, "targetGeneList", "ATF4+DDIT3-XBP1");
+      set(store, "signatureFormula", "ATF4+DDIT3-XBP1");
       const query = snapshotToQuery(takeSnapshot(store.getState().settings, ROUTES.GENESIGNATURE));
-      expect(new URLSearchParams(query).get("targets")).toBe("ATF4+DDIT3-XBP1");
+      expect(new URLSearchParams(query).get("sig")).toBe("ATF4+DDIT3-XBP1");
       expect(new URLSearchParams(query).has("tk")).toBe(false);
     });
 

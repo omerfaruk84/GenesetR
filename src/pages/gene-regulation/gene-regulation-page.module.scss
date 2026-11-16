@@ -6,24 +6,8 @@
   color: var(--gs-text);
 }
 
-// Surface the network is drawn on
-.echart {
-  width: 100%;
-  height: 76vh;
-  min-height: 480px;
-  border: 1px solid var(--gs-border);
-  border-radius: 8px;
-  background: var(--gs-bg);
-  overflow: hidden;
-}
-
 .viewBar {
   margin-bottom: 10px;
-}
-
-.columns {
-  width: 100%;
-  margin-bottom: 20px;
 }
 
 .summary {
@@ -49,5 +33,63 @@
   li {
     margin-bottom: 2px;
     color: var(--gs-text);
+  }
+}
+
+// What the shown network belongs to (gene, datasets, thresholds)
+.resultHeader {
+  margin: 0 0 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    color: var(--gs-text);
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--gs-muted);
+  }
+}
+
+.notices {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+// The previous network stays visible, dimmed, while a new one is computed
+.result {
+  position: relative;
+}
+
+.resultBusy > :not(.runningOverlay) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.runningOverlay {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border: 1px solid var(--gs-border-strong);
+  border-radius: 8px;
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  box-shadow: var(--gs-shadow-pop);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+
+  span {
+    display: block;
+    margin-top: 2px;
+    font-weight: 400;
+    color: var(--gs-muted);
   }
 }

@@ -4,6 +4,7 @@ import { Field, Select, Slider } from "@oliasoft-open-source/react-ui-library";
 import { genelistcompareSettingsChanged } from "../../../store/settings/genelist-compare-settings";
 import { GenelistCompareSettingsTypes } from "./enums";
 import styles from "./settings.module.scss";
+import { AdvancedSection } from "./advanced-section";
 
 const DEFAULT_WIDTH_RATIOS = [0.23, 0.4];
 
@@ -43,11 +44,11 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
         </div>
       </Field>
 
-      <Field //THEME
-        label="Theme"
+      <Field
+        label="Colours"
         labelLeft
         labelWidth={150}
-        helpText="Set the color theme for the comparison visualization."
+        helpText="Colourful gives every list its own colour; plain draws all in one colour. Both follow the light/dark theme."
       >
         <Select
           small
@@ -57,64 +58,25 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
               newValue: value,
             })
           }
-          options={["Dark", "Light", "Vega", "Colorful"]}
-          value={genelistcompareSettings?.theme}
+          options={[
+            { label: "Colourful", value: "Colorful" },
+            { label: "Plain", value: "Light" },
+          ]}
+          value={genelistcompareSettings?.theme === "Colorful" ? "Colorful" : "Light"}
         />
       </Field>
 
-      <Field //BAR PADDING
-        label="Bar Padding"
-        labelLeft
-        labelWidth={150}
-        helpText="Adjust spacing between bars in the comparison chart. Higher values create more space between elements."
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={genelistcompareSettings?.barpadding}
-            max={99}
-            min={0}
-            value={genelistcompareSettings?.barpadding * 100}
-            onChange={({ target: { value } }) =>
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.BARPADDING,
-                newValue: value / 100,
-              })
-            }
-          />
-        </div>
-      </Field>
-
-      <Field //DOT PADDING
-        label="Dot Padding"
-        labelLeft
-        labelWidth={150}
-        //helpText="Set the threshold for maximum number set members for the visibility of the set / intersection"
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={genelistcompareSettings?.dotpadding}
-            max={99}
-            min={0}
-            value={genelistcompareSettings?.dotpadding * 100}
-            onChange={({ target: { value } }) =>
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.DOTPADDING,
-                newValue: value / 100,
-              })
-            }
-          />
-        </div>
-      </Field>
+      <AdvancedSection title="Text size">
       <Field //chartfontsize
         label="Chart Font Size"
         labelLeft
         labelWidth={150}
-        helpText="Set the chart font size"
+        helpText="Text size of the UpSet plot."
       >
         <div className={styles.inputRange}>
           <Slider
             label={genelistcompareSettings?.chartfontsize}
-            max={100}
+            max={30}
             min={5}
             value={genelistcompareSettings?.chartfontsize}
             onChange={({ target: { value } }) =>
@@ -126,51 +88,6 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
           />
         </div>
       </Field>
-
-      <Field //labelfontsize
-        label="Label Font Size"
-        labelLeft
-        labelWidth={150}
-        helpText="Set label font size"
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={genelistcompareSettings?.labelfontsize}
-            max={100}
-            min={5}
-            value={genelistcompareSettings?.labelfontsize}
-            onChange={({ target: { value } }) =>
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.LABELFONTSIZE,
-                newValue: value,
-              })
-            }
-          />
-        </div>
-      </Field>
-
-      <Field //setlabelfontsize
-        label="Set Label Font Size"
-        labelLeft
-        labelWidth={150}
-        helpText="Set font size for set labels specifically"
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={genelistcompareSettings?.setlabelfontsize}
-            max={100}
-            min={5}
-            value={genelistcompareSettings?.setlabelfontsize}
-            onChange={({ target: { value } }) =>
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.SETLABELFONTSIZE,
-                newValue: value,
-              })
-            }
-          />
-        </div>
-      </Field>
-
       <Field //venndiagramfontsize
         label="Venn Diagram Font Size"
         labelLeft
@@ -180,7 +97,7 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
         <div className={styles.inputRange}>
           <Slider
             label={genelistcompareSettings?.venndiagramfontsize}
-            max={100}
+            max={40}
             min={5}
             value={genelistcompareSettings?.venndiagramfontsize}
             onChange={({ target: { value } }) =>
@@ -192,194 +109,7 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
           />
         </div>
       </Field>
-
-      <Field //fontfamily
-        label="Font Family"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the font family for all text elements"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            genelistcompareSettingsChanged({
-              settingName: GenelistCompareSettingsTypes.FONTFAMILY,
-              newValue: value,
-            })
-          }
-          options={[
-            "Arial, sans-serif",
-            "Helvetica, sans-serif", 
-            "Times New Roman, serif",
-            "Georgia, serif",
-            "Verdana, sans-serif",
-            "Tahoma, sans-serif",
-            "Trebuchet MS, sans-serif",
-            "Courier New, monospace",
-            "Lucida Console, monospace",
-            "Impact, sans-serif"
-          ]}
-          value={genelistcompareSettings?.fontfamily}
-        />
-      </Field>
-
-      <Field //fontweight
-        label="Font Weight"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the font weight for text elements"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            genelistcompareSettingsChanged({
-              settingName: GenelistCompareSettingsTypes.FONTWEIGHT,
-              newValue: value,
-            })
-          }
-          options={[
-            "normal",
-            "bold",
-            "bolder",
-            "lighter",
-            "100",
-            "200", 
-            "300",
-            "400",
-            "500",
-            "600",
-            "700",
-            "800",
-            "900"
-          ]}
-          value={genelistcompareSettings?.fontweight}
-        />
-      </Field>
-
-      <Field //fontstyle
-        label="Font Style"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the font style for text elements"
-      >
-        <Select
-          small
-          onChange={({ target: { value } }) =>
-            genelistcompareSettingsChanged({
-              settingName: GenelistCompareSettingsTypes.FONTSTYLE,
-              newValue: value,
-            })
-          }
-          options={[
-            "normal",
-            "italic",
-            "oblique"
-          ]}
-          value={genelistcompareSettings?.fontstyle}
-        />
-      </Field>
-
-
-
-      <Field //setheightratio
-        label="Combination to Set Height Ratio"
-        labelLeft
-        labelWidth={150}
-        helpText="Set the ratio of height of combination vs set portions of the graph."
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={genelistcompareSettings?.setheightratio}
-            max={100}
-            min={5}
-            value={genelistcompareSettings?.setheightratio * 100}
-            onChange={({ target: { value } }) =>
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.SETHEIGHTRATIO,
-                newValue: value / 100,
-              })
-            }
-          />
-        </div>
-      </Field>
-
-      <Field //setwidthtratio
-        label="Combination to Set Width Ratio"
-        labelLeft
-        labelWidth={150}
-        //helpText="Combination to Set Width Ratio"
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={(
-              1 -
-              genelistcompareSettings?.widthRatios[0] -
-              genelistcompareSettings?.widthRatios[1]
-            ).toFixed(2)}
-            max={100}
-            min={1}
-            step={5}
-            value={
-              (1 -
-                genelistcompareSettings?.widthRatios[0] -
-                genelistcompareSettings?.widthRatios[1]) *
-              100
-            }
-            onChange={({ target: { value } }) => {
-              const v = Number.parseFloat(value) / 100;
-              const sum =
-                genelistcompareSettings?.widthRatios[0] +
-                genelistcompareSettings?.widthRatios[1];
-              const v0 =
-                ((1 - v) * genelistcompareSettings?.widthRatios[0]) / sum;
-              const v1 =
-                ((1 - v) * genelistcompareSettings?.widthRatios[1]) / sum;
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.WIDTHRATIOS,
-                newValue: [v0, v1],
-              });
-            }}
-          />
-        </div>
-      </Field>
-
-      <Field //settolabel
-        label="Set to Label Width Ratio"
-        labelLeft
-        labelWidth={150}
-        //helpText="Set to Label Width Ratio"
-      >
-        <div className={styles.inputRange}>
-          <Slider
-            label={(
-              genelistcompareSettings?.widthRatios[0] /
-              (genelistcompareSettings?.widthRatios[0] +
-                genelistcompareSettings?.widthRatios[1])
-            ).toFixed(2)}
-            max={100}
-            min={1}
-            step={5}
-            value={
-              (genelistcompareSettings?.widthRatios[0] /
-                (genelistcompareSettings?.widthRatios[0] +
-                  genelistcompareSettings?.widthRatios[1])) *
-              100
-            }
-            onChange={({ target: { value } }) => {
-              const v = Number.parseFloat(value) / 100;
-              const sum =
-                genelistcompareSettings?.widthRatios[0] +
-                genelistcompareSettings?.widthRatios[1];
-              const v0 = v * sum;
-              const v1 = (1 - v) * sum;
-              genelistcompareSettingsChanged({
-                settingName: GenelistCompareSettingsTypes.WIDTHRATIOS,
-                newValue: [v0, v1],
-              });
-            }}
-          />
-        </div>
-      </Field>
+      </AdvancedSection>
     </>
   );
 };

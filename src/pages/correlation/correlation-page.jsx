@@ -415,6 +415,7 @@ const CorrelationPage = ({
                 datasetScores={datasetScores}
                 datasets={datasets}
                 isMultiDataset={isMultiDataset}
+                sameOrder
               />
             ) : (
               <Notice kind="danger" title="Invalid data structure: the heatmap cannot be drawn.">

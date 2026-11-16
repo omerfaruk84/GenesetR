@@ -5,7 +5,6 @@ const ModulePathNames = {
   [ROUTES.MDE]: "mdeGraph",
   [ROUTES.UMAP]: "umapGraph",
   [ROUTES.TSNE]: "tsneGraph",
-  [ROUTES.BI_CLUSTERING]: "biClusteringGraph",
   [ROUTES.GENE_REGULATION]: "geneRegulationGraph",
   [ROUTES.GENE_REGULATION_ENHANCED]: "geneRegulationEnhancedGraph",
   [ROUTES.EXPRESSIONANALYZER]: "geneExpressionGraph",

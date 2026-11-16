@@ -38,7 +38,7 @@ const UrlStateSync = () => {
     // The dataset can only be selected once the dataset list has arrived
     if (snapshot?.core?.ds && !datasetsReady) return undefined;
     const finish = () => {
-      if (snapshot) dispatch(applySnapshot(snapshot));
+      if (snapshot) dispatch(applySnapshot(snapshot, pathname));
       readFor.current = pathname;
       setReadCount((count) => count + 1);
       if (params.get("run") === "1") {

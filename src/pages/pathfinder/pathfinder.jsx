@@ -7,36 +7,15 @@ import VideoHelpPage from '../../components/video-help';
 import helpVideo from '../../common/videos/5.webm';
 import { ModuleIntro, Notice } from '../../components/ui';
 import { LoadingPage } from '../../components/loading-page';
-import { fetchBlacklistData } from '../../store/blacklist';
 import { coreSettingsChanged } from '../../store/settings/core-settings';
-import { CoreSettingsTypes } from '../../components/side-bar/settings/enums';
+import { pathfinderDescription } from '../../components/pathfinder/description';
 
-const moduleDescription = {
-  title: "Pathway Explorer",
-  description: "This module maps pathways among submitted genes using GWPS data, particularly useful for RNA-seq data analyses. It examines down-regulated genes to determine which genes are up- or down-regulated following perturbation, creating pathway networks that reveal key regulatory relationships and interactions.",
-  description2: "Interactive network shows regulatory relationships. Node sizes reflect the number of interaction partners (neighbours), node opacity shows knockdown efficiency, and edge width/color indicate effect strength (e.g a green arrow from gene A to gene B indicates that knockdown of gene A leads to down-regulation of gene B).",
-  features: [
-    "Maps regulatory pathways between submitted genes",
-    "Identifies key nodes that mediate observed phenotypes", 
-    "Visualizes gene-gene interactions with effect sizes",
-    "Integrates correlation data from GWPS",
-    "Integrates protein-protein interaction data from BioGRID"
-  ],  
-};
-const PathFinderPage = ({ pathfinderResults, calcResults, blacklistData, blacklistLoading, pathfinderSettings, dispatch, coreSettingsChanged: setCoreSettings }) => {
+const moduleDescription = pathfinderDescription;
+const PathFinderPage = ({ pathfinderResults, calcResults, coreSettingsChanged: setCoreSettings }) => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
 
   // Check if pathfinder calculation is running
   const isCalculationRunning = calcResults?.["pathFinderGraph"]?.running;
-
-  // Auto-close description after 10 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsDescriptionExpanded(false);
-    }, 10000); // 10 seconds
-
-    return () => clearTimeout(timer);
-  }, []);
 
   // Close description when calculation runs or results appear
   useEffect(() => {
@@ -83,29 +62,22 @@ const PathFinderPage = ({ pathfinderResults, calcResults, blacklistData, blackli
     return () => clearTimeout(timer);
   }, [setCoreSettings]);
 
-  // Fetch blacklist data if not already loaded
-  useEffect(() => {
-    if (!blacklistData || Object.keys(blacklistData).length === 0) {
-      dispatch(fetchBlacklistData());
-    }
-  }, [blacklistData, dispatch]);
-
   const progressMessage = calcResults?.["pathFinderGraph"]?.progressMessage;
   const progressPercentage = calcResults?.["pathFinderGraph"]?.progressPercentage;
 
   return (
     <div className={styles.mainView}>
-      {(isCalculationRunning || blacklistLoading) && (
+      {isCalculationRunning && (
         <LoadingPage 
           progressMessage={progressMessage}
           progressPercentage={progressPercentage}
         />
       )}
 
-      {!(isCalculationRunning || blacklistLoading) && (
+      {!isCalculationRunning && (
       <>
       {pathfinderResults ? (
-        <PathFinder pathFinderGraph={pathfinderResults} blacklistData={blacklistData} pathfinderSettings={pathfinderSettings} /> 
+        <PathFinder pathFinderGraph={pathfinderResults} />
       ) : (
         <div>
           <ModuleIntro
@@ -116,7 +88,7 @@ const PathFinderPage = ({ pathfinderResults, calcResults, blacklistData, blackli
             onChange={setIsDescriptionExpanded}
           />
           <Notice kind="info">
-            Select a dataset from the left sidebar, then enter your gene list in the perturbations field to begin.
+            Select a dataset in the left sidebar. Enter the perturbed starting points (genes expected to go down) in the first list; genes expected to go up go in the second list, which is used only as targets.
           </Notice>
           <VideoHelpPage videoFile={helpVideo}/>
         </div>
@@ -128,16 +100,12 @@ const PathFinderPage = ({ pathfinderResults, calcResults, blacklistData, blackli
   );
 };
 
-const mapStateToProps = ({ calcResults, blacklist, settings }, { path }) => ({
+const mapStateToProps = ({ calcResults }, { path }) => ({
   calcResults,
   pathfinderResults: calcResults?.[ModulePathNames?.[path]]?.result ?? null,
-  blacklistData: blacklist?.data,
-  blacklistLoading: blacklist?.loading,
-  pathfinderSettings: settings?.pathfinder ?? {},
 });
 
 const mapDispatchToProps = (dispatch) => ({
-  dispatch,
   coreSettingsChanged: (payload) => dispatch(coreSettingsChanged(payload)),
 });
 

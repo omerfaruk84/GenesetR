@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { MainView } from './components/main-view';
 import { Toaster } from '@oliasoft-open-source/react-ui-library';
-import { fetchBlacklistData } from './store/blacklist';
 import { fetchDatasetsFromBackend, setSessionId } from './store/settings/core-settings';
 import { ThemeProvider } from '@mui/material/styles';
 import { useTheme } from './utils/theme';
@@ -77,7 +76,6 @@ const Application = () => {
     dispatch(setSessionId(sessionId));
 
     // Load initial data when the application starts
-    dispatch(fetchBlacklistData());
     dispatch(fetchDatasetsFromBackend(sessionId));
   }, [dispatch]);
 

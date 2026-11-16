@@ -42,7 +42,8 @@ const MODULES = [
   { route: "/genesignature", request: "calcGeneSignature" },
   { route: "/deregulated-genes", request: "calcDeregulatedGenes" },
   { route: "/pathfinder", request: "findPath" },
-  { route: "/gene-regulation", request: "expandGene" },
+  // one page and one engine for both network routes (expandGene is only an API alias now)
+  { route: "/gene-regulation", request: "expandGeneEnhanced" },
   { route: "/gene-regulation-enhanced", request: "expandGeneEnhanced" },
 ];
 
@@ -69,12 +70,13 @@ for (const route of ["/pathfinder", "/gene-regulation", "/gene-regulation-enhanc
     expect(await rows.count()).toBeGreaterThan(1);
     await expect(page.locator('table a[href*="/gene?symbol="]').first()).toBeVisible();
     await expect(page.getByRole("button", { name: "CSV" }).first()).toBeVisible();
-    if (route === "/gene-regulation-enhanced") {
-      // The direction of an effect comes from the API's `Type` field; the
-      // column used to say "Unknown" on every row.
+    if (route !== "/pathfinder") {
+      // Links are described in plain words, never with the API's type codes
       const cells = await page.locator("table tbody tr td").allTextContents();
-      expect(cells.some((text) => /^(UPR|DPR|UNR|DNR)(_(UPR|DPR|UNR|DNR))?$/.test(text.trim()))).toBe(true);
-      expect(cells.filter((text) => text.trim() === "Unknown").length).toBeLessThan(cells.length / 20);
+      expect(cells.some((text) => /^(Upstream|Downstream): (lowers|raises|lowered by|raised by) ATF4$/.test(text.trim()))).toBe(true);
+      expect(cells.some((text) => /^(UPR|DPR|UNR|DNR)(_(UPR|DPR|UNR|DNR))?$/.test(text.trim()))).toBe(false);
+      // the header names the gene and dataset of the network on screen
+      await expect(page.getByTestId("regulation-header")).toContainText("Network of ATF4");
     }
     expect(await errors()).toEqual([]);
   });

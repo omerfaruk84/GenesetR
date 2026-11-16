@@ -7,7 +7,7 @@ import { ButtonGroup } from "@oliasoft-open-source/react-ui-library";
 import { GraphChart } from "echarts/charts";
 import { FaChartBar, FaTable } from "react-icons/fa";
 import EnrichmentTable from "../../components/enrichment-table-new";
-import { createGeneTooltipFormatter } from "../../utils/geneFunctionUtils";
+import { createGeneTooltipFormatter, formatGeneTooltip } from "../../utils/geneFunctionUtils";
 import { effectLabel } from "../../utils/perturbationKind";
 import {
   GridComponent,
@@ -26,24 +26,14 @@ import { withErrorBoundary } from "../error-boundary";
 import { ChartLegend, EmptyState, ModuleIntro, Notice, Toolbar } from "../ui";
 import { useChartTheme, haloLabel, saveImageFeature } from "../../utils/chartTheme";
 import { networkColors } from "../NetworkGraphAlternatives/networkColors";
+import { pathfinderDescription as moduleDescription } from "./description";
+import { edgeStrength, filterNetwork, isSubmitted, nodeOpacity } from "./buildNetwork";
+import { changedRequestSettings } from "../../store/settings/pathfinder-settings";
 
 // Networks above this size are drawn with the circular layout; dagre is only
 // computed for networks it will actually be used for.
 const DAGRE_MAX_NODES = 30;
-
-// Add module description for PathFinder (Pathway Explorer)
-const moduleDescription = {
-  title: "Pathway Explorer",
-  description: "This module maps pathways among submitted genes using GWPS data, particularly useful for RNA-seq data analyses. It examines down-regulated genes to determine which genes are up- or down-regulated following perturbation, creating pathway networks that reveal key regulatory relationships and interactions.",
-  description2: "Interactive network shows regulatory relationships. Node sizes reflect the number of interaction partners (neighbours), node opacity shows knockdown efficiency, and edge width/color indicate effect strength (e.g a green arrow from gene A to gene B indicates that knockdown of gene A leads to down-regulation of gene B).",
-  features: [
-    "Maps regulatory pathways between submitted genes",
-    "Identifies key nodes that mediate observed phenotypes", 
-    "Visualizes gene-gene interactions with effect sizes",
-    "Integrates correlation data from GWPS",
-    "Integrates protein-protein interaction data from BioGRID"
-  ],  
-};
+const DAGRE_RANK_SEPARATION = 200;
 
 echarts.use([
   TitleComponent,
@@ -56,795 +46,306 @@ echarts.use([
   ToolboxComponent,
 ]);
 
-const isDevEnv = process.env.NODE_ENV !== "production";
-const debugLog = (...args) => {
-  if (isDevEnv) {
-    console.log(...args);
+const formatZ = (value) => (value === null || value === undefined ? "n/a" : Number(value).toFixed(2));
+
+// BioGRID annotations arrive as text with a small, fixed set of <b> labels
+// and " # " separators. Everything is escaped and only that markup restored.
+const formatAnnotation = (text) =>
+  escapeHtml(text)
+    .replace(/&lt;b&gt;/g, "<b>")
+    .replace(/&lt;\/b&gt;/g, "</b>")
+    .replaceAll(" # ", "<br />");
+
+const wrapText = (text) => {
+  // Break long annotation text into lines of at most 60 characters
+  const plain = String(text ?? "").replace(/<\/?b>/g, "");
+  let content = "";
+  for (let i = 0; i < plain.length; i += 60) {
+    content += escapeHtml(plain.substring(i, i + 60)) + "<br/>";
   }
-};
-const debugWarn = (...args) => {
-  if (isDevEnv) {
-    console.warn(...args);
-  }
+  return content;
 };
 
-const PathFinder = ({ pathFinderGraph, pathfinderSettings, blacklistData, selectedDataset }) => {
+const perDataset = (values) =>
+  values && Object.keys(values).length > 1
+    ? Object.entries(values)
+        .map(([ds, z]) => `${escapeHtml(ds)}: ${escapeHtml(formatZ(z))}`)
+        .join("<br />")
+    : "";
+
+const columns = [
+  { accessorKey: "Type", header: "Type", size: 60, filterVariant: "select" },
+  { accessorKey: "From", header: "From", size: 75, filterVariant: "autocomplete" },
+  { accessorKey: "To", header: "To", size: 75, filterVariant: "autocomplete" },
+  {
+    accessorKey: "z",
+    header: "z",
+    size: 60,
+    filterVariant: "range-slider",
+    muiFilterSliderProps: { size: "small", color: "primary", step: 0.1 },
+  },
+  { accessorKey: "Corr", header: "Profile corr.", size: 60 },
+  { accessorKey: "Datasets", header: "Dataset(s)", size: 120 },
+  {
+    accessorKey: "Total NC",
+    header: "Links of both genes",
+    size: 60,
+    filterVariant: "range-slider",
+    muiFilterSliderProps: { size: "small", color: "primary" },
+  },
+];
+
+const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selectedDataset }) => {
   // "Knockdown" or "Overexpression" in the node tooltips, read when one opens
   const effectLabelRef = useRef("Knockdown");
   effectLabelRef.current = effectLabel(selectedDataset);
-  //Import json file. Used in {options}.
 
-  const [options, setOptions] = useState({});
-  const [keyedData, setkeyedData] = useState([]);
   const [selectedView, setSelectedView] = useState(0);
   const chart = useChartTheme();
   // Edge and node colours of the current theme; the legend uses the same object
   const colors = useMemo(() => networkColors(chart.p), [chart.p]);
-  const columns = useMemo(
-    () => [
-      {
-        id: "Regulation", //id used to define `group` column
-        header: "Regulation",
-        columns: [
-          {
-            accessorKey: "Regulation Type", //access nested data with dot notation
-            header: "Regulation Type",
-            Header: <>Type</>,
-            size: 50,
-            maxSize: 50,
-            filterVariant: "select",
-            muiFilterTextFieldProps: {
-              placeholder: "Select",
-              size: "small",
-            },
-          },
-        ],
-      },
 
-      {
-        id: "GeneSymbols", //id used to define `group` column
-        header: "Gene Symbol",
-        columns: [
-          {
-            accessorKey: "From", //normal accessorKey
-            header: "Gene Symbol From",
-            Header: <>From</>,
-            size: 75,
-            filterVariant: "autocomplete",
-            minSize: 50, //min size enforced during resizing
-            maxSize: 150,
-            muiFilterTextFieldProps: {
-              placeholder: "Symbol",
-              size: "small",
-            },
-          },
-          {
-            accessorKey: "To",
-            header: "Gene Symbol To",
-            Header: <>To</>,
-            size: 75,
-            filterVariant: "autocomplete",
-            muiFilterTextFieldProps: {
-              placeholder: "Symbol",
-              size: "small",
-            },
-          },
-        ],
-      },
-      {
-        id: "Z-Score", //id used to define `group` column
-        header: "Z-Score",
-        columns: [
-          {
-            accessorKey: "Score",
-            header: "Score",
-            size: 50,
-            filterVariant: "range-slider",
-            muiFilterSliderProps: {
-              size: "small",
-              color: "primary",
-              step: 0.01,
-            },
-            enableResizing: true,
-          },
-        ],
-      },
-      {
-        id: "NeighbourCount", //id used to define `group` column
-        header: "Neighbour Count",
-        columns: [
-          {
-            accessorKey: "Source NC",
-            header: "Source Neighbour Count",
-            Header: <>Source</>,
-            size: 50,
-            filterVariant: "range-slider",
-            muiFilterSliderProps: {
-              size: "small",
-              color: "primary",
-            },
-            enableResizing: true,
-          },
-          {
-            accessorKey: "Target NC",
-            header: "Target Neighbour Count",
-            Header: <>Target</>,
-            size: 50,
-            filterVariant: "range-slider",
-            filterFn: "betweenInclusive",
-            muiFilterSliderProps: {
-              size: "small",
-              color: "primary",
-            },
-          },
-          {
-            accessorKey: "Total NC",
-            header: "Total Neighbour Count",
-            Header: <>Total</>,
-            size: 50,
-            filterVariant: "range-slider",
-            muiFilterSliderProps: {
-              size: "small",
-              color: "primary",
-            },
-          },
-        ],
-      },
-    ],
-    []
-  );
-
-  // BioGRID annotations arrive as text with a small, fixed set of <b> labels
-  // and " # " separators. Everything is escaped and only that markup restored.
-  function formatAnnotation(text) {
-    return escapeHtml(text)
-      .replace(/&lt;b&gt;/g, "<b>")
-      .replace(/&lt;\/b&gt;/g, "</b>")
-      .replaceAll(" # ", "<br />");
-  }
-
-  function fixTextLength(text) {
-    // Break long annotation text into lines of at most 60 characters
-    const plain = String(text ?? "").replace(/<\/?b>/g, "");
-    var content = "";
-    var maxLength = 60; // Maximum characters per line
-    for (var i = 0; i < plain.length; i += maxLength) {
-      content += escapeHtml(plain.substring(i, i + maxLength)) + "<br/>";
+  const { options, tableRows, shownNodes, totalNodes, hiddenNonspecific, useDagre } = useMemo(() => {
+    const empty = { options: {}, tableRows: [], shownNodes: 0, totalNodes: 0, hiddenNonspecific: 0, useDagre: false };
+    if (!pathFinderGraph || !Array.isArray(pathFinderGraph.nodes) || pathFinderGraph.nodes.length === 0) {
+      return empty;
     }
-    return content;
-  }
+    const filtered = filterNetwork(pathFinderGraph, pathfinderSettings);
 
-  debugLog("pathfinderSettings", pathfinderSettings);
+    let nodes = filtered.nodes.map((node) => ({
+      id: node.id,
+      // links refer to nodes by id (= name); the dataset's spelling is shown
+      name: node.id,
+      displayName: node.label || node.id,
+      direction: node.direction,
+      kd: node.kd,
+      nonspecific: !!node.nonspecific,
+    }));
+    let edges = filtered.edges;
 
-  useEffect(() => {
-    debugLog('PathFinder - Main useEffect triggered:', {
-      hasPathFinderGraph: !!pathFinderGraph,
-      nodesCount: pathFinderGraph?.nodes?.length || 0,
-      edgesCount: pathFinderGraph?.edges?.length || 0,
-      filterSettings: {
-        filter1Enabled: pathfinderSettings.filter1Enabled,
-        filter2Enabled: pathfinderSettings.filter2Enabled,
-        filter3Enabled: pathfinderSettings.filter3Enabled,
-        filter4Enabled: pathfinderSettings.filter4Enabled,
-        cutoff: pathfinderSettings.cutoff,
-        checkCorr: pathfinderSettings.checkCorr,
-        BioGridData: pathfinderSettings.BioGridData
-      }
+    // Links per gene
+    const nodeCounts = {};
+    edges.forEach(({ source, target }) => {
+      nodeCounts[source] = (nodeCounts[source] || 0) + 1;
+      nodeCounts[target] = (nodeCounts[target] || 0) + 1;
     });
-    
-    if (
-      pathFinderGraph &&
-      pathFinderGraph.nodes &&
-      pathFinderGraph.nodes.length > 0
-    ) {
-      const nodes = pathFinderGraph.nodes.map((node) => ({
-        id: node.id,
-        name: node.id,
-        direction: node.direction,
-        kd: node.kd,
-      }));
+    nodes.forEach((node) => {
+      node.neighbours = nodeCounts[node.id] || 0;
+    });
 
-      const edges = (pathFinderGraph.edges || []).map((edge) => ({
+    const minNeighbours = Number(pathfinderSettings.minNeighbourCount) || 0;
+    if (minNeighbours > 0) nodes = nodes.filter((node) => node.neighbours > minNeighbours);
+
+    // Node limit: keep the genes with the most links
+    const totalNodes = nodes.length;
+    const maxNodes = pathfinderSettings.maxNodes || 1000;
+    if (nodes.length > maxNodes) {
+      nodes = [...nodes].sort((a, b) => b.neighbours - a.neighbours).slice(0, maxNodes);
+    }
+    const keptIds = new Set(nodes.map((node) => node.id));
+    edges = edges.filter((edge) => keptIds.has(edge.source) && keptIds.has(edge.target));
+
+    const maxCount = Math.max(2, ...nodes.map((node) => node.neighbours));
+    const maxNodeSize = Number(pathfinderSettings.maxNodeSize) || 35;
+    const showLabels = Number(pathfinderSettings.showLabels) || 0;
+    nodes.forEach((node) => {
+      node.symbolSize = node.neighbours
+        ? 8 + ((maxNodeSize - 8) * (node.neighbours - 1)) / (maxCount - 1)
+        : 8;
+      // Labels stay fully opaque however faint the node is
+      node.label = {
+        show: node.neighbours > showLabels || isSubmitted(node),
+        position: "right",
+        opacity: 1,
+        color: colors.label,
+      };
+      node.itemStyle = {
+        color: node.neighbours > 6 ? colors.hub : colors.node,
+        opacity: nodeOpacity(node.kd),
+        ...(node.nonspecific
+          ? { borderType: "dashed", borderColor: colors.neutral, borderWidth: 2 }
+          : {}),
+      };
+    });
+
+    const links = edges.map((edge) => {
+      if (edge.type === "Int") {
+        return {
+          source: edge.source,
+          target: edge.target,
+          id: edge.id,
+          type: edge.type,
+          symbol: ["none", "none"],
+          lineStyle: { width: 1.5, opacity: 0.6, color: colors.interaction, type: "dashed", curveness: 0.5 },
+          tooltip: {
+            formatter:
+              "<b>BioGRID interaction</b> " +
+              escapeHtml(`${edge.source} – ${edge.target}`) +
+              "<br />" +
+              formatAnnotation(edge.info ?? "") +
+              "<br />" +
+              wrapText(edge.info2),
+          },
+        };
+      }
+      const strength = edgeStrength(edge.value);
+      const values = perDataset(edge.values);
+      return {
         source: edge.source,
         target: edge.target,
         id: edge.id,
         type: edge.type,
-        value: edge.type === "Int" ? 1 : edge.value,
+        value: edge.value,
         lineStyle: {
-          opacity: Math.min(
-            ((1 - pathfinderSettings.minEdgeopacity) / 0.8) *
-              Math.abs(edge.type === "Int" ? 1 : edge.value) +
-              (pathfinderSettings.minEdgeopacity - 0.2) / 0.8,
-            1
-          ), //y = 0.813x + 0.187 //ax+b = y // ((1-pathfinderSettings.minEdgeopacity)/0.8) + ((pathfinderSettings.minEdgeopacity-0.2)/0.8)
-          width: Math.max(
-            1.4 * Math.abs(edge.type === "Int" ? 1 : edge.value) + 1.2,
-            1.5
-          ),
-          color:
-            edge.type === "Cor"
-              ? colors.correlation
-              : edge.value < -0.2
-                ? colors.lower
-                : edge.value > 0.2
-                  ? colors.raise
-                  : colors.neutral,
-          type:
-            edge.type === "Cor"
-              ? "dotted"
-              : edge.type === "Int"
-                ? "dashed"
-                : "solid",
-          curveness:
-            edge.type === "Cor" ? 0.3 : edge.type === "Int" ? 0.5 : 0.4,
+          width: strength.width,
+          opacity: strength.opacity,
+          color: edge.value < 0 ? colors.lower : edge.value > 0 ? colors.raise : colors.neutral,
+          type: "solid",
+          curveness: 0.4,
         },
-
         tooltip: {
           formatter:
-            edge.type === "Cor"
-              ? "Corr. R: " +
-                escapeHtml(edge.value) +
-                "<br />" +
-                escapeHtml(`${edge.source} ~ ${edge.target}`)
-              : edge.type === "Int"
-                ? "<b>Prot.-Prot. Int.:</b> " +
-                  escapeHtml(`${edge.source} ¤ ${edge.target}`) +
-                  "<br />" +
-                  formatAnnotation(edge.info ?? "") +
-                  "<br />" +
-                  fixTextLength(edge.info2)
-                : "Effect: " +
-                  escapeHtml(edge.value) +
-                  "<br />" +
-                  escapeHtml(`${edge.source} → ${edge.target}`),
+            escapeHtml(`${edge.source} → ${edge.target}`) +
+            "<br />" +
+            `Knock-down of ${escapeHtml(edge.source)} ${edge.value < 0 ? "lowers" : "raises"} ${escapeHtml(edge.target)}: z = ${escapeHtml(formatZ(edge.value))}` +
+            (values ? `<br />${values}` : "") +
+            (edge.corr !== undefined && edge.corr !== null
+              ? `<br />Correlation of the two knock-down profiles: ${escapeHtml(Number(edge.corr).toFixed(2))}`
+              : ""),
         },
-        //value: edge.value,
-      }));
+      };
+    });
 
-      let edgesFiltered = [];
-
-      for (let m = edges.length - 1; m > -1; m--) {
-        const edge = edges[m];
-        
-        // Basic filtering
-        if (edge.type === "Cor") {
-          if (pathfinderSettings.checkCorr === false) continue;
-          if (Math.abs(edge.value) < pathfinderSettings.corrCutOff) continue;
-        } else if (edge.type === "Int" && pathfinderSettings.BioGridData === false) {
-          continue;
-        } else {
-          if (Math.abs(edge.value) < pathfinderSettings.cutoff) continue;
-        }
-
-        // Apply noise filters if enabled
-        if (pathfinderSettings.filter1Enabled || pathfinderSettings.filter2Enabled || pathfinderSettings.filter3Enabled || pathfinderSettings.filter4Enabled) {
-          // Filter 1: Black Listed sgRNAs
-          if (pathfinderSettings.filter1Enabled && !pathfinderSettings.filter1Directional) {
-            if (edge.type !== "Cor" && edge.type !== "Int") {
-              // Check source gene
-              if (blacklistData?.blackListDown?.[edge.source] !== undefined &&
-                  blacklistData.blackListDown[edge.source] > pathfinderSettings.filterBlackListed) {
-                debugLog('PathFinder - Filtered out edge (Filter 1, source down):', edge.source, '->', edge.target, 'value:', blacklistData.blackListDown[edge.source], 'threshold:', pathfinderSettings.filterBlackListed);
-                continue;
-              }
-              if (blacklistData?.blackListUp?.[edge.source] !== undefined &&
-                  blacklistData.blackListUp[edge.source] > pathfinderSettings.filterBlackListed) {
-                debugLog('PathFinder - Filtered out edge (Filter 1, source up):', edge.source, '->', edge.target, 'value:', blacklistData.blackListUp[edge.source], 'threshold:', pathfinderSettings.filterBlackListed);
-                continue;
-              }
-              
-              // Check target gene
-              if (blacklistData?.blackListDown?.[edge.target] !== undefined &&
-                  blacklistData.blackListDown[edge.target] > pathfinderSettings.filterBlackListed) {
-                debugLog('PathFinder - Filtered out edge (Filter 1, target down):', edge.source, '->', edge.target, 'value:', blacklistData.blackListDown[edge.target], 'threshold:', pathfinderSettings.filterBlackListed);
-                continue;
-              }
-              if (blacklistData?.blackListUp?.[edge.target] !== undefined &&
-                  blacklistData.blackListUp[edge.target] > pathfinderSettings.filterBlackListed) {
-                debugLog('PathFinder - Filtered out edge (Filter 1, target up):', edge.source, '->', edge.target, 'value:', blacklistData.blackListUp[edge.target], 'threshold:', pathfinderSettings.filterBlackListed);
-                continue;
-              }
-            }
-          }
-
-          // Filter 2: Expression Black Listed
-          if (pathfinderSettings.filter2Enabled && !pathfinderSettings.filter2Directional) {
-            if (edge.type !== "Cor" && edge.type !== "Int") {
-              // Check source gene
-              if (blacklistData?.blackListExpDown?.[edge.source] !== undefined &&
-                  blacklistData.blackListExpDown[edge.source] > pathfinderSettings.filterBlackListedExp) {
-                continue;
-              }
-              if (blacklistData?.blackListExpUp?.[edge.source] !== undefined &&
-                  blacklistData.blackListExpUp[edge.source] > pathfinderSettings.filterBlackListedExp) {
-                continue;
-              }
-              
-              // Check target gene
-              if (blacklistData?.blackListExpDown?.[edge.target] !== undefined &&
-                  blacklistData.blackListExpDown[edge.target] > pathfinderSettings.filterBlackListedExp) {
-                continue;
-              }
-              if (blacklistData?.blackListExpUp?.[edge.target] !== undefined &&
-                  blacklistData.blackListExpUp[edge.target] > pathfinderSettings.filterBlackListedExp) {
-                continue;
-              }
-            }
-          }
-
-          // Filter 3: Perturbation Count
-          if (pathfinderSettings.filter3Enabled) {
-            if (blacklistData?.blackListPCount?.[edge.source] !== undefined &&
-                blacklistData.blackListPCount[edge.source] > pathfinderSettings.filterCount) {
-              continue;
-            }
-            if (blacklistData?.blackListPCount?.[edge.target] !== undefined &&
-                blacklistData.blackListPCount[edge.target] > pathfinderSettings.filterCount) {
-              continue;
-            }
-          }
-
-          // Filter 4: Expression Count
-          if (pathfinderSettings.filter4Enabled) {
-            if (blacklistData?.blackListECount?.[edge.source] !== undefined &&
-                blacklistData.blackListECount[edge.source] > pathfinderSettings.filterCountExp) {
-              continue;
-            }
-            if (blacklistData?.blackListECount?.[edge.target] !== undefined &&
-                blacklistData.blackListECount[edge.target] > pathfinderSettings.filterCountExp) {
-              continue;
-            }
-          }
-        }
-
-        // If we reach here, the edge passed all filters
-        edgesFiltered.push(edge);
-        
-        // Debug: Log first few edges that pass filters
-        if (edgesFiltered.length <= 3) {
-          debugLog('PathFinder - Edge passed filters:', {
-            source: edge.source,
-            target: edge.target,
-            type: edge.type,
-            value: edge.value,
-            blacklistValues: {
-              sourceDown: blacklistData?.blackListDown?.[edge.source],
-              sourceUp: blacklistData?.blackListUp?.[edge.source],
-              targetDown: blacklistData?.blackListDown?.[edge.target],
-              targetUp: blacklistData?.blackListUp?.[edge.target],
-              sourceExpDown: blacklistData?.blackListExpDown?.[edge.source],
-              sourceExpUp: blacklistData?.blackListExpUp?.[edge.source],
-              targetExpDown: blacklistData?.blackListExpDown?.[edge.target],
-              targetExpUp: blacklistData?.blackListExpUp?.[edge.target],
-              sourcePCount: blacklistData?.blackListPCount?.[edge.source],
-              targetPCount: blacklistData?.blackListPCount?.[edge.target],
-              sourceECount: blacklistData?.blackListECount?.[edge.source],
-              targetECount: blacklistData?.blackListECount?.[edge.target]
-            }
-          });
-        }
-      }
-
-      debugLog('PathFinder - Filtering results:', {
-        totalEdges: edges.length,
-        edgesAfterFiltering: edgesFiltered.length,
-        cutoff: pathfinderSettings.cutoff,
-        checkCorr: pathfinderSettings.checkCorr,
-        BioGridData: pathfinderSettings.BioGridData,
-
-        filter1Enabled: pathfinderSettings.filter1Enabled,
-        filter2Enabled: pathfinderSettings.filter2Enabled,
-        filter3Enabled: pathfinderSettings.filter3Enabled,
-        filter4Enabled: pathfinderSettings.filter4Enabled
-      });
-
-      let nodesFiltered = nodes;
-
-      // Filter nodes based on blacklist data if filters are enabled
-      if (pathfinderSettings.filter1Enabled || pathfinderSettings.filter2Enabled || pathfinderSettings.filter3Enabled || pathfinderSettings.filter4Enabled) {
-        debugLog('PathFinder - Filtering nodes based on blacklist data');
-        const originalNodeCount = nodesFiltered.length;
-        
-        nodesFiltered = nodesFiltered.filter((node) => {
-          const nodeId = node.id;
-          
-          // Filter 1: Black Listed sgRNAs
-          if (pathfinderSettings.filter1Enabled && blacklistData) {
-            if (blacklistData?.blackListDown?.[nodeId] !== undefined &&
-                blacklistData.blackListDown[nodeId] > pathfinderSettings.filterBlackListed) {
-              if (!pathfinderSettings.filter1Directional) {
-                debugLog('PathFinder - Filtered out node (down):', nodeId);
-                return false;
-              }
-            }
-            if (blacklistData?.blackListUp?.[nodeId] !== undefined &&
-                blacklistData.blackListUp[nodeId] > pathfinderSettings.filterBlackListed) {
-              if (!pathfinderSettings.filter1Directional) {
-                debugLog('PathFinder - Filtered out node (up):', nodeId);
-                return false;
-              }
-            }
-          }
-
-          // Filter 2: Expression Black Listed
-          if (pathfinderSettings.filter2Enabled && blacklistData) {
-            if (blacklistData?.blackListExpDown?.[nodeId] !== undefined &&
-                blacklistData.blackListExpDown[nodeId] > pathfinderSettings.filterBlackListedExp) {
-              if (!pathfinderSettings.filter2Directional) {
-                debugLog('PathFinder - Filtered out node (exp down):', nodeId);
-                return false;
-              }
-            }
-            if (blacklistData?.blackListExpUp?.[nodeId] !== undefined &&
-                blacklistData.blackListExpUp[nodeId] > pathfinderSettings.filterBlackListedExp) {
-              if (!pathfinderSettings.filter2Directional) {
-                debugLog('PathFinder - Filtered out node (exp up):', nodeId);
-                return false;
-              }
-            }
-          }
-
-          // Filter 3: Perturbation Count
-          if (pathfinderSettings.filter3Enabled && blacklistData) {
-            if (blacklistData?.blackListPCount?.[nodeId] !== undefined &&
-                blacklistData.blackListPCount[nodeId] > pathfinderSettings.filterCount) {
-              debugLog('PathFinder - Filtered out node (pcount):', nodeId);
-              return false;
-            }
-          }
-
-          // Filter 4: Expression Count
-          if (pathfinderSettings.filter4Enabled && blacklistData) {
-            if (blacklistData?.blackListECount?.[nodeId] !== undefined &&
-                blacklistData.blackListECount[nodeId] > pathfinderSettings.filterCountExp) {
-              debugLog('PathFinder - Filtered out node (ecount):', nodeId);
-              return false;
-            }
-          }
-
-          return true;
-        });
-        
-        debugLog('PathFinder - Node filtering results:', {
-          originalNodeCount,
-          filteredNodeCount: nodesFiltered.length,
-          removedNodeCount: originalNodeCount - nodesFiltered.length
-        });
-      }
-
-      if (!pathfinderSettings.isolatednodes) {
-        let uniqueNodeNamesWithEdges = new Set();
-        edgesFiltered.forEach((edge) => {
-          if (edge.source !== edge.target) {
-            uniqueNodeNamesWithEdges.add(edge.source);
-            uniqueNodeNamesWithEdges.add(edge.target);
-          }
-        });
-        nodesFiltered = nodesFiltered.filter(function (node) {
-          return uniqueNodeNamesWithEdges.has(node.id);
-        });
-      }
-
-      // Create a map to keep track of node counts
-      const nodeCounts = {};
-      let maxNodeCount = 2;
-      // Count number of each node in edges array
-      edgesFiltered.forEach((edge) => {
-        const { source, target } = edge;
-        if (!nodeCounts[source]) {
-          nodeCounts[source] = 1;
-        } else {
-          nodeCounts[source]++;
-        }
-        if (!nodeCounts[target]) {
-          nodeCounts[target] = 1;
-        } else {
-          nodeCounts[target]++;
-        }
-        maxNodeCount = Math.max(
-          nodeCounts[source],
-          nodeCounts[target],
-          maxNodeCount
-        );
-      });
-
-      debugLog("maxNodeCount", maxNodeCount);
-
-      // Update node counts in nodes array
-      nodesFiltered.forEach((node) => {
-        const { id } = node;
-        if (!nodeCounts[id]) {
-          // Isolated node (only kept when "isolated nodes" is switched on)
-          node["neighbours"] = 0;
-          node["symbolSize"] = 8;
-          node["label"] = { show: true, position: "right" };
-          node["itemStyle"] = {
-            color: colors.node,
-            opacity: pathfinderSettings.minNodeopacity,
-          };
-        }
-        if (nodeCounts[id]) {
-          node["symbolSize"] =
-            ((pathfinderSettings.maxNodeSize - 8) / (maxNodeCount - 1)) *
-              nodeCounts[id] +
-            (8 * maxNodeCount - pathfinderSettings.maxNodeSize) /
-              (maxNodeCount - 1);
-          node["neighbours"] = nodeCounts[id];
-          node["label"] = {
-            show: nodeCounts[id] > pathfinderSettings?.showLabels,
-            position: "right",
-          };
-          //node["opacity"] = Math.max(Math.min(nodeCounts[id]*4 +4,40),8);
-          node["itemStyle"] = {
-            color: nodeCounts[id] > 6 ? colors.hub : colors.node,
-            //opacity: node["kd"]? Math.min(0.4118*Math.abs(node["kd"]),1):0.5
-            opacity: node["kd"]
-              ? Math.min(
-                  ((1 - pathfinderSettings.minNodeopacity) / 0.8) *
-                    Math.abs(node["kd"]) +
-                    (pathfinderSettings.minNodeopacity - 0.2) / 0.8,
-                  1
-                )
-              : pathfinderSettings.minNodeopacity, //y = 0.813x + 0.187 //ax+b = y // ((1-pathfinderSettings.minEdgeopacity)/0.8) + ((pathfinderSettings.minEdgeopacity-0.2)/0.8)
-          };
-        }
-      });
-
-      nodesFiltered = nodesFiltered.filter(function (node) {
-        // Isolated nodes have no neighbours by definition; when the user asked
-        // to see them they are exempt from the minimum-neighbour filter.
-        if (pathfinderSettings.isolatednodes && !node["neighbours"]) return true;
-        return node["neighbours"] > pathfinderSettings.minNeighbourCount;
-      });
-
-      // Apply node limit to prevent crashes with large networks
-      const MAX_NODES = pathfinderSettings.maxNodes || 1000;
-      if (nodesFiltered.length > MAX_NODES) {
-        debugWarn(`PathFinder - Network too large (${nodesFiltered.length} nodes). Limiting to top ${MAX_NODES} nodes by neighbour count.`);
-        
-        // Sort nodes by neighbour count and take top MAX_NODES
-        nodesFiltered.sort((a, b) => b.neighbours - a.neighbours);
-        nodesFiltered = nodesFiltered.slice(0, MAX_NODES);
-        
-        // Create a set of kept node IDs for filtering edges
-        const keptNodeIds = new Set(nodesFiltered.map(node => node.id));
-        
-        // Filter edges to only include connections between kept nodes
-        edgesFiltered = edgesFiltered.filter(edge => 
-          keptNodeIds.has(edge.source) && keptNodeIds.has(edge.target)
-        );
-      }
-
-      debugLog('PathFinder - After filtering:', {
-        nodesCount: nodesFiltered.length,
-        edgesCount: edgesFiltered.length
-      });
-
-      //For Dagre Layout
-      let nodesFinal = [];
-      let edgesFinal = [];
-
-      // Edges whose endpoints were filtered out must not reach the chart, the
-      // layout or the table.
-      const keptIds = new Set(nodesFiltered.map((node) => node.id));
-      edgesFiltered = edgesFiltered.filter(
-        (edge) => keptIds.has(edge.source) && keptIds.has(edge.target)
-      );
-
-      const useDagre =
-        pathfinderSettings.layout === "none" &&
-        nodesFiltered.length <= DAGRE_MAX_NODES;
-
-      if (useDagre) {
-        // Create a new directed multigraph: an expression edge, a correlation
-        // edge and a protein interaction may all connect the same two genes,
-        // and each must survive as its own edge.
-        var g = new dagre.graphlib.Graph({ multigraph: true });
-        // Set an object for the graph label
-
-        g.setGraph({
-          //height:10,
-          //width:500,
-          nodesep: 100,
-          ranksep:
-            pathfinderSettings.dagreSeperation === 0
-              ? 1
-              : pathfinderSettings.dagreSeperation,
-        });
-        // Default to assigning a new object as a label for each new edge.
-        g.setDefaultEdgeLabel(function () {
-          return {};
-        });
-        // Add nodes to the graph.
-        for (let i in nodesFiltered) {
-          var node = nodesFiltered[i];
-          if (node !== undefined) g.setNode(node.id, node);
-        }
-
-        // Add edges (named, so parallel edges are kept apart)
-        for (let i = 0; i < edgesFiltered.length; i++) {
-          var edge = edgesFiltered[i];
-          g.setEdge(
-            edge.source,
-            edge.target,
-            edge,
-            String(edge.id ?? `${edge.type}:${i}`)
-          );
-        }
-        dagre.layout(g);
-
-        // dagre writes the coordinates onto the node objects; the edge list
-        // itself is unchanged, so the chart and the table share one array.
-        nodesFinal = nodesFiltered;
-        edgesFinal = edgesFiltered;
-      } else {
-        nodesFinal = nodesFiltered;
-        edgesFinal = edgesFiltered;
-      }
-
-      //Generate the table from the same edges that are drawn
-      let tableInfo = [];
-      let idSet = new Set(nodesFinal.map((node) => node.id));
-
-      for (let m = edgesFinal.length - 1; m > -1; m--) {
-        const tableEdge = edgesFinal[m];
-        if (!idSet.has(tableEdge.source) || !idSet.has(tableEdge.target))
-          continue;
-
-        tableInfo.push({
-          "Regulation Type": tableEdge.type,
-          From: tableEdge.source,
-          To: tableEdge.target,
-          // Protein interactions have no score (their value of 1 only sets the line width)
-          Score: tableEdge.type === "Int" ? null : tableEdge.value,
-          "Source NC": nodeCounts[tableEdge.source],
-          "Target NC": nodeCounts[tableEdge.target],
-          "Total NC":
-            (nodeCounts[tableEdge.target] || 0) +
-            (nodeCounts[tableEdge.source] || 0),
-        });
-      }
-
-      tableInfo.sort((edge1, edge2) => edge2["Total NC"] - edge1["Total NC"]);
-      setkeyedData(tableInfo);
-
-      debugLog(nodesFinal, edgesFiltered);
-
-      setOptions({
-        tooltip: {
-          extraCssText: "width:auto; white-space:pre-wrap; max-width: 400px; line-height: 1.4;",
-          confine: true,
-          textStyle: {
-            fontSize: 13,
-            lineHeight: 1.4,
-          },
-          formatter: createGeneTooltipFormatter({
-            parseData: (params) => ({
-              geneSymbol: params.data.name,
-              knockdown: params.data.kd,
-              effectLabel: effectLabelRef.current,
-              neighbourCount: params.data.neighbours
-            })
-          }),
-        },
-        //legend: [
-        //  {
-        // selectedMode: 'single',
-        //    data: pathFinderGraph.categories.map(function (a) {
-        //      return a.name;
-        //    })
-        //  }
-        //],
-        toolbox: {
-          show: true,
-          feature: {
-            mark: { show: true },
-            restore: { show: true },
-            saveAsImage: saveImageFeature(chart.p, "genesetr_pathway_network"),
-            mySvg: svgToolboxFeature("genesetr-path-network"),
-            myPdf: pdfToolboxFeature("genesetr-path-network"),
-            myGraphml: graphmlToolboxFeature("genesetr-path-network"),
-            dataZoom: {},
-          },
-        },
-        brush: {},
-
-        series: [
-          {
-            type: "graph",
-            autoCurveness: true,
-            circular: {
-              rotateLabel: true,
-            },
-            layout:
-              pathfinderSettings.layout === "none" && !useDagre
-                ? "circular"
-                : pathfinderSettings.layout,
-            data: nodesFinal,
-            links: edgesFinal,
-            edgeSymbol: ["circle", "arrow"],
-            edgeSymbolSize: [3, 9],
-            edgeLabel: {
-              fontSize: 12,
-            },
-
-            label: haloLabel(chart.p, {
-              show: true,
-              position: "right",
-              distance: 4,
-              formatter: function (params) {
-                return params.data.name;
-              },
-              fontSize: 12,
-              fontWeight: 600,
-            }),
-            labelLayout: { hideOverlap: true },
-            emphasis: {
-              focus: "adjacency",
-              blurScope: "global",
-              label: { show: true },
-              lineStyle: {
-                width: 4,
-              },
-            },
-
-            itemStyle: {
-              color: colors.node,
-              borderColor: colors.nodeBorder,
-              borderWidth: 1.5,
-            },
-            lineStyle: {
-              width: 2,
-            },
-            // categories: sample.categories,
-            roam: true,
-            force: {
-              repulsion: pathfinderSettings.repulsion,
-              //layoutAnimation : false,
-              friction: 0.05,
-            },
-          },
-        ],
-      });
-    } else if (pathFinderGraph && Array.isArray(pathFinderGraph.nodes)) {
-      // A result without nodes: do not leave the previous network on screen.
-      setOptions({});
-      setkeyedData([]);
+    const useDagre = pathfinderSettings.layout === "none" && nodes.length <= DAGRE_MAX_NODES;
+    if (useDagre) {
+      // Multigraph: an expression link and a BioGRID interaction may join the same genes
+      const g = new dagre.graphlib.Graph({ multigraph: true });
+      g.setGraph({ nodesep: 100, ranksep: DAGRE_RANK_SEPARATION });
+      g.setDefaultEdgeLabel(() => ({}));
+      nodes.forEach((node) => g.setNode(node.id, node));
+      links.forEach((link, i) => g.setEdge(link.source, link.target, link, String(link.id ?? `${link.type}:${i}`)));
+      // dagre writes the coordinates onto the node objects
+      dagre.layout(g);
     }
-  }, [pathFinderGraph, pathfinderSettings, blacklistData, chart.p, colors]);
 
-  // Debug logging for settings changes
-  useEffect(() => {
-    debugLog('PathFinder - Settings changed:', {
-      filter1Enabled: pathfinderSettings.filter1Enabled,
-      filter2Enabled: pathfinderSettings.filter2Enabled,
-      filter3Enabled: pathfinderSettings.filter3Enabled,
-      filter4Enabled: pathfinderSettings.filter4Enabled,
-      cutoff: pathfinderSettings.cutoff,
-      checkCorr: pathfinderSettings.checkCorr,
-      BioGridData: pathfinderSettings.BioGridData
-    });
-  }, [pathfinderSettings]);
+    const tableRows = edges
+      .map((edge) => ({
+        Type: edge.type === "Int" ? "BioGRID interaction" : "Knock-down effect",
+        From: edge.source,
+        To: edge.target,
+        z: edge.type === "Int" ? null : edge.value,
+        Corr: edge.corr ?? null,
+        Datasets:
+          edge.type === "Int"
+            ? "BioGRID"
+            : Object.entries(edge.values || {})
+                .map(([ds, z]) => (Object.keys(edge.values).length > 1 ? `${ds} (${formatZ(z)})` : ds))
+                .join(", "),
+        "Total NC": (nodeCounts[edge.source] || 0) + (nodeCounts[edge.target] || 0),
+      }))
+      .sort((a, b) => Math.abs(b.z ?? 0) - Math.abs(a.z ?? 0));
 
-  // Debug logging for blacklist data
-  useEffect(() => {
-    debugLog('PathFinder - Blacklist data received:', {
-      hasBlacklistData: !!blacklistData,
-      blacklistDataKeys: blacklistData ? Object.keys(blacklistData) : [],
-      blacklistDataStructure: blacklistData ? {
-        blackListDown: blacklistData.blackListDown ? Object.keys(blacklistData.blackListDown).length : 0,
-        blackListUp: blacklistData.blackListUp ? Object.keys(blacklistData.blackListUp).length : 0,
-        blackListExpDown: blacklistData.blackListExpDown ? Object.keys(blacklistData.blackListExpDown).length : 0,
-        blackListExpUp: blacklistData.blackListExpUp ? Object.keys(blacklistData.blackListExpUp).length : 0,
-        blackListPCount: blacklistData.blackListPCount ? Object.keys(blacklistData.blackListPCount).length : 0,
-        blackListECount: blacklistData.blackListECount ? Object.keys(blacklistData.blackListECount).length : 0
-      } : null,
-      sampleBlacklistEntries: blacklistData ? {
-        blackListDown: blacklistData.blackListDown ? Object.entries(blacklistData.blackListDown).slice(0, 3) : [],
-        blackListUp: blacklistData.blackListUp ? Object.entries(blacklistData.blackListUp).slice(0, 3) : []
-      } : null
-    });
-  }, [blacklistData]);
+    const options = {
+      tooltip: {
+        extraCssText: "width:auto; white-space:pre-wrap; max-width: 400px; line-height: 1.4;",
+        confine: true,
+        textStyle: { fontSize: 13, lineHeight: 1.4 },
+        formatter: createGeneTooltipFormatter({
+          parseData: (params) => ({
+            geneSymbol: params.data.displayName || params.data.name,
+            knockdown: params.data.kd,
+            effectLabel: effectLabelRef.current,
+            neighbourCount: params.data.neighbours,
+            nonspecific: params.data.nonspecific,
+          }),
+          renderTooltip: (symbol, info, parsed, state) => {
+            if (state === "loading") return escapeHtml(symbol);
+            return (
+              formatGeneTooltip(symbol, info, parsed) +
+              (parsed.nonspecific
+                ? "<br /><i>Nonspecific in this dataset: broad knock-down effect or responds to many knock-downs.</i>"
+                : "")
+            );
+          },
+        }),
+      },
+      toolbox: {
+        show: true,
+        feature: {
+          mark: { show: true },
+          restore: { show: true },
+          saveAsImage: saveImageFeature(chart.p, "genesetr_pathway_network"),
+          mySvg: svgToolboxFeature("genesetr-path-network"),
+          myPdf: pdfToolboxFeature("genesetr-path-network"),
+          myGraphml: graphmlToolboxFeature("genesetr-path-network"),
+          dataZoom: {},
+        },
+      },
+      series: [
+        {
+          type: "graph",
+          autoCurveness: true,
+          circular: { rotateLabel: true },
+          layout: useDagre ? "none" : pathfinderSettings.layout === "none" ? "circular" : pathfinderSettings.layout,
+          data: nodes,
+          links,
+          edgeSymbol: ["circle", "arrow"],
+          edgeSymbolSize: [3, 9],
+          label: haloLabel(chart.p, {
+            show: true,
+            position: "right",
+            distance: 4,
+            formatter: (params) => params.data.displayName || params.data.name,
+            fontSize: 12,
+            fontWeight: 600,
+          }),
+          labelLayout: { hideOverlap: true },
+          emphasis: {
+            focus: "adjacency",
+            blurScope: "global",
+            label: { show: true },
+            lineStyle: { width: 4 },
+          },
+          itemStyle: {
+            color: colors.node,
+            borderColor: colors.nodeBorder,
+            borderWidth: 1.5,
+          },
+          lineStyle: { width: 2 },
+          roam: true,
+          force: { repulsion: pathfinderSettings.repulsion, friction: 0.05 },
+        },
+      ],
+    };
+    return { options, tableRows, shownNodes: nodes.length, totalNodes, hiddenNonspecific: filtered.hiddenNonspecific, useDagre };
+  }, [pathFinderGraph, pathfinderSettings, chart.p, colors]);
+
+  // Request settings that differ from the ones that produced this result
+  const changed = useMemo(
+    () => changedRequestSettings(pathFinderGraph?.params, coreSettings, pathfinderSettings),
+    [pathFinderGraph, coreSettings, pathfinderSettings]
+  );
+
+  const notes = Array.isArray(pathFinderGraph?.notes) ? pathFinderGraph.notes : [];
+  const errors = pathFinderGraph?.errors && typeof pathFinderGraph.errors === "object" ? Object.entries(pathFinderGraph.errors) : [];
+  const missing = pathFinderGraph?.missing || {};
+  const datasets = pathFinderGraph?.params?.datasets || Object.keys(missing);
+  const nothingPerturbed =
+    datasets.length > 0 &&
+    datasets.every((ds) => missing[ds] && missing[ds].length > 0) &&
+    (pathFinderGraph?.nodes || []).length === 0 &&
+    notes.some((note) => note.includes("none of the genes"));
+  const someMissing = Object.values(missing).some((genes) => genes.length > 0);
+  const hasChart = options.series && options.series[0]?.data?.length > 0;
+
+  let emptyHint = "Try a lower z cutoff or depth 2.";
+  if (nothingPerturbed) {
+    emptyHint = "None of the genes of the first list is perturbed in the selected dataset(s). Choose another dataset or other starting genes.";
+  } else if (someMissing) {
+    emptyHint = "Some genes of the first list are not perturbed in the selected dataset(s) (see above). Try other genes, another dataset, a lower z cutoff or depth 2.";
+  } else if (hiddenNonspecific > 0) {
+    emptyHint = "Switch off \"Hide nonspecific intermediates\", or try a lower z cutoff or depth 2.";
+  }
 
   return (
     <>
@@ -855,19 +356,27 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, blacklistData, select
         defaultExpanded={false}
       />
 
+      {changed.length > 0 && (
+        <Notice kind="info">
+          Settings changed ({changed.join(", ")}) - run again to update the network.
+        </Notice>
+      )}
+      {errors.map(([ds, message]) => (
+        <Notice kind="warning" key={`error-${ds}`} title={`${ds}:`}>
+          {String(message)}
+        </Notice>
+      ))}
+      {notes.map((note) => (
+        <Notice kind="warning" key={note}>
+          {note}
+        </Notice>
+      ))}
+
       <Toolbar style={{ marginBottom: 10 }}>
         <ButtonGroup
           items={[
-            {
-              icon: <FaChartBar />,
-              key: 0,
-              label: "Chart",
-            },
-            {
-              icon: <FaTable />,
-              key: 1,
-              label: "Link Table",
-            },
+            { icon: <FaChartBar />, key: 0, label: "Chart" },
+            { icon: <FaTable />, key: 1, label: "Link Table" },
           ]}
           onSelected={(key) => setSelectedView(key)}
           value={selectedView}
@@ -875,75 +384,65 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, blacklistData, select
         <PlotHelp kind="pathNetwork" />
       </Toolbar>
 
-      {keyedData && selectedView === 1 && (
-        <EnrichmentTable data={keyedData} columns={columns} />
-      )}
-      
-      {/* Show warning if node limit was applied */}
-      {pathFinderGraph?.nodes?.length > (pathfinderSettings.maxNodes || 1000) && (
+      {selectedView === 1 && <EnrichmentTable data={tableRows} columns={columns} />}
+
+      {totalNodes > shownNodes && (
         <Notice kind="warning">
-          The network has {pathFinderGraph.nodes.length} genes. Only the {pathfinderSettings.maxNodes || 1000} genes with the most links are shown.
+          The network has {totalNodes} genes. Only the {shownNodes} genes with the most links are shown.
         </Notice>
       )}
-      
-      {selectedView === 0 &&
-        options.series &&
-        options.series.length > 0 &&
-        options.series[0].data?.length > 0 && (
-          <>
-            {pathfinderSettings.layout === "none" &&
-              options.series[0].data?.length > DAGRE_MAX_NODES && (
-                <Notice kind="info">
-                  The hierarchical layout cannot be applied to a network of this size; a circular layout is shown instead.
-                </Notice>
-              )}
-            <ChartLegend
-              label="Network legend"
-              items={[
-                { label: "Perturbation raises expression", color: colors.raise, line: "solid" },
-                { label: "Perturbation lowers expression", color: colors.lower, line: "solid" },
-                { label: "Correlation", color: colors.correlation, line: "dotted" },
-                { label: "Protein interaction", color: colors.interaction, line: "dashed" },
-                { label: "Hub (more than 6 links)", color: colors.hub },
-                { label: "Other gene", color: colors.node },
-              ]}
-              note="Fainter nodes and links have weaker effects"
-            />
-            <div className={styles.chartFrame}>
-              <ReactEChartsCore
-                echarts={echarts}
-                theme={chart.theme}
-                option={options}
-                style={{ height: "100%", width: "100%" }}
-                notMerge={true}
-                lazyUpdate={true}
-              />
-            </div>
-          </>
-        )}
 
-      {selectedView === 0 &&
-        (!options.series ||
-          options.series.length === 0 ||
-          !options.series[0].data ||
-          options.series[0].data.length === 0) && (
+      {selectedView === 0 && hasChart && (
+        <>
+          {pathfinderSettings.layout === "none" && !useDagre && (
+            <Notice kind="info">
+              The hierarchical layout cannot be applied to a network of this size; a circular layout is shown instead.
+            </Notice>
+          )}
+          <ChartLegend
+            label="Network legend"
+            items={[
+              { label: "Knock-down raises expression", color: colors.raise, line: "solid" },
+              { label: "Knock-down lowers expression", color: colors.lower, line: "solid" },
+              ...(pathfinderSettings.BioGridData === false || String(pathfinderSettings.BioGridData).toLowerCase() === "false"
+                ? []
+                : [{ label: "BioGRID interaction", color: colors.interaction, line: "dashed" }]),
+              { label: "Hub (more than 6 links)", color: colors.hub },
+              { label: "Other gene", color: colors.node },
+              { label: "Nonspecific gene (dashed outline)", color: colors.neutral, line: "dashed" },
+            ]}
+            note="Thicker, darker links have stronger effects; fainter nodes a weaker knock-down of their own gene"
+          />
           <div className={styles.chartFrame}>
-            <EmptyState
-              title="No links were identified among the submitted genes"
-              hint="Try decreasing the Z-Score cutoff or increasing the search depth."
+            <ReactEChartsCore
+              echarts={echarts}
+              theme={chart.theme}
+              option={options}
+              style={{ height: "100%", width: "100%" }}
+              notMerge={true}
+              lazyUpdate={true}
             />
           </div>
-        )}
+        </>
+      )}
+
+      {selectedView === 0 && !hasChart && (
+        <div className={styles.chartFrame}>
+          <EmptyState
+            title={nothingPerturbed ? "None of the starting genes is perturbed in this dataset" : "No links were identified among the submitted genes"}
+            hint={emptyHint}
+          />
+        </div>
+      )}
     </>
   );
 };
 
 const mapStateToProps = ({ settings, calcResults }) => ({
   pathFinderGraph: calcResults?.pathFinderGraph?.result ?? null,
-  graphmapSettings: settings?.graphmap ?? {},
   pathfinderSettings: settings?.pathfinder ?? {},
+  coreSettings: settings?.core ?? {},
   selectedDataset: settings?.core?.cellLine,
-  // Note: blacklistData is passed as a prop from the parent page component
 });
 
 const ConnectedPathFinder = connect(mapStateToProps)(PathFinder);

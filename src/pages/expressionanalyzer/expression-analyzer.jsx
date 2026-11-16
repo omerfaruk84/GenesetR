@@ -5,15 +5,13 @@ import styles from "./expression-analyzer.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
 import { Notice } from "../../components/ui";
 
-const ExpressionAnalyzerPage = ({ geneRegulationResults, blacklistData, blacklistLoading }) => {
+const ExpressionAnalyzerPage = ({ geneRegulationResults }) => {
   const hasResults = Boolean(geneRegulationResults);
   return (
     <div className={styles.mainView}>
       {hasResults ? (
         <ExpressionAnalyzer
           data={geneRegulationResults}
-          blacklistData={blacklistData}
-          blacklistLoading={blacklistLoading}
         />
       ) : (
         <Notice kind="info">
@@ -26,10 +24,8 @@ const ExpressionAnalyzerPage = ({ geneRegulationResults, blacklistData, blacklis
   );
 };
 
-const mapStateToProps = ({ calcResults, blacklist }, { path }) => ({
+const mapStateToProps = ({ calcResults }, { path }) => ({
   geneRegulationResults: calcResults?.[ModulePathNames?.[path]]?.result ?? null,
-  blacklistData: blacklist?.data,
-  blacklistLoading: blacklist?.loading,
 });
 const mapDispatchToProps = {};
 

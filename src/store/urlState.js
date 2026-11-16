@@ -37,7 +37,7 @@ const ROUTE_SLICES = {
   [ROUTES.DEREGULATED_GENES]: ["deregulatedGenes"],
   [ROUTES.EXPRESSIONANALYZER]: ["expressionanalyzer"],
   [ROUTES.MULTIDATASET_COMPARISON]: ["multidatasetComparison"],
-  [ROUTES.GENE_REGULATION]: ["geneRegulationCore", "graphmap"],
+  [ROUTES.GENE_REGULATION]: ["geneRegulationCore"],
   [ROUTES.GENE_REGULATION_ENHANCED]: ["geneRegulationEnhanced"],
 };
 
@@ -45,6 +45,7 @@ const ROUTE_SLICES = {
 const CORE_PARAMS = {
   peturbationList: "genes",
   targetGeneList: "targets",
+  signatureFormula: "sig",
   dataType: "type",
   graphType: "graph",
   currentModule: "module",
@@ -60,7 +61,8 @@ const CORE_USED_ON = {
   currentModule: [ROUTES.DR],
   graphType: [ROUTES.DR],
   peturbationList: LIST_PAGES,
-  targetGeneList: [...LIST_PAGES, ROUTES.GENESIGNATURE],
+  targetGeneList: LIST_PAGES,
+  signatureFormula: [ROUTES.GENESIGNATURE],
   dataType: [ROUTES.CORRELATION, ROUTES.DR, ROUTES.EXPRESSIONANALYZER],
 };
 
@@ -190,6 +192,11 @@ export const queryToSnapshot = (search, pathname) => {
     }
     found = true;
   });
+  // Older Gene Signature links kept the formula in "targets"
+  if (pathname === ROUTES.GENESIGNATURE && snapshot.core.signatureFormula === undefined && params.has("targets")) {
+    snapshot.core.signatureFormula = params.get("targets");
+    delete snapshot.core.targetGeneList;
+  }
   const slices = ROUTE_SLICES[pathname] || [];
   params.forEach((text, name) => {
     const dot = name.indexOf(".");
@@ -209,9 +216,14 @@ export const queryToSnapshot = (search, pathname) => {
  * Thunk: load a snapshot into the store. Unknown slices and settings are
  * ignored, so an old or hand-edited link cannot put arbitrary data in the state.
  */
-export const applySnapshot = (snapshot) => (dispatch, getState) => {
+export const applySnapshot = (snapshot, pathname = null) => (dispatch, getState) => {
   if (!snapshot || typeof snapshot !== "object") return;
-  const core = snapshot.core || {};
+  let core = snapshot.core || {};
+  // Older Gene Signature permalinks kept the formula in the second gene list
+  if (pathname === ROUTES.GENESIGNATURE && core.signatureFormula === undefined && typeof core.targetGeneList === "string") {
+    const { targetGeneList, ...rest } = core;
+    core = { ...rest, signatureFormula: targetGeneList };
+  }
   const setCore = (settingName, newValue) =>
     dispatch({ type: "core/coreSettingsChanged", payload: { settingName, newValue } });
 

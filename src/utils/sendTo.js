@@ -111,7 +111,7 @@ export const sendGenesTo = (targetId, genes, { datasetId } = {}) => (dispatch, g
       dispatch(multidatasetComparisonSettingsChanged({ settingName: "selectedGene", newValue: first }));
       break;
     case "genesignature":
-      dispatch(coreSettingsChanged({ settingName: "targetGeneList", newValue: list.join("+") }));
+      dispatch(coreSettingsChanged({ settingName: "signatureFormula", newValue: list.join("+") }));
       break;
     default:
       dispatch(coreSettingsChanged({ settingName: "peturbationList", newValue: list.join("\n") }));

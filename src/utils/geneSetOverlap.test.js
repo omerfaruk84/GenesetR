@@ -19,6 +19,12 @@ describe("listGenes", () => {
     expect(listGenes("HLA-A, MT-ND1")).toEqual(["HLA-A", "MT-ND1"]);
     expect(listGenes(["a", "b"])).toEqual(["A", "B"]);
     expect(listGenes("")).toEqual([]);
+    // Drug ids and hyphenated symbols stay whole outside a "+" formula
+    expect(listGenes(["R-VERAPAMIL-HYDROCHLORIDE-0.5UM", "NKX2-1"])).toEqual([
+      "R-VERAPAMIL-HYDROCHLORIDE-0.5UM",
+      "NKX2-1",
+    ]);
+    expect(listGenes("NKX2-1 HLA-A")).toEqual(["NKX2-1", "HLA-A"]);
   });
 });
 

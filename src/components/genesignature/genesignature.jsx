@@ -16,7 +16,7 @@ import * as echarts from "echarts/core";
 import { ScatterChart } from "echarts/charts";
 import EnrichmentTable from "../enrichment-table-new";
 import { GeneSetEnrichmentTable } from "../enrichment";
-import { runCalculation, runGeneSignatureMultiSelection } from "../../store/results";
+import { runCalculation, runGeneSignatureMultiSelection, normalizeGeneSignatureFormula } from "../../store/results";
 import { coreSettingsChanged } from "../../store/settings/core-settings";
 import { CoreSettingsTypes } from "../side-bar/settings/enums";
 import { ROUTES } from "../../common/routes";
@@ -34,6 +34,7 @@ import {
   CanvasRenderer,
   // SVGRenderer,
 } from "echarts/renderers";
+import { isBroad, useNonspecific } from "../../utils/nonspecific";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { createGeneTooltipFormatter, buildGeneScoreTooltip } from "../../utils/geneFunctionUtils";
 import { formulaSymbolSet, toggleGeneInFormula } from "../../utils/geneFormula";
@@ -42,7 +43,7 @@ import { withErrorBoundary } from "../error-boundary";
 import { Toolbar, ToolbarButton, ChartLegend, EmptyState, ModuleIntro, Notice } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
 import { formatQ } from "../../utils/integrated";
-import { SIGNIFICANCE_NOTE, multiSignificance, significanceAt, significanceTitle } from "../../utils/signatureSignificance";
+import { SIGNIFICANCE_NOTE, multiSignificance, significanceAt, significanceTitle, RANDOM_Z_KEY, Q_KEY } from "../../utils/signatureSignificance";
 import { useChartTheme, haloLabel, saveImageFeature } from "../../utils/chartTheme";
 
 const isDevEnv = process.env.NODE_ENV !== "production";
@@ -117,13 +118,14 @@ const createSignatureTooltipFormatter = (p) => createGeneTooltipFormatter({
     zScore: params?.data?.[0],
     originalScore: params?.data?.[3],
     isHighlighted: params?.data?.[4] === true,
+    effect: params?.data?.[5],
   }),
   renderTooltip: (geneSymbol, geneInfo, parsed, state) => {
     const z = parsed.zScore;
     const effect =
-      z > 2
+      parsed.effect === "UP"
         ? { label: "Increases Signature", color: rgba(p.upRgb) }
-        : z < -2
+        : parsed.effect === "DOWN"
           ? { label: "Decreases Signature", color: rgba(p.downRgb) }
           : { label: "No Significant Effect", color: p.muted };
     return buildGeneScoreTooltip({
@@ -133,7 +135,7 @@ const createSignatureTooltipFormatter = (p) => createGeneTooltipFormatter({
       highlighted: parsed.isHighlighted,
       rows: [
         { label: "Effect", value: effect.label, color: effect.color, bold: true },
-        { label: "Z-Score", value: formatScore(z) },
+        { label: "Standardised score", value: formatScore(z) },
         { label: "Signature Score", value: formatScore(parsed.originalScore) },
       ],
     });
@@ -160,10 +162,10 @@ echarts.use([
 ]);
 
 const helps = {
-  Gene: "sgRNAs that mediate effect",
-  Effect: "Up or down regulation of the signature",
-  Score: "Orginal Z Scores from the raw data",
-  "Z-Score": "Z Score based on the distribution",
+  Gene: "Perturbation",
+  Effect: "UP / DOWN when the score differs from random gene sets of the same size at q < 0.05 (without significance: standardised score beyond ±2)",
+  Score: "Signature score: mean z of the added genes minus the subtracted ones (a perturbed signature gene is left out of its own score)",
+  "Z-Score": "Standardised score: the score relative to all perturbations of this screen (20 % trimmed mean and SD); used to place the points of the chart",
 };
 
 const helps2 = {
@@ -173,8 +175,6 @@ const helps2 = {
   Included: "Whether gene is currently included in the gene signature",
 };
 
-const normalizeGeneSignatureFormula = (value = "") =>
-  (value || "").toString().replace(/\s+/g, "").toUpperCase();
 
 // Add module description and tab explanations
 const moduleDescription = {
@@ -189,8 +189,19 @@ const moduleDescription = {
   }
 };
 
-const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache, multiDatasetRunning, data, similarData, multiDatasetData, similarLoading, blacklistData, blacklistLoading, dispatch, coreSettingsChanged }) => {
+const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache, multiDatasetRunning, data, similarData, multiDatasetData, similarLoading, dispatch, coreSettingsChanged }) => {
   const chart = useChartTheme();
+  // Broad-effect perturbations / genes of the selected dataset(s), computed per
+  // dataset (utils/nonspecific); loaded only while the filter is on.
+  const selectedSignatureDatasets = (genesignatureSettings?.selectedDatasets || [])
+    .map((d) => (d && typeof d === "object" ? d.id : d))
+    .filter(Boolean);
+  const broad = useNonspecific(
+    selectedSignatureDatasets.length ? selectedSignatureDatasets : [coreSettings?.cellLine?.id],
+    !!genesignatureSettings?.filter
+  );
+  const blacklistData = broad;
+  const blacklistLoading = broad.loading;
   // Use sessionStorage to persist selectedView across data updates and component remounts
   const getInitialSelectedView = () => {
     const saved = sessionStorage.getItem('geneSignatureSelectedView');
@@ -217,8 +228,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   // Upper-cased symbols of the signature (see utils/geneFormula for the
   // operator / hyphenated-symbol rules shared by all components).
   const signatureGeneSet = useMemo(
-    () => formulaSymbolSet(coreSettings.targetGeneList || ""),
-    [coreSettings.targetGeneList]
+    () => formulaSymbolSet(coreSettings.signatureFormula || ""),
+    [coreSettings.signatureFormula]
   );
   const isInSignature = useCallback(
     (gene) => signatureGeneSet.has(String(gene || "").split("_")[0].toUpperCase()),
@@ -227,15 +238,15 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   const toggleGeneInSignature = useCallback(
     (gene) => {
       if (!gene) return;
-      const newFormula = toggleGeneInFormula(coreSettings.targetGeneList || "", gene);
+      const newFormula = toggleGeneInFormula(coreSettings.signatureFormula || "", gene);
       // `coreSettingsChanged` is already bound to dispatch by mapDispatchToProps.
       coreSettingsChanged({
-        settingName: CoreSettingsTypes.TARGET_LIST,
+        settingName: CoreSettingsTypes.SIGNATURE_FORMULA,
         newValue: newFormula,
       });
       setSignatureDirty(true);
     },
-    [coreSettings.targetGeneList, coreSettingsChanged]
+    [coreSettings.signatureFormula, coreSettingsChanged]
   );
   
   const [selectedTab, setSelectedTab] = useState({
@@ -364,8 +375,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   const availableTabs = hasMultiDatasetSelection ? multiDatasetTabs : singleDatasetTabs;
 
   const formulaKey = useMemo(
-    () => normalizeGeneSignatureFormula(coreSettings.targetGeneList || ""),
-    [coreSettings.targetGeneList]
+    () => normalizeGeneSignatureFormula(coreSettings.signatureFormula || ""),
+    [coreSettings.signatureFormula]
   );
 
   const cacheForFormula = useMemo(() => {
@@ -387,6 +398,24 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
     return { missing, errored, available };
   }, [normalizedSelectedDatasets, cacheForFormula]);
+
+  // Genes of the formula the API did not find (`ignored_genes`), per dataset
+  const signatureWarnings = useMemo(() => {
+    const lines = [];
+    if (!hasMultiDatasetSelection) {
+      if (Array.isArray(data?.ignored_genes) && data.ignored_genes.length) {
+        lines.push(`Not measured in this dataset and left out of the score: ${data.ignored_genes.join(", ")}.`);
+      }
+      return lines;
+    }
+    normalizedSelectedDatasets.forEach((ds) => {
+      const ignored = cacheForFormula?.[ds]?.ignored_genes;
+      if (Array.isArray(ignored) && ignored.length) {
+        lines.push(`${ds}: ${ignored.join(", ")} not measured, left out of the score.`);
+      }
+    });
+    return lines;
+  }, [hasMultiDatasetSelection, data, normalizedSelectedDatasets, cacheForFormula]);
 
   const multiDatasetDataFromCache = useMemo(() => {
     if (!hasMultiDatasetSelection) return null;
@@ -469,7 +498,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
   // Auto-run calculation when a signature exists and a single dataset is selected
   useEffect(() => {
-    const signature = coreSettings.targetGeneList || "";
+    const signature = coreSettings.signatureFormula || "";
     if (!signature.trim()) return;
     if (hasMultiDatasetSelection) return;
 
@@ -487,13 +516,13 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     if (isFirstAppearance) return;
 
     dispatch(runCalculation(ROUTES.GENESIGNATURE));
-  }, [coreSettings.cellLine?.id, hasMultiDatasetSelection, coreSettings.targetGeneList, dispatch]);
+  }, [coreSettings.cellLine?.id, hasMultiDatasetSelection, coreSettings.signatureFormula, dispatch]);
 
   // Auto-run multi-dataset calculation (debounced) to fetch only missing datasets from cache.
   useEffect(() => {
     if (!hasMultiDatasetSelection) return;
 
-    const signature = (coreSettings.targetGeneList || "").trim();
+    const signature = (coreSettings.signatureFormula || "").trim();
     if (!signature) return;
 
     // Only auto-fetch when we already have cached results for this signature,
@@ -514,7 +543,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     return () => clearTimeout(timeout);
   }, [
     hasMultiDatasetSelection,
-    coreSettings.targetGeneList,
+    coreSettings.signatureFormula,
     formulaKey,
     normalizedSelectedDatasets,
     cacheForFormula,
@@ -564,7 +593,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       },
       {
         accessorKey: "Z-Score",
-        header: "Z-Score",
+        header: "Standardised score",
         size: 50,
         filterVariant: "range-slider",
         muiFilterSliderProps: {
@@ -924,22 +953,9 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           ? Math.round((validValues.reduce((sum, val) => sum + val, 0) / validValues.length) * 1000) / 1000
           : null;
         
-        // Apply blacklist filtering if enabled
-        let shouldInclude = true;
-        if (genesignatureSettings?.filter && blacklistData && average !== null) {
-          if (average < 0 && 
-              blacklistData.blackListDown && 
-              blacklistData.blackListDown[gene] !== undefined &&
-              blacklistData.blackListDown[gene] > genesignatureSettings.filterBlackListed) {
-            shouldInclude = false;
-          } else if (average > 0 && 
-                     blacklistData.blackListUp && 
-                     blacklistData.blackListUp[gene] !== undefined &&
-                     blacklistData.blackListUp[gene] > genesignatureSettings.filterBlackListed) {
-            shouldInclude = false;
-          }
-        }
-        
+        // Hide broad-effect perturbations when the filter is on
+        const shouldInclude = !(genesignatureSettings?.filter && isBroad(gene, blacklistData?.perturbations));
+
         if (shouldInclude) {
           // Create row with all dataset columns
           const rowData = {};
@@ -1062,7 +1078,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
     const correlations = data.correlations; // Now this is per-dataset correlations
     const datasets = data.datasets || [];
-    const signatureGenes = formulaSymbolSet(coreSettings.targetGeneList || "");
+    const signatureGenes = formulaSymbolSet(coreSettings.signatureFormula || "");
 
     // Get all unique genes that have correlations in any dataset
     const allGenesWithCorrelations = new Set();
@@ -1109,22 +1125,9 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           return null;
         }
         
-        // Apply blacklist filtering if enabled
-        let shouldInclude = true;
-        if (genesignatureSettings?.filter && blacklistData && avgCorrelation !== null) {
-          if (avgCorrelation < 0 && 
-              blacklistData.blackListDown && 
-              blacklistData.blackListDown[gene] !== undefined &&
-              blacklistData.blackListDown[gene] > genesignatureSettings.filterBlackListed) {
-            shouldInclude = false;
-          } else if (avgCorrelation > 0 && 
-                     blacklistData.blackListUp && 
-                     blacklistData.blackListUp[gene] !== undefined &&
-                     blacklistData.blackListUp[gene] > genesignatureSettings.filterBlackListed) {
-            shouldInclude = false;
-          }
-        }
-        
+        // These are measured genes: hide those that most perturbations move
+        const shouldInclude = !(genesignatureSettings?.filter && isBroad(gene, blacklistData?.genes));
+
         if (shouldInclude) {
           // Add summary columns
           rowData.Similarity = avgCorrelation; // This is now the averaged correlation
@@ -1215,7 +1218,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     });
 
     return similarGenesData;
-  }, [coreSettings.targetGeneList, showRanks, rankOrder]);
+  }, [coreSettings.signatureFormula, showRanks, rankOrder]);
 
   // Multi-dataset mode: build cross-dataset tables from cached per-dataset results.
   useEffect(() => {
@@ -1226,7 +1229,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       return;
     }
 
-    if (!coreSettings.targetGeneList || coreSettings.targetGeneList.trim().length < 1) {
+    if (!coreSettings.signatureFormula || coreSettings.signatureFormula.trim().length < 1) {
       setkeyedDataMulti([]);
       setkeyedDataMultiSimilar([]);
       setGeneListsMulti({});
@@ -1289,7 +1292,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     }
   }, [
     hasMultiDatasetSelection,
-    coreSettings.targetGeneList,
+    coreSettings.signatureFormula,
     normalizedSelectedDatasets,
     multiDatasetDataFromCache,
     multiDatasetSimilarFromCache,
@@ -1405,7 +1408,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       correlationsKeys: data?.correlations ? Object.keys(data.correlations).length : 0,
       hasMultiDatasetData: !!multiDatasetData,
       multiDatasetDatasets: multiDatasetData?.datasets?.length || 0,
-      targetGeneList: coreSettings.targetGeneList,
+      signatureFormula: coreSettings.signatureFormula,
       hasBlacklistData: !!blacklistData,
       blacklistLoading,
       // Add similar data debugging
@@ -1424,7 +1427,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     }
     
     // Symbols of the signature (upper-cased; see utils/geneFormula)
-    const signatureSymbols = formulaSymbolSet(coreSettings.targetGeneList || "");
+    const signatureSymbols = formulaSymbolSet(coreSettings.signatureFormula || "");
     // Genes to label in the chart: the signature itself + the user's list
     const highlightSet = new Set(signatureSymbols);
     String(genesignatureSettings?.genesTolabel || "")
@@ -1476,15 +1479,27 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
       const pointData = [];
 
-      var results = trimmedMean(xValues, 0.2);
+      var results = trimmedMean(xValues.filter((value) => Number.isFinite(value)), 0.2);
       // Guard against degenerate distributions (single value / zero variance),
       // which would turn every z-score into NaN.
       if (!Number.isFinite(results.mean)) results.mean = 0;
       if (!Number.isFinite(results.std) || results.std === 0) results.std = 1;
       // Calculate the Z-scores for each data point
-      const zScores = xValues.map(
-        (value) => (value - results.mean) / results.std
+      const zScores = xValues.map((value) =>
+        Number.isFinite(value) ? (value - results.mean) / results.std : NaN
       );
+      // UP / DOWN: q < 0.05 against random gene sets of the same size (the
+      // API's significance); without it the standardised score beyond ±2.
+      const effectAt = (i) => {
+        const sig = significanceAt(data.significance, i);
+        if (Object.keys(sig).length) {
+          const z = sig[RANDOM_Z_KEY];
+          const q = sig[Q_KEY];
+          if (typeof q === "number" && q < 0.05 && typeof z === "number" && z !== 0) return z > 0 ? "UP" : "DOWN";
+          return "NO CHANGE";
+        }
+        return zScores[i] > 2 ? "UP" : zScores[i] < -2 ? "DOWN" : "NO CHANGE";
+      };
 
       //debugLog("highlightList", highlightList,coreSettings )
 
@@ -1538,32 +1553,15 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
       //findNearestIndex(distX,distY, xValues[i])
       for (let i = 0; i < xValues.length; i++) {
-        // Only apply blacklist filtering if blacklist data is available and filtering is enabled
-        if (
-          genesignatureSettings.filter &&
-          blacklistData &&
-          xValues[i] < 0 &&
-          blacklistData.blackListDown &&
-          blacklistData.blackListDown[labels[i]] !== undefined &&
-          blacklistData.blackListDown[labels[i]] > genesignatureSettings.filterBlackListed
-        )
-          continue;
-        else if (
-          genesignatureSettings.filter &&
-          blacklistData &&
-          xValues[i] > 0 &&
-          blacklistData.blackListUp &&
-          blacklistData.blackListUp[labels[i]] !== undefined &&
-          blacklistData.blackListUp[labels[i]] > genesignatureSettings.filterBlackListed
-        )
-          continue;
+        // Broad-effect perturbations are hidden when the filter is on
+        if (genesignatureSettings.filter && isBroad(labels[i], blacklistData?.perturbations)) continue;
 
         // Every perturbation goes into the table (and therefore into its
         // export and the derived gene lists).
+        const effect = effectAt(i);
         tableInfo.push({
           Gene: labels[i],
-          Effect:
-            zScores[i] > 2 ? "UP" : zScores[i] < -2 ? "DOWN" : "NO CHANGE",
+          Effect: effect,
           Score: xValues[i],
           "Z-Score": roundToThree(zScores[i]),
           ...significanceAt(data.significance, i),
@@ -1572,7 +1570,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
         // Only the scatter is thinned: non-significant points are sampled so
         // the chart stays responsive. Highlighted genes are always drawn.
         const highlighted = isHighlighted(labels[i]);
-        if (zScores[i] < 1.5 && zScores[i] > -1.5 && !highlighted) {
+        if (!Number.isFinite(zScores[i])) continue;
+        if (zScores[i] < 1.5 && zScores[i] > -1.5 && !highlighted && effect === "NO CHANGE") {
           // 4 in 10 are kept, chosen by the perturbation's name: the same
           // points every time, whatever else changes on the page
           if (stableUnit(labels[i]) < 0.6) continue;
@@ -1586,6 +1585,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           labels[i],
           xValues[i],
           highlighted,
+          effect,
         ]);
       }
 
@@ -1627,7 +1627,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       // Log when chart data is not available
       debugLog('GeneSignature - Chart data not available');
     }
-    }, [data, multiDatasetData, coreSettings.targetGeneList, genesignatureSettings, blacklistData, blacklistLoading, showRanks, rankOrder, processMultiDatasetData, hasMultiDatasetSelection]);
+    }, [data, multiDatasetData, coreSettings.signatureFormula, genesignatureSettings, blacklistData, blacklistLoading, showRanks, rankOrder, processMultiDatasetData, hasMultiDatasetSelection]);
 
   useEffect(() => {
     if (hasMultiDatasetSelection) return;
@@ -1682,7 +1682,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
         {
           type: "value",
           axisLabel: { fontSize: 13 },
-          name: "Z-score of the signature score",
+          name: "Standardised signature score",
           nameTextStyle: { fontSize: 14 },
           nameGap: 34,
           nameLocation: "middle",
@@ -1793,6 +1793,11 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
             else return Math.round(Math.abs(params[0]) * 2.5 + 3);
           },
           type: "scatter",
+          // Paint all points in one frame. Progressive painting spreads ~10,000
+          // points over several frames, and a frame that runs after the chart
+          // was removed (ticking a second dataset swaps it for the table)
+          // throws inside zrender.
+          progressive: 0,
         },
       ],
     });
@@ -1842,9 +1847,22 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           </span>
         </Notice>
       )}
+      {signatureWarnings.length > 0 && (
+        <Notice kind="warning" style={{ marginTop: 10, marginBottom: 0 }} data-testid="signature-warnings">
+          {signatureWarnings.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </Notice>
+      )}
+      {!hasMultiDatasetSelection && Array.isArray(data?.results) && data.results.length === 0 && (
+        <EmptyState
+          title="No perturbation could be scored"
+          hint="None of the signature genes was measured in this dataset. Check the gene symbols or pick another dataset."
+        />
+      )}
       {blacklistLoading && (
         <Notice kind="info" style={{ marginTop: 10, marginBottom: 0 }}>
-          Loading blacklist data for filtering...
+          Loading the broad-effect perturbations of the selected datasets…
         </Notice>
       )}
       <Spacer height={5} />
@@ -1984,7 +2002,10 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               )}
               {multiErroredDatasets.length > 0 && (
                 <div>
-                  No data available for: {multiErroredDatasets.join(", ")}.
+                  No data available for:{" "}
+                  {multiErroredDatasets
+                    .map((ds) => (cacheForFormula?.[ds]?.message ? `${ds} (${cacheForFormula[ds].message})` : ds))
+                    .join("; ")}.
                 </div>
               )}
               {multiDatasetRunning && (
@@ -2121,7 +2142,10 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               )}
               {multiErroredDatasets.length > 0 && (
                 <div>
-                  No data available for: {multiErroredDatasets.join(", ")}.
+                  No data available for:{" "}
+                  {multiErroredDatasets
+                    .map((ds) => (cacheForFormula?.[ds]?.message ? `${ds} (${cacheForFormula[ds].message})` : ds))
+                    .join("; ")}.
                 </div>
               )}
               {multiDatasetRunning && (
@@ -2181,8 +2205,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           <ChartLegend
             label="Signature score legend"
             items={[
-              { label: "Z-score above 2", color: rgba(chart.p.upRgb, 0.8) },
-              { label: "Z-score below -2", color: rgba(chart.p.downRgb, 0.8) },
+              { label: "Standardised score above 2", color: rgba(chart.p.upRgb, 0.8) },
+              { label: "Standardised score below -2", color: rgba(chart.p.downRgb, 0.8) },
               { label: "Highlighted perturbation", color: rgba(chart.p.highlightRgb, 0.8) },
               { label: "Non-targeting control", color: rgba(chart.p.controlRgb, 0.8) },
               { label: "Other perturbations", color: rgba(chart.p.otherRgb, 0.6) },
@@ -2196,7 +2220,10 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               option={options}
               style={{ height: "100%", width: "100%" }}
               notMerge={false}
-              lazyUpdate={true}
+              // A lazy (next-frame) update can land after the chart was removed
+              // (ticking a second dataset swaps it for the multi-dataset table)
+              // and makes zrender paint a disposed canvas.
+              lazyUpdate={false}
             />
           </div>
         </>

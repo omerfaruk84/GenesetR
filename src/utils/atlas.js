@@ -496,7 +496,7 @@ export const PREDICTION_EXPORT_COLUMNS = [
   { accessorKey: "uncharacterised", header: "Placeholder name" },
   { accessorKey: "known", header: "Already annotated" },
   { accessorKey: "neighbours", header: "Partners with a promoter within 5 kb" },
-  { accessorKey: "collateral", header: "Supporting partners lowered by the knock-down" },
+  { accessorKey: "collateral", header: "Partners or promoter neighbours lowered by the knock-down" },
 ];
 
 const yesNo = (value) => (value ? "yes" : "no");

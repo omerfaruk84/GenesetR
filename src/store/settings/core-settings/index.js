@@ -102,6 +102,9 @@ const initialState = {
   dataType: "pert",
   peturbationList: defaultGeneList,
   targetGeneList: "",
+  // Formula of the Gene Signature page ("A+B-C"); kept apart from the second
+  // gene list of the other pages, which is a plain list.
+  signatureFormula: "",
   graphType: "2D",
   datasetList: [], // Will be populated from backend
   mixscapePerturbed: true,

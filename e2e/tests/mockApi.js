@@ -193,6 +193,13 @@ const mockApi = async (page) => {
 
     if (pathname === "/getDatasets" || pathname === "/getWholeGenomeDatasets") return json(route, FIXTURES.getDatasets);
     if (pathname === "/api/v1/datasets") return json(route, FIXTURES.datasetsV1);
+    // Broad-effect perturbations and genes of a dataset (real answer for K562gwps, 2026-11-16)
+    const nonspecific = pathname.match(/^\/api\/v1\/datasets\/([^/]+)\/nonspecific$/);
+    if (nonspecific) {
+      const id = decodeURIComponent(nonspecific[1]);
+      if (id === "K562gwps") return json(route, (FIXTURES.nonspecificK562 = FIXTURES.nonspecificK562 || fixture("nonspecific_K562gwps")));
+      return json(route, { dataset_id: id, available: false, threshold: null, perturbations: [], genes: [] });
+    }
     if (pathname === "/api/v1/genes") return json(route, FIXTURES.geneSearch);
     if (/^\/api\/v1\/genes\/ATF4$/i.test(pathname)) return json(route, FIXTURES.geneATF4);
     if (/^\/api\/v1\/genes\//.test(pathname)) {

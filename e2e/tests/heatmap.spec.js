@@ -22,6 +22,8 @@ const openHeatmap = async (page) => {
   await page.getByRole("menuitem").first().click();
   await page.locator('[data-tour="run"] button').first().click();
   await expect(page.locator("[data-cluster-heatmap] canvas").first()).toBeVisible();
+  // The display settings start collapsed in the sidebar
+  await page.getByText("Heatmap Display", { exact: true }).first().click();
   return api;
 };
 

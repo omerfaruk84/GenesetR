@@ -1,6 +1,8 @@
 // NetworkGraphAlternatives.jsx
-// Network visualization with multiple renderer options + graceful fallbacks
-// Sigma fixed (auto-fit, seeded positions), Cytoscape stable layout, ForceGraph 2D/3D layouts
+// Renderers of the gene regulation network (Cytoscape, Sigma.js, force graphs).
+// The page decides what is shown (pages/gene-regulation-enhanced/network.js):
+// nodes carry `seed`, `category`, `role` (plain text), `neighbourCount`, `kd`;
+// edges carry `Type2` ("Exp" | "Corr"), `value` and `label` (plain text).
 
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import ForceGraph2D from "react-force-graph-2d";
@@ -12,73 +14,27 @@ import { ChartLegend, Toolbar } from "../ui";
 import { usePalette } from "../../utils/theme";
 import { networkColors } from "./networkColors";
 import { NetworkExportButtons } from "../export-buttons";
+import CytoscapeComponentLib from "react-cytoscapejs";
+import {
+  SigmaContainer,
+  ControlsContainer,
+  ZoomControl,
+  FullScreenControl,
+  useSigma,
+} from "@react-sigma/core";
+import "@react-sigma/core/lib/style.css";
+import Graph from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
+import circular from "graphology-layout/circular";
+import randomLayout from "graphology-layout/random";
+import noverlap from "graphology-layout-noverlap";
+import SigmaLib from "sigma";
 
-// ---- Optional libraries (try to load, but keep app running if missing) ----
-let CytoscapeComponent; // react-cytoscapejs
-let SigmaContainer, ControlsContainer, ZoomControl, FullScreenControl, useSigma;
-let GraphClass, forceAtlas2; // graphology + FA2
-let circular, randomLayout, grid, radial, noverlap; // graphology-layouts
-
-// Cytoscape
-try {
-  CytoscapeComponent = require("react-cytoscapejs").default;
-} catch (e) {
-  console.log("Cytoscape not available:", e?.message || e);
-}
-
-// Sigma core + Graphology + FA2 + Label Renderers
-let drawLabel, drawHover;
-try {
-  const s = require("@react-sigma/core");
-  SigmaContainer = s.SigmaContainer;
-  ControlsContainer = s.ControlsContainer;
-  ZoomControl = s.ZoomControl;
-  FullScreenControl = s.FullScreenControl;
-  useSigma = s.useSigma;
-
-  const graphology = require("graphology");
-  GraphClass = graphology?.default || graphology?.Graph || graphology;
-
-  forceAtlas2 = require("graphology-layout-forceatlas2");
-
-  // Import the default label renderers from sigma
-  try {
-    const labelRenderers = require("sigma/rendering");
-    drawLabel = labelRenderers.drawLabel;
-    drawHover = labelRenderers.drawHover;
-  } catch (labelErr) {
-    console.log("Sigma label renderers not available:", labelErr?.message || labelErr);
-  }
-
-  try {
-    require("@react-sigma/core/lib/style.css");
-  } catch (cssErr) {
-    console.log("Sigma styles not loaded:", cssErr?.message || cssErr);
-  }
-} catch (e) {
-  console.log("Sigma/Graphology not available:", e?.message || e);
-}
-
-// Try direct sigma library as fallback
-let DirectSigma;
-try {
-  DirectSigma = require("sigma");
-} catch (e) {
-  console.log("Direct Sigma not available:", e?.message || e);
-}
-
-// Graphology layout helpers (optional)
-try {
-  circular = require("graphology-layout/circular");
-  randomLayout = require("graphology-layout/random");
-  // eslint-disable-next-line
-  grid = require("graphology-layout/grid");
-  // eslint-disable-next-line
-  radial = require("graphology-layout/radial");
-  noverlap = require("graphology-layout-noverlap");
-} catch (e) {
-  console.log("Graphology extra layouts not available:", e?.message || e);
-}
+// Renderer libraries. Grid and radial layouts of the Sigma view are computed
+// here (graphology-layout only has circular, random, circlepack and rotation).
+const CytoscapeComponent = CytoscapeComponentLib;
+const GraphClass = Graph;
+const DirectSigma = SigmaLib;
 
 // ------------------ Shared utilities ------------------
 const EDGE_WIDTHS = { Exp: 1.6, Corr: 1.1 };
@@ -94,13 +50,18 @@ function graphLook(p) {
   return {
     mode: p.mode,
     categories: {
-      0: c.upstreamPositive, // UPR
-      1: c.upstreamNegative, // UNR
-      2: c.downstreamPositive, // DPR
-      3: c.downstreamNegative, // DNR
+      0: c.upstreamPositive, // upstream: its perturbation lowers the gene
+      1: c.upstreamNegative, // upstream: its perturbation raises the gene
+      2: c.downstreamPositive, // downstream: lowered by the gene's perturbation
+      3: c.downstreamNegative, // downstream: raised by the gene's perturbation
+      4: c.correlation, // correlated perturbation
       default: c.neutral,
     },
-    edges: { Exp: c.neutral, Corr: c.correlation },
+    // the gene of interest: a colour no group uses, with a ring in the text colour
+    seed: c.hub,
+    seedBorder: c.label,
+    // expression links by sign (red raises, green lowers), correlations violet
+    edges: { raise: c.raise, lower: c.lower, Exp: c.neutral, Corr: c.correlation },
     label: p.text,
     halo: p.bg,
     background: p.bg,
@@ -190,39 +151,22 @@ const fallbackStyle = (height) => ({
   color: "var(--gs-muted)",
 });
 
-function normalizeGraph(graph) {
+// Nodes and links as the renderers need them (ids as strings, no self-links).
+function prepareGraph(graph) {
   if (!graph) return { nodes: [], edges: [] };
-  const nodeMap = new Map(
-    (graph.nodes || []).map((n) => [String(n.id), { id: String(n.id), ...n }])
-  );
-
+  const nodes = (graph.nodes || []).map((n) => ({ ...n, id: String(n.id) }));
+  const ids = new Set(nodes.map((n) => n.id));
   const edges = (graph.edges || [])
     .map((e) => ({
-      source: e.source ?? e.From,
-      target: e.target ?? e.To,
+      ...e,
+      source: String(e.source ?? e.From),
+      target: String(e.target ?? e.To),
       value: Number(e.value ?? 0),
-      Type2: e.Type2 || "Exp",
+      Type2: e.Type2 === "Corr" ? "Corr" : "Exp",
       Type: e.Type || "",
-      id:
-        e.id ||
-        `${e.From || e.source}+${e.Type2 || "Exp"}+${e.To || e.target}`,
+      id: e.id || `${e.source ?? e.From}+${e.Type2 || "Exp"}+${e.target ?? e.To}`,
     }))
-    .filter(
-      (e) =>
-        e.source &&
-        e.target &&
-        e.source !== e.target &&
-        Number.isFinite(e.value)
-    );
-
-  edges.forEach((e) => {
-    if (!nodeMap.has(String(e.source)))
-      nodeMap.set(String(e.source), { id: String(e.source) });
-    if (!nodeMap.has(String(e.target)))
-      nodeMap.set(String(e.target), { id: String(e.target) });
-  });
-
-  const nodes = Array.from(nodeMap.values());
+    .filter((e) => e.source !== e.target && Number.isFinite(e.value) && ids.has(e.source) && ids.has(e.target));
   return { nodes, edges };
 }
 
@@ -235,72 +179,17 @@ function degreeMap(nodes, edges) {
   return deg;
 }
 
-function filterEdgesBySettings(edges, settings) {
-  if (!settings) return edges;
-  const allowExp = settings.include_exp ?? true;
-  const allowCorr = settings.include_corr ?? true;
-
-  const allow = (e) => {
-    if (e.Type2 === "Exp" && !allowExp) return false;
-    if (e.Type2 === "Corr" && !allowCorr) return false;
-    const key = (settingsKeyForType(e.Type) || "").toLowerCase();
-    if (key && settings[key] === false) return false;
-    return true;
-  };
-
-  let filteredEdges = edges.filter(allow);
-
-  // Calculate node counts for all nodes (needed for sizing and simplified view)
-  const nodeCounts = {};
-  filteredEdges.forEach(edge => {
-    nodeCounts[edge.source] = (nodeCounts[edge.source] || 0) + 1;
-    nodeCounts[edge.target] = (nodeCounts[edge.target] || 0) + 1;
-  });
-
-  // Apply simplified view filtering if enabled
-  if (settings.simplifiedViewEnabled && settings.selectedGene) {
-    // Filter edges to only those connected to the selected gene
-    // and meeting the minimum neighbor count requirement
-    filteredEdges = filteredEdges.filter(edge => {
-      const source = edge.source;
-      const target = edge.target;
-      
-      // Keep edges connected to the selected gene
-      if (source === settings.selectedGene || target === settings.selectedGene) {
-        // Check if the other node meets the minimum neighbor count
-        const otherNode = target === settings.selectedGene ? source : target;
-        const totalNeighbors = nodeCounts[otherNode] || 0;
-        
-        // For the selected gene, we don't count it in the neighbor count
-        if (otherNode !== settings.selectedGene && totalNeighbors >= (settings.simplifiedViewMinNeighbors || 1)) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }
-
-  // Store node counts in the edges for later use
-  filteredEdges.forEach(edge => {
-    edge.sourceNeighborCount = nodeCounts[edge.source] || 0;
-    edge.targetNeighborCount = nodeCounts[edge.target] || 0;
-    edge.totalNeighborCount = (nodeCounts[edge.source] || 0) + (nodeCounts[edge.target] || 0);
-  });
-
-  return filteredEdges;
-}
-
-function settingsKeyForType(t) {
-  return t ? t.replace(/\s+/g, "_").toLowerCase() : null;
-}
-
 function nodeColor(n, look) {
+  if (n?.seed) return look.seed;
   const cat = n?.category;
   return look.categories[cat ?? "default"] || look.categories.default;
 }
 
 function edgeColor(e, look) {
-  return look.edges[e.Type2] || look.edges.Exp;
+  if (e.Type2 === "Corr") return look.edges.Corr;
+  const value = Number(e.value);
+  if (!Number.isFinite(value) || value === 0) return look.edges.Exp;
+  return value > 0 ? look.edges.raise : look.edges.lower;
 }
 
 function edgeWidth(e) {
@@ -326,8 +215,6 @@ function nodeSize(n, deg, settings, maxDegree) {
     return baseSize + Math.min(12, degree * 1.5);
   } else if (settings?.nodeStyle === "knockdown" && n.kd !== undefined) {
     return baseSize + Math.abs(n.kd) * 4;
-  } else if (settings?.nodeStyle === "mixed") {
-    return baseSize + Math.min(8, degree) + (n.kd ? Math.abs(n.kd) * 2 : 0);
   } else if (settings?.nodeStyle === "neighbourCount") {
     // Use neighbor count for sizing, similar to original module
     const minSize = 6;
@@ -367,77 +254,21 @@ function nodeSignature(nodes) {
 export default function NetworkGraphAlternatives({
   graph,
   settings,
+  gene = "gene",
   height = 640,
   initialRenderer = "Cytoscape",
 }) {
   const [renderer, setRenderer] = useState(initialRenderer);
   const palette = usePalette();
   const look = useMemo(() => graphLook(palette), [palette]);
-  const g = useMemo(() => normalizeGraph(graph), [graph]);
-  const filteredEdges = useMemo(
-    () => filterEdgesBySettings(g.edges, settings),
-    [g.edges, settings]
-  );
-  
-  // Calculate node counts for all nodes
-  const nodeCounts = useMemo(() => {
-    const counts = {};
-    filteredEdges.forEach(edge => {
-      counts[edge.source] = (counts[edge.source] || 0) + 1;
-      counts[edge.target] = (counts[edge.target] || 0) + 1;
-    });
-    return counts;
-  }, [filteredEdges]);
-
-  // Filter nodes to only include those connected by filtered edges (for simplified view)
-  const filteredNodes = useMemo(() => {
-    if (!settings?.simplifiedViewEnabled || !settings?.selectedGene) {
-      return g.nodes.map(node => ({
-        ...node,
-        neighbourCount: nodeCounts[node.id] || 0
-      }));
-    }
-    
-    const connectedNodes = new Set();
-    connectedNodes.add(settings.selectedGene); // Always keep the selected gene
-    
-    filteredEdges.forEach(edge => {
-      if (edge.source !== edge.target) {
-        connectedNodes.add(edge.source);
-        connectedNodes.add(edge.target);
-      }
-    });
-    
-    return g.nodes
-      .filter(node => connectedNodes.has(node.id))
-      .map(node => ({
-        ...node,
-        neighbourCount: nodeCounts[node.id] || 0
-      }));
-  }, [g.nodes, filteredEdges, settings, nodeCounts]);
-  
-  const deg = useMemo(
-    () => degreeMap(filteredNodes, filteredEdges),
-    [filteredNodes, filteredEdges]
-  );
+  const { nodes, edges } = useMemo(() => prepareGraph(graph), [graph]);
+  const deg = useMemo(() => degreeMap(nodes, edges), [nodes, edges]);
 
   // Lookups shared by all renderers (avoid O(n) searches per node per frame)
-  const nodeById = useMemo(
-    () => new Map(filteredNodes.map((node) => [node.id, node])),
-    [filteredNodes]
-  );
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const maxDegree = useMemo(() => maxDegreeOf(deg), [deg]);
 
-  const common = {
-    nodes: filteredNodes,
-    edges: filteredEdges,
-    deg,
-    height,
-    settings,
-    nodeById,
-    maxDegree,
-    look,
-  };
+  const common = { nodes, edges, deg, height, settings, nodeById, maxDegree, look };
 
   return (
     <div style={{ display: "grid", gridTemplateRows: "auto 1fr", gap: 8 }}>
@@ -445,20 +276,22 @@ export default function NetworkGraphAlternatives({
         <Toolbar style={{ marginBottom: 8, justifyContent: "space-between" }}>
           <Header renderer={renderer} setRenderer={setRenderer} />
           <NetworkExportButtons
-            network={() => ({ nodes: filteredNodes, edges: filteredEdges })}
-            filename="genesetr-gene-regulation"
+            network={() => ({ nodes, edges })}
+            filename={`genesetr-gene-regulation-${gene}`}
           />
         </Toolbar>
         <ChartLegend
           label="Network legend"
           items={[
-            { label: "Upstream positive regulator", color: look.categories[0] },
-            { label: "Upstream negative regulator", color: look.categories[1] },
-            { label: "Downstream, positively regulated", color: look.categories[2] },
-            { label: "Downstream, negatively regulated", color: look.categories[3] },
-            { label: "Gene of interest / other", color: look.categories.default },
-            { label: "Expression effect", color: look.edges.Exp, line: "solid" },
-            { label: "Correlation", color: look.edges.Corr, line: "dashed" },
+            { label: `${gene} (gene of interest)`, color: look.seed },
+            { label: `Upstream: lowers ${gene}`, color: look.categories[0] },
+            { label: `Upstream: raises ${gene}`, color: look.categories[1] },
+            { label: `Downstream: lowered by ${gene}`, color: look.categories[2] },
+            { label: `Downstream: raised by ${gene}`, color: look.categories[3] },
+            { label: "Correlated perturbation", color: look.categories[4] },
+            { label: "Link: raises", color: look.edges.raise, line: "solid" },
+            { label: "Link: lowers", color: look.edges.lower, line: "solid" },
+            { label: "Link: correlated profiles", color: look.edges.Corr, line: "dashed" },
           ]}
         />
       </div>
@@ -528,11 +361,6 @@ function Header({ renderer, setRenderer }) {
           </option>
         ))}
       </select>
-      {!(CytoscapeComponent || SigmaContainer) && (
-        <span style={{ fontSize: 12, color: "var(--gs-muted)" }}>
-          Install renderers: npm i react-cytoscapejs cytoscape @react-sigma/core graphology
-        </span>
-      )}
     </div>
   );
 }
@@ -553,8 +381,9 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
         id: n.id,
         label: n.id,
         category: n.category,
+        role: n.role || "",
         kd: n.kd,
-        degree: deg[n.id] || 0,
+        degree: n.neighbourCount ?? deg[n.id] ?? 0,
       },
     }));
     const cyEdges = edges.map((e) => ({
@@ -562,7 +391,7 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
         id: e.id,
         source: e.source,
         target: e.target,
-        label: `${e.Type2} ${e.value.toFixed(2)}`,
+        label: e.label || "",
         Type2: e.Type2,
         Type: e.Type,
         value: e.value,
@@ -599,6 +428,16 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
   // to fit, so circles and labels are drawn larger to stay legible.
   const crowded = nodes.length > 120;
   const crowdScale = crowded ? 1.5 : 1;
+  // Nodes labelled at any zoom in a crowded network: the gene of interest and
+  // the best-connected nodes (about one in eight, at least 20).
+  const keyNodes = useMemo(() => {
+    if (!crowded) return null;
+    const count = Math.max(20, Math.round(nodes.length / 8));
+    const ranked = [...nodes].sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0));
+    const keep = new Set(ranked.slice(0, count).map((n) => n.id));
+    nodes.forEach((n) => n.seed && keep.add(n.id));
+    return keep;
+  }, [crowded, nodes, deg]);
 
   const layoutOptions = useMemo(() => {
     // animate:false to prevent easing on hover-triggered renders
@@ -698,7 +537,8 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
         const { min, max } = kdStats;
         const denom = max - min || 1;
         const t = clamp((kdValue - min) / denom);
-        return blend(["#f87171", "#facc15", "#34d399"], t);
+        // strongest knock-down (most negative) in the "lowers" colour of the theme
+        return blend([look.edges.lower, look.categories.default, look.edges.raise], t);
       }
       return nodeColor(node, look);
     };
@@ -709,7 +549,8 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
       {
         selector: "node",
         style: {
-          label: showLabels ? "data(label)" : "",
+          label: (ele) =>
+            showLabels && (!keyNodes || keyNodes.has(ele.id())) ? ele.data("label") || "" : "",
           "background-color": (ele) => colorForNode(nodeById.get(ele.id())),
           width: (ele) =>
             nodeSize(nodeById.get(ele.id()) || {}, deg, settings, maxDegree) * 2 * crowdScale,
@@ -717,7 +558,7 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
             nodeSize(nodeById.get(ele.id()) || {}, deg, settings, maxDegree) * 2 * crowdScale,
           color: look.label,
           "font-size": crowded ? 20 : 10,
-          "min-zoomed-font-size": 5,
+          "min-zoomed-font-size": 6,
           "font-weight": 600,
           "text-valign": "bottom",
           "text-halign": "center",
@@ -726,20 +567,33 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
           "text-outline-color": look.halo,
           "text-outline-width": 2,
           "text-outline-opacity": 1,
-          "border-width": 1.5,
-          "border-color": look.halo,
+          "border-width": (ele) => (nodeById.get(ele.id())?.seed ? 3 : 1.5),
+          "border-color": (ele) => (nodeById.get(ele.id())?.seed ? look.seedBorder : look.halo),
         },
       },
       {
         selector: "node:selected",
         style: { "border-width": 3, "border-color": look.hover },
       },
+      // Hovering a node brings out its neighbourhood and fades the rest
+      {
+        selector: "node.gs-near",
+        style: { label: showLabels ? "data(label)" : "", "z-index": 10 },
+      },
+      {
+        selector: ".gs-faded",
+        style: { opacity: 0.12, "text-opacity": 0 },
+      },
+      {
+        selector: "edge.gs-near",
+        style: { opacity: 0.95, "z-index": 10 },
+      },
       {
         selector: "edge",
         style: {
           width: (ele) => edgeWidth({ Type2: ele.data("Type2") }),
-          "line-color": (ele) => edgeColor({ Type2: ele.data("Type2") }, look),
-          "target-arrow-color": (ele) => edgeColor({ Type2: ele.data("Type2") }, look),
+          "line-color": (ele) => edgeColor({ Type2: ele.data("Type2"), value: ele.data("value") }, look),
+          "target-arrow-color": (ele) => edgeColor({ Type2: ele.data("Type2"), value: ele.data("value") }, look),
           "curve-style": "bezier",
           "target-arrow-shape": "triangle",
           "arrow-scale": crowded ? 1.2 : 0.9,
@@ -752,8 +606,12 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
         selector: "edge:selected",
         style: { "line-color": look.hover, "target-arrow-color": look.hover, opacity: 1 },
       },
+      {
+        selector: "node:selected",
+        style: { label: showLabels ? "data(label)" : "" },
+      },
     ],
-    [nodeById, deg, settings, maxDegree, colorForNode, showLabels, look, crowded, crowdScale, edges.length]
+    [nodeById, deg, settings, maxDegree, colorForNode, showLabels, look, crowded, crowdScale, edges.length, keyNodes]
   );
 
   // Run layout ONLY when the node set, the number of edges or layoutName
@@ -804,9 +662,9 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
       let html = `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(node.id())}`;
       if (geneInfo?.name) html += ` (${escapeHtml(geneInfo.name)})`;
       html += `</div>`;
-      html += `<div>Category: ${escapeHtml(node.data("category") ?? "N/A")}</div>`;
-      html += `<div>Degree: ${escapeHtml(node.data("degree"))}</div>`;
-      if (Number.isFinite(kd)) html += `<div>Knockdown: ${(+kd).toFixed(3)}</div>`;
+      if (node.data("role")) html += `<div>${escapeHtml(node.data("role"))}</div>`;
+      html += `<div>Neighbours: ${escapeHtml(node.data("degree"))}</div>`;
+      if (Number.isFinite(kd)) html += `<div>Own mRNA under its perturbation: z = ${(+kd).toFixed(2)}</div>`;
       if (loading) {
         html += `<div style="font-style:italic;color:var(--gs-muted);margin-top:4px;">Loading gene info...</div>`;
       } else if (geneInfo?.description) {
@@ -815,10 +673,29 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
       return html;
     };
 
+    // Neighbourhood focus: the hovered node, its links and its partners stay,
+    // everything else fades (only worth it when there is a crowd to fade).
+    const focus = (node) => {
+      if (cy.nodes().length < 40) return;
+      const near = node.closedNeighborhood();
+      cy.batch(() => {
+        cy.elements().addClass("gs-faded");
+        near.removeClass("gs-faded").addClass("gs-near");
+      });
+    };
+    const unfocus = () => {
+      cy.batch(() => cy.elements().removeClass("gs-faded gs-near"));
+    };
+    const onNodeOut = () => {
+      hideTooltip();
+      unfocus();
+    };
+
     const onNodeOver = (e) => {
       const node = e.target;
       const nodeId = node.id();
       hoveredId = nodeId;
+      focus(node);
       showTooltip(e, nodeHtml(node, null, true));
 
       getGeneInfo(nodeId).then((geneInfo) => {
@@ -835,21 +712,23 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
       let html = `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(
         edge.source().id()
       )} → ${escapeHtml(edge.target().id())}</div>`;
-      html += `<div>Type: ${escapeHtml(edge.data("Type") || "N/A")}</div>`;
-      html += `<div>Class: ${escapeHtml(edge.data("Type2"))}</div>`;
-      if (Number.isFinite(value)) html += `<div>Value: ${(+value).toFixed(3)}</div>`;
+      if (edge.data("label")) html += `<div>${escapeHtml(edge.data("label"))}</div>`;
+      if (Number.isFinite(value)) {
+        html += `<div>${edge.data("Type2") === "Corr" ? "r" : "z"} = ${(+value).toFixed(2)}</div>`;
+      }
       showTooltip(e, html);
     };
 
     cy.on("mouseover", "node", onNodeOver);
-    cy.on("mouseout", "node", hideTooltip);
+    cy.on("mouseout", "node", onNodeOut);
     cy.on("mouseover", "edge", onEdgeOver);
     cy.on("mouseout", "edge", hideTooltip);
 
     return () => {
       hoveredId = null;
       cy.off("mouseover", "node", onNodeOver);
-      cy.off("mouseout", "node", hideTooltip);
+      cy.off("mouseout", "node", onNodeOut);
+      unfocus();
       cy.off("mouseover", "edge", onEdgeOver);
       cy.off("mouseout", "edge", hideTooltip);
       tooltip.remove();
@@ -882,7 +761,7 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
           >
             <option value="category">Category</option>
             <option value="degree">Degree</option>
-            <option value="kd">Knockdown</option>
+            <option value="kd">Knock-down strength</option>
           </select>
         </label>
         <label style={{ ...checkLabelStyle, height: 28 }}>
@@ -948,8 +827,6 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
           size = 8 + Math.min(12, (deg[n.id] || 0) * 1.5);
         } else if (nodeSizeMode === "knockdown" && n.kd !== undefined) {
           size = 8 + Math.abs(n.kd) * 4;
-        } else if (nodeSizeMode === "mixed") {
-          size = 8 + Math.min(8, (deg[n.id] || 0)) + (n.kd ? Math.abs(n.kd) * 2 : 0);
         } else if (nodeSizeMode === "neighbourCount") {
           // Use neighbor count for sizing, similar to original module
           const neighbourCount = n.neighbourCount || 0;
@@ -976,6 +853,7 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
           label: id,
           color: nodeColor(n, look),
           category: n.category,
+          role: n.role || "",
           kd: n.kd,
           degree: deg[n.id] || 0,
           neighbourCount: n.neighbourCount || 0,
@@ -1005,19 +883,17 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
       // Apply layout
       switch (sigmaLayout) {
         case "circular":
-          circular?.assign?.(g);
+          circular.assign(g, { scale: Math.max(200, g.order * 4) });
           break;
         case "grid":
-          grid?.assign?.(g, { dimensions: 2 });
+          assignSeeded(g, (points) => seedGrid(points, undefined, 40));
           break;
         case "radial":
-          radial?.assign?.(g, {
-            attributes: { node: "category" },
-          });
+          assignSeeded(g, (points) => seedRadialByCategory(points, (p) => p.category, 140));
           break;
         case "random+noverlap":
-          randomLayout?.assign?.(g);
-          noverlap?.assign?.(g, { margin: 2 });
+          randomLayout.assign(g, { scale: Math.max(200, g.order * 6) });
+          noverlap.assign(g, { maxIterations: 200, settings: { margin: 4 } });
           break;
         case "fa2":
         default:
@@ -1040,7 +916,7 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
       console.error("Sigma graph could not be built:", err);
       return null;
     }
-  }, [nodes, edges, deg, settings, sigmaLayout, nodeSizeMode, look]);
+  }, [nodes, edges, deg, sigmaLayout, nodeSizeMode, look]);
 
   // Tooltip: shown immediately, completed when the (cached) gene info arrives.
   // Stable identity, so the Sigma event listeners are registered only once.
@@ -1061,7 +937,7 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
       geneInfo: null,
       degree: deg[nodeId] || 0,
       neighbourCount: node?.neighbourCount || 0,
-      category: node?.category,
+      role: node?.role,
       kd: node?.kd,
     };
     setTooltip(base);
@@ -1130,8 +1006,7 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
             style={selectStyle}
           >
             <option value="degree">By Degree</option>
-            <option value="knockdown">By Knockdown</option>
-            <option value="mixed">Mixed</option>
+            <option value="knockdown">By knock-down strength</option>
             <option value="neighbourCount">By Neighbor Count</option>
             <option value="fixed">Fixed</option>
           </select>
@@ -1172,10 +1047,9 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
               </span>
             )}
           </div>
-          <div>Category: {tooltip.category ?? "N/A"}</div>
-          <div>Degree: {tooltip.degree}</div>
-          <div>Neighbor Count: {tooltip.neighbourCount}</div>
-          {Number.isFinite(tooltip.kd) && <div>Knockdown: {(+tooltip.kd).toFixed(3)}</div>}
+          {tooltip.role && <div>{tooltip.role}</div>}
+          <div>Neighbours: {tooltip.neighbourCount}</div>
+          {Number.isFinite(tooltip.kd) && <div>Own mRNA under its perturbation: z = {(+tooltip.kd).toFixed(2)}</div>}
           {tooltip.geneInfo?.description && (
             <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--gs-border)", color: "var(--gs-muted)", fontSize: 11, lineHeight: 1.4 }}>
               {tooltip.geneInfo.description}
@@ -1207,10 +1081,8 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
           // Enhanced interactivity
           enableNodeDrag: true,
           zIndex: true,
-          // Provide the label renderer if available
-          ...(drawLabel && { labelRenderer: drawLabel }),
+          // Labels use sigma's default renderer; the hover box follows the theme
           defaultDrawNodeHover: drawThemedHover,
-          ...(drawHover && { hoverRenderer: drawThemedHover }),
         }}
       >
         <SigmaAutoFit />
@@ -1318,15 +1190,17 @@ function ForceGraph2DRenderer({ nodes, edges, deg, height, settings, nodeById, m
       nodes: nodes.map((n) => ({
         id: n.id,
         category: n.category,
+        seed: n.seed,
+        role: n.role || "",
         kd: n.kd,
-        degree: deg[n.id] || 0,
+        degree: n.neighbourCount ?? deg[n.id] ?? 0,
       })),
       links: edges.map((e) => ({
         source: e.source,
         target: e.target,
-        value: Math.abs(e.value),
+        value: e.value,
         t2: e.Type2,
-        Type: e.Type,
+        label: e.label || "",
       })),
     }),
     [nodes, edges, deg]
@@ -1410,9 +1284,9 @@ function ForceGraph2DRenderer({ nodes, edges, deg, height, settings, nodeById, m
       const geneInfo = nodeTooltips[n.id];
       let label = escapeHtml(n.id);
       if (geneInfo?.name) label += ` (${escapeHtml(geneInfo.name)})`;
-      label += `<br/>Category: ${escapeHtml(n.category ?? "N/A")}`;
-      label += `<br/>Degree: ${escapeHtml(n.degree)}`;
-      if (Number.isFinite(n.kd)) label += `<br/>KD: ${(+n.kd).toFixed(2)}`;
+      if (n.role) label += `<br/>${escapeHtml(n.role)}`;
+      label += `<br/>Neighbours: ${escapeHtml(n.degree)}`;
+      if (Number.isFinite(n.kd)) label += `<br/>Own mRNA under its perturbation: z = ${(+n.kd).toFixed(2)}`;
       if (geneInfo?.description) {
         const d =
           geneInfo.description.length > 120
@@ -1461,16 +1335,14 @@ function ForceGraph2DRenderer({ nodes, edges, deg, height, settings, nodeById, m
         onNodeClick={(n) => setSelNode(n)}
         nodeLabel={(n) => getNodeLabel(n)}
         linkLabel={(l) =>
-          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}<br/>Type: ${escapeHtml(
-            l.Type || "N/A"
-          )}<br/>Class: ${escapeHtml(l.t2 || "N/A")}${
-            Number.isFinite(l.value) ? `<br/>Value: ${(+l.value).toFixed(2)}` : ""
-          }`
+          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
+            l.label ? `<br/>${escapeHtml(l.label)}` : ""
+          }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
         }
         linkDirectionalArrowLength={6}
         linkDirectionalArrowRelPos={1}
         linkWidth={(l) => (l === hoverLink ? 3 : l.t2 === "Corr" ? EDGE_WIDTHS.Corr : EDGE_WIDTHS.Exp)}
-        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2 }, look))}
+        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
         linkLineDash={(l) => (l.t2 === "Corr" ? [4, 2] : null)}
         linkDirectionalParticles={(l) => (l === hoverLink ? 4 : 0)}
         linkDirectionalParticleSpeed={0.006}
@@ -1532,15 +1404,17 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
       nodes: nodes.map((n) => ({
         id: n.id,
         category: n.category,
+        seed: n.seed,
+        role: n.role || "",
         kd: n.kd,
-        degree: deg[n.id] || 0,
+        degree: n.neighbourCount ?? deg[n.id] ?? 0,
       })),
       links: edges.map((e) => ({
         source: e.source,
         target: e.target,
-        value: Math.abs(e.value),
+        value: e.value,
         t2: e.Type2,
-        Type: e.Type,
+        label: e.label || "",
       })),
     }),
     [nodes, edges, deg]
@@ -1604,9 +1478,6 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
     node.fz = node.z;
   }, []);
 
-  // Note: getNode is defined but not currently used
-  // const getNode = (id) => nodes.find((n) => n.id === id);
-
   // Fetch gene info on first hover (shared, cached lookup in utils)
   useEffect(() => {
     if (!hoverNode) return undefined;
@@ -1629,9 +1500,9 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
       const geneInfo = nodeTooltips[n.id];
       let label = escapeHtml(n.id);
       if (geneInfo?.name) label += ` (${escapeHtml(geneInfo.name)})`;
-      label += `<br/>Category: ${escapeHtml(n.category ?? "N/A")}`;
-      label += `<br/>Degree: ${escapeHtml(n.degree)}`;
-      if (Number.isFinite(n.kd)) label += `<br/>KD: ${(+n.kd).toFixed(2)}`;
+      if (n.role) label += `<br/>${escapeHtml(n.role)}`;
+      label += `<br/>Neighbours: ${escapeHtml(n.degree)}`;
+      if (Number.isFinite(n.kd)) label += `<br/>Own mRNA under its perturbation: z = ${(+n.kd).toFixed(2)}`;
       if (geneInfo?.description) {
         const d =
           geneInfo.description.length > 120
@@ -1676,16 +1547,14 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
         onNodeClick={(n) => setSelNode(n)}
         nodeLabel={(n) => getNodeLabel(n)}
         linkLabel={(l) =>
-          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}<br/>Type: ${escapeHtml(
-            l.Type || "N/A"
-          )}<br/>Class: ${escapeHtml(l.t2 || "N/A")}${
-            Number.isFinite(l.value) ? `<br/>Value: ${(+l.value).toFixed(2)}` : ""
-          }`
+          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
+            l.label ? `<br/>${escapeHtml(l.label)}` : ""
+          }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
         }
         linkDirectionalArrowLength={4}
         linkDirectionalArrowRelPos={1}
         linkWidth={(l) => (l === hoverLink ? 2.5 : l.t2 === "Corr" ? 1 : 1.4)}
-        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2 }, look))}
+        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
         linkOpacity={0.6}
         linkDirectionalParticles={(l) => (l === hoverLink ? 6 : 0)}
         linkDirectionalParticleSpeed={0.01}
@@ -1745,9 +1614,9 @@ function DetailsCard({ node, info, onClose }) {
           ✕
         </button>
       </div>
-      <div>Category: {node.category ?? "N/A"}</div>
-      <div>Degree: {node.degree ?? 0}</div>
-      {Number.isFinite(node.kd) && <div>KD: {(+node.kd).toFixed(2)}</div>}
+      {node.role && <div>{node.role}</div>}
+      <div>Neighbours: {node.degree ?? 0}</div>
+      {Number.isFinite(node.kd) && <div>Own mRNA under its perturbation: z = {(+node.kd).toFixed(2)}</div>}
       {info?.description && (
         <div
           style={{
@@ -1764,6 +1633,13 @@ function DetailsCard({ node, info, onClose }) {
       )}
     </div>
   );
+}
+
+/** Positions a graphology graph with one of the array seeders below. */
+function assignSeeded(graph, seed) {
+  const points = graph.mapNodes((id, attributes) => ({ id, category: attributes.category }));
+  seed(points);
+  points.forEach((point) => graph.mergeNodeAttributes(point.id, { x: point.x, y: point.y }));
 }
 
 // ------------------ Static layout seeders (2D) ------------------
@@ -1872,7 +1748,7 @@ function seedLayersByDegree3D(arr, getDeg = (n) => n.degree, gap = 120) {
 }
 
 // ------------------ Direct Sigma renderer (using direct sigma library) ------------------
-function DirectSigmaRenderer({ nodes, edges, deg, height, settings, look }) {
+function DirectSigmaRenderer({ nodes, edges, deg, height, look }) {
   const containerRef = useRef(null);
   const sigmaRef = useRef(null);
 
@@ -1920,37 +1796,11 @@ function DirectSigmaRenderer({ nodes, edges, deg, height, settings, look }) {
         });
       });
 
-      // Apply layout
-      switch (settings?.sigmaLayout) {
-        case "circular":
-          circular?.assign?.(g);
-          break;
-        case "grid":
-          grid?.assign?.(g, { dimensions: 2 });
-          break;
-        case "radial":
-          radial?.assign?.(g, {
-            attributes: { node: "category" },
-          });
-          break;
-        case "random+noverlap":
-          randomLayout?.assign?.(g);
-          noverlap?.assign?.(g, { margin: 2 });
-          break;
-        case "fa2":
-        default:
-          if (forceAtlas2?.assign) {
-            forceAtlas2.assign(g, {
-              iterations: 250,
-              settings: {
-                slowDown: 10,
-                gravity: 1.2,
-                startingIterations: 5,
-                barnesHutOptimize: g.order > 100,
-                scalingRatio: 10,
-              },
-            });
-          }
+      if (forceAtlas2?.assign) {
+        forceAtlas2.assign(g, {
+          iterations: 250,
+          settings: { slowDown: 10, gravity: 1.2, startingIterations: 5, barnesHutOptimize: g.order > 100, scalingRatio: 10 },
+        });
       }
 
       // Create Sigma instance
@@ -1970,27 +1820,10 @@ function DirectSigmaRenderer({ nodes, edges, deg, height, settings, look }) {
     } catch (err) {
       console.error("DirectSigmaRenderer error:", err);
     }
-  }, [nodes, edges, deg, settings, look]);
+  }, [nodes, edges, deg, look]);
 
   return (
     <div style={canvasFrame(look, height)}>
-      <div style={{ ...floatPanelStyle, zIndex: 5 }}>
-        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--gs-muted)" }}>Layout</label>
-        <select 
-          value={settings?.sigmaLayout || "fa2"} 
-          onChange={(e) => {
-            // This would need to be handled by parent component
-            console.log("Layout change:", e.target.value);
-          }} 
-          style={selectStyle}
-        >
-          <option value="fa2">ForceAtlas2</option>
-          <option value="circular">Circular</option>
-          <option value="grid">Grid</option>
-          <option value="radial">Radial (by category)</option>
-          <option value="random+noverlap">Random + Noverlap</option>
-        </select>
-      </div>
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
     </div>
   );
@@ -2004,9 +1837,6 @@ function CytoscapeFallback({ nodes, edges, height }) {
     >
       <div>
         <h3>Cytoscape Not Available</h3>
-        <p>
-          Install: <code>npm i react-cytoscapejs cytoscape</code>
-        </p>
         <p>
           {nodes.length} nodes, {edges.length} edges ready to render
         </p>
@@ -2022,10 +1852,6 @@ function SigmaFallback({ nodes, edges, height }) {
     >
       <div>
         <h3>Sigma.js Not Available</h3>
-        <p>
-          Install:{" "}
-          <code>npm i @react-sigma/core graphology graphology-layout-forceatlas2 graphology-layout graphology-layout-noverlap</code>
-        </p>
         <p>
           {nodes.length} nodes, {edges.length} edges ready to render
         </p>
