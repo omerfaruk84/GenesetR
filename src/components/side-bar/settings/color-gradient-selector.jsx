@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTheme } from "../../../utils/theme";
 
 const colorGradients = {
   BuWhRd: {
@@ -113,12 +114,20 @@ function rgbToString({ r, g, b }) {
  * Given a gradient object with start/end or start/middle/end,
  * build the `linear-gradient(...)` CSS.
  */
-function buildGradientCSS(gradientObj) {
+// The heatmap draws a pale neutral middle dark on a dark page
+// (components/cluster-heatmap/renderer.js, scaleFor); the preview does the same.
+const DARK_NEUTRAL = { r: 36, g: 41, b: 49 };
+const isPaleNeutral = ({ r, g, b }) =>
+  Math.min(r, g, b) >= 200 && Math.max(r, g, b) - Math.min(r, g, b) <= 40;
+
+function buildGradientCSS(gradientObj, dark = false) {
   const start = rgbToString(gradientObj.start);
 
   if (gradientObj.middle) {
     // three-color gradient
-    const middle = rgbToString(gradientObj.middle);
+    const middle = rgbToString(
+      dark && isPaleNeutral(gradientObj.middle) ? DARK_NEUTRAL : gradientObj.middle
+    );
     const end = rgbToString(gradientObj.end);
     return `linear-gradient(to right, ${start}, ${middle}, ${end})`;
   } else {
@@ -132,6 +141,7 @@ function buildGradientCSS(gradientObj) {
  * A minimal working color gradient selector using local state.
  */
 function ColorGradientSelector({ colorScale, onChange }) {
+  const dark = useTheme() === "dark";
   const gradientKeys = Object.keys(colorGradients);
 
   // Find the index of the current color scale
@@ -148,7 +158,7 @@ function ColorGradientSelector({ colorScale, onChange }) {
 
   const currentKey = gradientKeys[currentIndex];
   const currentGradient = colorGradients[currentKey];
-  const currentCSS = buildGradientCSS(currentGradient);
+  const currentCSS = buildGradientCSS(currentGradient, dark);
 
   // Go left
   const handleLeft = () => {
@@ -258,7 +268,7 @@ function ColorGradientSelector({ colorScale, onChange }) {
       {/* The dropdown (only visible if dropdownOpen is true) */}
       <div style={dropdownContainerStyle}>
         {gradientKeys.map((key, idx) => {
-          const css = buildGradientCSS(colorGradients[key]);
+          const css = buildGradientCSS(colorGradients[key], dark);
           return (
             <div
               key={key}

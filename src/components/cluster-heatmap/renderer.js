@@ -81,8 +81,8 @@ const DIVERGING = new Set([
 const DEFAULT_SCALE = "BuWhRd";
 const MISSING = 3.0e38; // texel value for a missing cell
 // Colours of everything drawn around the cells, per page theme. The cells
-// themselves (the colour scale) are data and do not change with the theme;
-// marks drawn on top of cells (cluster boundaries, selection frames, hover)
+// themselves keep their scale, except that pale neutral ends turn dark on a
+// dark page (see scaleFor); marks drawn on top of cells (cluster boundaries, selection frames, hover)
 // stay dark for the same reason.
 const THEMES = {
   light: {
@@ -109,7 +109,7 @@ const THEMES = {
   dark: {
     mode: "dark",
     bg: "#14181d",
-    missing: [52, 60, 71],
+    missing: [74, 82, 94],
     text: "#d5dbe3",
     strong: "#f2f4f7",
     legendText: "#c3cad4",
@@ -368,8 +368,29 @@ function cutTree(tree, cut) {
   return { list, leafCluster };
 }
 
-function buildLut(scaleName) {
+// On a dark page a white or near-white end of a scale glows: zero (or the
+// low end) becomes the brightest thing on the page and the strong values
+// look washed out by comparison. In dark mode those ends are replaced by a
+// dark neutral just above the page background, so that strength reads as
+// colour intensity in both themes. Coloured middles (the yellow of RdYlBu)
+// and the dark-to-bright scales (Viridis, Magma, Cividis) stay as they are.
+const DARK_NEUTRAL = [36, 41, 49];
+
+const isPaleNeutral = (rgb) =>
+  Array.isArray(rgb) && Math.min(...rgb) >= 200 && Math.max(...rgb) - Math.min(...rgb) <= 40;
+
+function scaleFor(scaleName, mode) {
   const scale = COLOR_SCALES[scaleName] || COLOR_SCALES[DEFAULT_SCALE];
+  if (mode !== "dark" || scale.stops) return scale;
+  if (scaleName === "Greys") return { start: DARK_NEUTRAL, end: [225, 228, 232] };
+  const dark = { ...scale };
+  if (isPaleNeutral(scale.middle)) dark.middle = DARK_NEUTRAL;
+  if (!scale.middle && isPaleNeutral(scale.start)) dark.start = DARK_NEUTRAL;
+  return dark;
+}
+
+function buildLut(scaleName, mode = "light") {
+  const scale = scaleFor(scaleName, mode);
   const lut = new Uint8Array(LUT_SIZE * 4);
   for (let i = 0; i < LUT_SIZE; i++) {
     const t = i / (LUT_SIZE - 1);
@@ -452,7 +473,7 @@ class ClusterHeatmap {
     this._nCols = 0;
     this._values = null; // Float32Array in display order (rows x columns)
     this._range = { min: 0, mid: 0.5, max: 1 };
-    this._lut = buildLut(this.settings.heatmap_colors);
+    this._lut = buildLut(this.settings.heatmap_colors, this._theme.mode);
     this._cam = null; // { cw, ch, sx, sy } in CSS px
     this._layoutBox = null;
     this._hover = null;
@@ -700,7 +721,7 @@ class ClusterHeatmap {
 
   updateCellColors(scaleName) {
     this.settings.heatmap_colors = COLOR_SCALES[scaleName] ? scaleName : DEFAULT_SCALE;
-    this._lut = buildLut(this.settings.heatmap_colors);
+    this._lut = buildLut(this.settings.heatmap_colors, this._theme.mode);
     if (this._stats && this._rangeMode === "manual") {
       this._setManualRange(this._range.min, this._range.max); // the middle depends on the scale
     } else if (this._stats) {
@@ -877,7 +898,9 @@ class ClusterHeatmap {
     this._theme = theme;
     this.settings.theme = theme.mode;
     this._resolveTracks();
-    // Missing cells take the theme's colour: matrix image and minimap are rebuilt.
+    // Missing cells and the pale ends of the colour scale take the theme's
+    // colours: the scale, the matrix image and the minimap are rebuilt.
+    this._lut = buildLut(this.settings.heatmap_colors, theme.mode);
     this._lutDirty = true;
     this._thumbnail = null;
     if (this._tooltip) this._tooltip.style.cssText = this._tooltipCss();
