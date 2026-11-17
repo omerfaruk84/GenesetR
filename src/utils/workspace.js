@@ -24,6 +24,12 @@ const subscribe = (listener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
+/**
+ * Tell the workspace views (panel, gene list library, list pickers) that a list was
+ * saved or deleted by code that writes the store directly (the sidebar gene-list box).
+ */
+export const notifyWorkspaceChanged = () => changed();
+
 /** Changes whenever a list is saved, deleted or imported through this module. */
 export const useWorkspaceVersion = () => useSyncExternalStore(subscribe, () => version, () => version);
 

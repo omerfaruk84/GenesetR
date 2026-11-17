@@ -1,83 +1,52 @@
-import pLimit from 'p-limit';
-import axios from 'axios';
-import { set, get } from '../../store/safeIdb';
+import { get } from '../../store/safeIdb';
+import { SERVER_ADDRESS } from '../../store/api/config';
 
-const batchSize = 5;
-const limit = pLimit(5); // limit to 5 requests at a time
 const isDevEnv = process.env.NODE_ENV !== "production";
 const debugLog = (...args) => {
   if (isDevEnv) {
     console.log(...args);
   }
 };
-const debugError = (...args) => {
-  if (isDevEnv) {
-    console.error(...args);
-  }
-};
 
+// Answers of this page visit: a name looked up once is not asked for again.
+const resolvedNames = new Map();
+
+/**
+ * Approved symbol for each name that is not in the dataset: previous HGNC symbols and
+ * unique aliases are translated by our own API (POST /api/v1/genes/resolve). Gene lists
+ * are not sent to an outside service, and nothing is stored beyond the page visit.
+ * Returns a Map name -> approved symbol (names without an answer are left out).
+ */
 async function getAliasesForGeneList(genes) {
-  debugLog("Checking alliases for ", genes)
-  let aliases = new Map();
-  const remainingGenes = [];
-    //first chek aliases from local db
-
-    let geneAliasMap = await get("geneAlias");
-    if(!geneAliasMap) geneAliasMap = new Map();   
-   
-    if (geneAliasMap && geneAliasMap.size>0) {
-        //console.log("geneAliasMap", geneAliasMap)
-        // Iterate over the geneList and populate the geneAliasList and remainingGenes
-        genes.forEach((gene) => {
-            if (geneAliasMap.has(gene)) 
-            {                
-                aliases.set(gene, geneAliasMap.get(gene));
-            } else {
-                remainingGenes.push(gene);
-            }
-        });        
-
-    } else {            
-            remainingGenes.push(...genes);
+  const aliases = new Map();
+  const ask = [];
+  for (const gene of genes) {
+    if (resolvedNames.has(gene)) {
+      const found = resolvedNames.get(gene);
+      if (found) aliases.set(gene, found);
+    } else {
+      ask.push(gene);
     }
-
- 
-  // divide the gene list into batches
-  
-  const batches = [];
-  for (let i = 0; i < remainingGenes.length; i += batchSize) {
-    batches.push(remainingGenes.slice(i, i + batchSize));
   }
-  
-  // query aliases for each gene in each batch
-  await Promise.allSettled(
-    batches.map(async (batch) => {
-      await Promise.allSettled(
-        batch.map(async (gene) => {
-          const url = `https://www.cbioportal.org/api/genes?alias=${gene}`;
-          try {
-            const response = await limit(() => axios.get(url));
-            debugLog("Got resposne ", response)
-            if(response.status ===200) 
-            {           
-            const data = response.data[0];            
-            if(data)
-                aliases.set(gene, data.hugoGeneSymbol);
-            }
-          } catch (error) {
-            debugError(`Error getting alias for ${gene}: ${error.message}`);
-          }
-        })
-      );
-    })
-  );
-
-  
-  for (let [key, value] of aliases) { 
-    geneAliasMap.set(key, value);  
+  for (let start = 0; start < ask.length; start += 2000) {
+    const part = ask.slice(start, start + 2000);
+    try {
+      const response = await fetch(`${SERVER_ADDRESS}/api/v1/genes/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ symbols: part }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const found = (await response.json()).symbols || {};
+      for (const gene of part) {
+        const symbol = found[gene] && found[gene] !== gene ? found[gene] : null;
+        resolvedNames.set(gene, symbol);
+        if (symbol) aliases.set(gene, symbol);
+      }
+    } catch (error) {
+      debugLog(`Could not resolve gene names: ${error.message}`);   // the names then count as unknown
     }
-
-   set("geneAlias",geneAliasMap);   
+  }
   return aliases;
 }
 
@@ -102,7 +71,7 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
       if(isGeneSignature)  
         genes = currentGenes.replace(/\s/g, '').split(/[+-]/).filter(gene => gene.length > 0);
       else
-        genes = currentGenes.replace(/^\\n+|\\n+$/g, '').split("\n").filter(gene => gene.trim().length>0);
+        genes = currentGenes.replace(/^\n+|\n+$/g, '').split("\n").filter(gene => gene.trim().length>0);
       
      
       notFound = genes.filter(gene => !perturbDict.has(gene));

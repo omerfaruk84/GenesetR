@@ -29,6 +29,7 @@ import { debounce } from "lodash";
 import { coreSettingsChanged } from "../../store/settings/core-settings";
 import GeneSignatureSearchPopup from "../genesigndb/genesignaturedb";
 import { checkGenes } from "./helper";
+import { notifyWorkspaceChanged } from "../../utils/workspace";
 import { fetchHugoGenes, updateGeneLists } from "../../store/api";
 import { runCalculation } from "../../store/results/index";
 import { ROUTES } from "../../common/routes";
@@ -445,6 +446,7 @@ const Genelist = ({
         await set("genelist_" + genelistID, geneList);
         // (Re-)register the name: also repairs an index that lost the entry
         await updateGeneListNames((names) => names.add(genelistID));
+        notifyWorkspaceChanged();
 
         toast({
           message: {
@@ -481,6 +483,7 @@ const Genelist = ({
     del("genelist_" + id)
       .then(async () => {
         await updateGeneListNames((names) => names.delete(id));
+        notifyWorkspaceChanged();
 
         toast({
           message: {
