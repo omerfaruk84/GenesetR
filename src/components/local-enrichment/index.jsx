@@ -157,3 +157,5 @@ const LocalEnrichment = ({ genes, label = "Enrichment", filename = "genesetr-enr
 };
 
 export { LocalEnrichment };
+export { default as EnrichmentPanel } from "./enrichment-panel";
+export { enrichClusters } from "./heatmap-clusters";

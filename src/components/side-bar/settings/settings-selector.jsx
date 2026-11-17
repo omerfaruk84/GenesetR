@@ -1,5 +1,5 @@
 import React from "react";
-import { ROUTES } from "../../../common/routes";
+import { DR_METHOD_KEYS, ROUTES } from "../../../common/routes";
 import { Settings } from "./settings";
 import { CoreSettings } from "./core-settings";
 import { TsneSettings } from "./tsne-settings";
@@ -49,7 +49,7 @@ const SettingsSelector = ({ pathname }) => {
         collapsed: true,
       },
     ],
-    [ROUTES.PCA]: [
+    [DR_METHOD_KEYS.PCA]: [
       {
         settingsName: SettingsTypes.DR_METHOD_SELECTOR,
         settings: <DrMethodSelector />,
@@ -74,7 +74,7 @@ const SettingsSelector = ({ pathname }) => {
         collapsed: true,
       },
     ],
-    [ROUTES.MDE]: [
+    [DR_METHOD_KEYS.MDE]: [
       {
         settingsName: SettingsTypes.DR_METHOD_SELECTOR,
         settings: <DrMethodSelector />,
@@ -99,7 +99,7 @@ const SettingsSelector = ({ pathname }) => {
         collapsed: true,
       },
     ],
-    [ROUTES.UMAP]: [
+    [DR_METHOD_KEYS.UMAP]: [
       {
         settingsName: SettingsTypes.DR_METHOD_SELECTOR,
         settings: <DrMethodSelector />,
@@ -124,7 +124,7 @@ const SettingsSelector = ({ pathname }) => {
         collapsed: true,
       },
     ],
-    [ROUTES.TSNE]: [
+    [DR_METHOD_KEYS.TSNE]: [
       {
         settingsName: SettingsTypes.DR_METHOD_SELECTOR,
         settings: <DrMethodSelector />,
@@ -149,7 +149,7 @@ const SettingsSelector = ({ pathname }) => {
         collapsed: true,
       },
     ],
-    "/precomputed": [
+    [DR_METHOD_KEYS.PRECOMPUTED]: [
       {
         settingsName: SettingsTypes.DR_METHOD_SELECTOR,
         settings: <DrMethodSelector />,

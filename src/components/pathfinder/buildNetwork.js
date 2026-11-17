@@ -19,9 +19,12 @@ export const edgeStrength = (z) => {
   return { width: 1.5 + 4 * size, opacity: Math.max(0.35, size) };
 };
 
-/** Opacity of a node from the knock-down of its own gene. */
+/**
+ * Opacity of a node from the knock-down of its own gene. Never below 0.55:
+ * fainter nodes looked white on the light background.
+ */
 export const nodeOpacity = (kd) =>
-  kd === null || kd === undefined ? 0.5 : Math.max(0.35, Math.min(Math.abs(Number(kd)) / 10, 1));
+  kd === null || kd === undefined ? 0.6 : Math.max(0.55, Math.min(Math.abs(Number(kd)) / 10, 1));
 
 export const filterNetwork = (graph, settings = {}) => {
   const cutoff = Number(settings.cutoff) || 0;

@@ -14,8 +14,8 @@ const GeneSignatureSettings = ({
     <>
       <Field label='Highlight Perturbations' labelLeft labelWidth="130px" helpText="Perturbations to label in the chart (the signature genes are always labelled).">
         <TextArea
-          placeholder='Please enter the perturbation list seperated by comma, new line, space, or semicolon.'
-          tooltip='Please enter the perturbation gene symbols seperated by comma, new line, space, or semicolon.'
+          placeholder='Please enter the perturbation list separated by comma, new line, space, or semicolon.'
+          tooltip='Please enter the perturbation gene symbols separated by comma, new line, space, or semicolon.'
           rows={6}
           resize='vertical'
           value={genesignatureSettings?.genesTolabel}

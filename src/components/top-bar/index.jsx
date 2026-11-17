@@ -10,14 +10,17 @@ import styles from "./top-bar.module.scss";
 
 const APP_VERSION = "V2.0.0";
 
-const groupIsActive = (group, pathname) => group.items.some((item) => !item.secondary && isActiveTab(pathname, item.to));
+// An item is current on its own route and on the further routes of its page
+const itemIsActive = (pathname, item) => [item.to, ...(item.also || [])].some((to) => isActiveTab(pathname, to));
+
+const groupIsActive = (group, pathname) => group.items.some((item) => !item.secondary && itemIsActive(pathname, item));
 
 /** One entry of a group: name plus a one-line description. */
 const GroupItem = ({ item, pathname, onNavigate }) => (
   <Link
     to={item.to}
     role="menuitem"
-    className={`${styles.item} ${isActiveTab(pathname, item.to) ? styles.itemActive : ""}`}
+    className={`${styles.item} ${itemIsActive(pathname, item) ? styles.itemActive : ""}`}
     onClick={onNavigate}
   >
     <span className={styles.itemName}>{item.name}</span>
@@ -85,7 +88,7 @@ const TopBar = () => {
   return (
     <header className={styles.topBar} ref={barRef}>
       <Link to={ROUTES.HOME} className={styles.brand} aria-label="GeneSetR start page">
-        <img alt="GeneSetR" src="/images/logo.png" />
+        <img alt="GeneSetR" src={`${process.env.PUBLIC_URL}/images/logo.png`} className={styles.logo} />
         <span className={styles.version}>{APP_VERSION}</span>
       </Link>
 

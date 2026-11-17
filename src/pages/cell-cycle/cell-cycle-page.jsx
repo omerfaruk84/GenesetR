@@ -74,19 +74,12 @@ const CellCyclePage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <div className={styles.titleRow}>
-          <div>
-            <h1>Cell cycle</h1>
-            <p className={styles.lead}>
-              Which perturbations push cells into G1, S or G2/M? Every cell of {withPhase || "the"} single-cell datasets
-              was assigned a phase from its expression and compared with control cells of the same batches; every other
-              dataset, drugs included, has the cell-cycle signature of its profiles.
-            </p>
-          </div>
-          {view === "dataset" && datasets && (
-            <DatasetPicker datasets={datasets} value={datasetId} onChange={(id) => go({ view: "dataset", dataset: id, gene: null })} />
-          )}
-        </div>
+        <h1>Cell cycle</h1>
+        <p className={styles.lead}>
+          Which perturbations push cells into G1, S or G2/M? Every cell of {withPhase || "the"} single-cell datasets
+          was assigned a phase from its expression and compared with control cells of the same batches; every other
+          dataset, drugs included, has the cell-cycle signature of its profiles.
+        </p>
 
         <nav className={styles.tabs} role="tablist" aria-label="Cell-cycle views">
           {TABS.map((t) => (
@@ -108,6 +101,12 @@ const CellCyclePage = () => {
             </button>
           ))}
         </nav>
+
+        {view === "dataset" && datasets && (
+          <div className={styles.pickerRow}>
+            <DatasetPicker datasets={datasets} value={datasetId} onChange={(id) => go({ view: "dataset", dataset: id, gene: null })} />
+          </div>
+        )}
 
         {error && (
           <div className={styles.status} role="alert">

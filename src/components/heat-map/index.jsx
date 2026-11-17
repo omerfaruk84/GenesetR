@@ -7,8 +7,7 @@ import React, {
 } from "react";
 import ClusterHeatmap from "../cluster-heatmap/renderer";
 import styles from "./heat-map.module.scss";
-import { GeneSetEnrichmentTable, getSelectedLibraries } from "../enrichment/index.jsx";
-import { performEnrichment } from "../enrichment/enrichrAPI";
+import { EnrichmentPanel, enrichClusters } from "../local-enrichment";
 import {
   FaChartBar,
   FaTable,
@@ -33,10 +32,10 @@ import { describeLine, entityPagePath, isDrugList, useDrugLabelsVersion } from "
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import { toGeneArray } from "../../utils/sendTo";
 import ui from "../ui/ui.module.scss";
-import { ModuleIntro, Notice } from "../ui";
+import { Notice } from "../ui";
 import { getTheme, useTheme } from "../../utils/theme";
 import { PlotHelp } from "../plot-help";
-import { saveJpegAsPdf } from "../../utils/exporters";
+import { downloadTable, saveJpegAsPdf } from "../../utils/exporters";
 
 // Optional renderer methods: a control is only offered when the instance has
 // the method behind it. (The component was written for InCHlib and keeps its
@@ -60,11 +59,10 @@ const INCHLIB_OPTIONAL_METHODS = [
   "exportSvg",
 ];
 
-// Enrichr accepts lists of 3-400 genes; at most this many clusters are
-// enriched in one summary run (each one is several requests).
+// Clusters of 3 to 400 genes are enriched (one request per axis, by
+// GeneSetR's own API).
 const SUMMARY_MIN_GENES = 3;
 const SUMMARY_MAX_GENES = 400;
-const SUMMARY_MAX_CLUSTERS = 16;
 
 const baseSymbol = (name) => String(name).split("_")[0];
 
@@ -73,30 +71,13 @@ const formatAdjP = (value) => {
   return value < 0.001 ? value.toExponential(1) : value.toFixed(3);
 };
 
-/** Lowest adjusted p-value over all libraries of an Enrichr result. */
-const bestTerm = (results) => {
-  let best = null;
-  (results || []).forEach((library) => {
-    (library?.data || []).forEach((term) => {
-      const adjP = Number(term?.[6]);
-      if (!Array.isArray(term) || !Number.isFinite(adjP)) return;
-      if (!best || adjP < best.adjP) {
-        best = {
-          term: String(term[1] ?? "").split("(")[0].trim(),
-          library: String(library.name || "").replaceAll("_", " "),
-          adjP,
-          overlap: Array.isArray(term[5]) ? term[5].length : 0,
-        };
-      }
-    });
-  });
-  return best;
-};
-
-const csvField = (value) => {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
+// Columns of the cluster export (one row per gene of a cluster)
+const CLUSTER_EXPORT_COLUMNS = [
+  { accessorKey: "axis", header: "axis" },
+  { accessorKey: "cluster", header: "cluster" },
+  { accessorKey: "size", header: "size" },
+  { accessorKey: "name", header: "name" },
+];
 
 const detectInchlibCapabilities = (instance) => {
   const caps = {};
@@ -108,23 +89,12 @@ const detectInchlibCapabilities = (instance) => {
 
 const NO_CAPABILITIES = detectInchlibCapabilities(null);
 
-const moduleDescription = {
-  title: "Interactive Heatmap Visualization",
-  description: "This module creates heatmaps from the selected perturbation data, allowing you to input lists of genes and perturbations to render gene expression data with customizable clustering on both rows and columns.",
-  features: [
-    "Customizable clustering parameters for rows and columns",
-    "Interactive zoom and pan functionality", 
-    "Color scale adjustments and percentile controls",
-    "One-click gene list creation from clusters",
-    "Integrated gene set enrichment analysis (GSEA)"
-  ],  
-};
-
 const HeatMap = ({
   graphData,
   inchlibSettings,
   calcResults,
-  showDescription = true,
+  // which "How to read this" text: "correlation" for correlation maps
+  helpTopic = "expression",
   datasetScores = null,
   datasets = null,
   isMultiDataset = false,
@@ -158,7 +128,6 @@ const HeatMap = ({
   const isMountedRef = useRef(false);
   const fitToScreenRetryTimeoutRef = useRef(null);
   const manualFitToScreenTimeoutRef = useRef(null);
-  const gcTimeoutRef = useRef(null);
   const resizeObserverCallbackRef = useRef(null);
   const contextMenuRef = useRef(null);
 
@@ -265,23 +234,16 @@ const HeatMap = ({
   const exportClustersAsCsv = useCallback(() => {
     const clusters = inchlibInstance.current?.getClusters?.();
     if (!clusters) return;
-    const lines = ["axis,cluster,size,name"];
+    const rows = [];
     [
       ["row", clusters.rows],
       ["column", clusters.columns],
     ].forEach(([axis, list]) => {
       (list || []).forEach(({ cluster, size, items }) => {
-        items.forEach((name) => {
-          lines.push([axis, cluster, size, csvField(name)].join(","));
-        });
+        items.forEach((name) => rows.push({ axis, cluster, size, name }));
       });
     });
-    if (lines.length === 1) return;
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    saveAs(
-      new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }),
-      `heatmap-clusters-${timestamp}.csv`
-    );
+    downloadTable(rows, { columns: CLUSTER_EXPORT_COLUMNS, filename: "heatmap-clusters" });
   }, []);
 
   const exportHeatmapImage = useCallback(async ({ mimeType, extension, quality }) => {
@@ -368,14 +330,6 @@ const HeatMap = ({
       extension: "png",
       quality: 1,
       backgroundColor: "#ffffff",
-    });
-  }, [exportHeatmapImage]);
-
-  const exportHeatmapAsJpeg = useCallback(() => {
-    return exportHeatmapImage({
-      mimeType: "image/jpeg",
-      extension: "jpg",
-      quality: 1,
     });
   }, [exportHeatmapImage]);
 
@@ -613,13 +567,14 @@ const HeatMap = ({
     inchlibInstance.current?.setClusterLabels?.({});
   }, []);
 
-  // Runs Enrichr for every cluster of the cut and keeps the best term of each.
+  // Enriches every cluster of the cut (Hallmark, Reactome, GO BP, CORUM) and
+  // keeps the best set of each: one request per axis, because row and column
+  // clusters are tested against different backgrounds.
   const runClusterSummary = useCallback(async () => {
     const inchlib = inchlibInstance.current;
     const clusters = inchlib?.getClusters?.();
     if (!clusters) return;
     const runId = ++summaryRunRef.current;
-    const libraries = getSelectedLibraries().join().replaceAll(" ", "_");
 
     const rows = [];
     [
@@ -634,11 +589,7 @@ const HeatMap = ({
         rows.push({ axis, cluster, size: genes.length, genes, status: fits ? "pending" : "skipped" });
       });
     });
-    const eligible = rows.filter((row) => row.status === "pending");
-    eligible.slice(SUMMARY_MAX_CLUSTERS).forEach((row) => {
-      row.status = "not run";
-    });
-    const jobs = eligible.slice(0, SUMMARY_MAX_CLUSTERS);
+    const jobs = rows.filter((row) => row.status === "pending");
 
     setSelectedGenes([]);
     inchlib.unhighlight_cluster?.();
@@ -646,31 +597,32 @@ const HeatMap = ({
     setSummary({ running: jobs.length > 0, done: 0, total: jobs.length, rows: rows.map((row) => ({ ...row })) });
 
     const labels = { rows: {}, columns: {} };
-    for (let i = 0; i < jobs.length; i++) {
-      const job = jobs[i];
-      let update;
+    const axes = ["row", "column"].filter((axis) => jobs.some((job) => job.axis === axis));
+    for (let i = 0; i < axes.length; i++) {
+      const axis = axes[i];
+      const axisJobs = jobs.filter((job) => job.axis === axis);
+      const lists = Object.fromEntries(axisJobs.map((job) => [`${axis}:${job.cluster}`, job.genes]));
+      let best = null;
       try {
-        const results = await performEnrichment(job.genes.join(","), libraries, {
-          background: backgrounds[job.axis],
-        });
-        const best = bestTerm(results);
-        update = best ? { status: "done", ...best } : { status: "none" };
-        if (best && best.adjP < 0.05) {
-          labels[job.axis === "row" ? "rows" : "columns"][job.cluster] = best.term;
-        }
+        best = await enrichClusters(lists, { background: backgrounds[axis] || undefined });
       } catch (error) {
-        update = { status: "failed" };
+        best = null;
       }
       if (summaryRunRef.current !== runId || !isMountedRef.current) return;
+      const updates = {};
+      axisJobs.forEach((job) => {
+        const found = best ? best[`${axis}:${job.cluster}`] : undefined;
+        updates[job.cluster] = !best ? { status: "failed" } : found ? { status: "done", ...found } : { status: "none" };
+        if (found && found.adjP < 0.05) labels[axis === "row" ? "rows" : "columns"][job.cluster] = found.term;
+      });
+      const done = jobs.filter((job) => axes.indexOf(job.axis) <= i).length;
       inchlibInstance.current?.setClusterLabels?.(labels);
       setSummary((previous) =>
         previous && {
           ...previous,
-          done: i + 1,
-          running: i + 1 < jobs.length,
-          rows: previous.rows.map((row) =>
-            row.axis === job.axis && row.cluster === job.cluster ? { ...row, ...update } : row
-          ),
+          done,
+          running: i + 1 < axes.length,
+          rows: previous.rows.map((row) => (row.axis === axis && updates[row.cluster] ? { ...row, ...updates[row.cluster] } : row)),
         }
       );
     }
@@ -708,10 +660,6 @@ const HeatMap = ({
       if (manualFitToScreenTimeoutRef.current) {
         clearTimeout(manualFitToScreenTimeoutRef.current);
         manualFitToScreenTimeoutRef.current = null;
-      }
-      if (gcTimeoutRef.current) {
-        clearTimeout(gcTimeoutRef.current);
-        gcTimeoutRef.current = null;
       }
       inchlibInstance.current?.resetCamera?.();
     };
@@ -802,35 +750,6 @@ const keyedData = useMemo(() => {
 }, [graphData, isMultiDataset, datasetScores, datasets, selectedView]);
 
 
-  const logMemoryUsage = useCallback((label) => {
-    if (performance.memory) {
-      const { usedJSHeapSize, totalJSHeapSize } = performance.memory;
-      console.log(`${label} - Memory Usage:`, {
-        used: `${(usedJSHeapSize / 1024 / 1024).toFixed(2)} MB`,
-        total: `${(totalJSHeapSize / 1024 / 1024).toFixed(2)} MB`,
-        percentage: `${((usedJSHeapSize / totalJSHeapSize) * 100).toFixed(1)}%`
-      });
-    }
-  }, []);
-
-  const forceGarbageCollection = useCallback(() => {
-    // Log memory before cleanup
-    logMemoryUsage('Before GC');
-    
-    // Force garbage collection if available (dev tools or specific browsers)
-    if (window.gc && typeof window.gc === 'function') {
-      if (gcTimeoutRef.current) {
-        clearTimeout(gcTimeoutRef.current);
-      }
-      gcTimeoutRef.current = setTimeout(() => {
-        window.gc();
-        logMemoryUsage('After GC');
-        console.log('Forced garbage collection');
-        gcTimeoutRef.current = null;
-      }, 100);
-    }
-  }, [logMemoryUsage]);
-
   const destroyInchlibInstance = useCallback(() => {
     if (inchlibInstance.current) {
       try {
@@ -846,14 +765,11 @@ const keyedData = useMemo(() => {
         
         // Break all references
         inchlibInstance.current = null;
-        
-        // Force garbage collection
-        forceGarbageCollection();
       } catch (e) {
         console.error("Error destroying InCHlib instance:", e);
       }
     }
-  }, [forceGarbageCollection]);
+  }, []);
 
   const handleResetZoom = useCallback(() => {
     inchlibInstance.current?.resetCamera?.();
@@ -1004,14 +920,20 @@ const keyedData = useMemo(() => {
     }
   }, [inchlibSettings.dendrogram_line_width]);
 
+  // Loading follows the state of the correlation request
+  const corrRunning = !!calcResults?.["corrCluster"]?.running;
+  const corrRunningRef = useRef(corrRunning);
+  corrRunningRef.current = corrRunning;
   useEffect(() => {
-    // Set loading based on calculation state
-    if (calcResults?.["corrCluster"]?.running) {
-      setLoading(true);
-    } else {
-      setLoading(false);
-    }
-  }, [calcResults?.["corrCluster"]?.running]);
+    setLoading(corrRunning);
+  }, [corrRunning]);
+
+  // The draw effect below starts from the display settings of the moment it
+  // draws; later changes reach the drawn heatmap through the small effects
+  // above. A ref gives it the current settings without redrawing the whole
+  // matrix on every change of the sidebar.
+  const inchlibSettingsRef = useRef(inchlibSettings);
+  inchlibSettingsRef.current = inchlibSettings;
 
   useEffect(() => {
     if (!graphData) return;
@@ -1040,11 +962,14 @@ const keyedData = useMemo(() => {
       heatmapRef.current?.clientHeight || 0,
       800
     );
+    const inchlibSettings = inchlibSettingsRef.current;
     const inchlib = new ClusterHeatmap({
       target: containerId,
       max_height: maxHeatmapHeight,
       heatmap_colors: inchlibSettings.color_scale?.color ?? "BuWhRd",
       theme: getTheme(),
+      // title of the colour legend
+      value_label: helpTopic === "correlation" ? "Correlation (r)" : "z-score",
       heatmap_part_width: 0.95,
       max_column_width: 20,
       max_row_height: 20,
@@ -1151,7 +1076,7 @@ const keyedData = useMemo(() => {
 
     // Draw heatmap
     // Only set loading if calculation is not running
-    if (!calcResults?.["corrCluster"]?.running) {
+    if (!corrRunningRef.current) {
       setLoading(true);
     }
     inchlib.read_data(graphData);
@@ -1273,6 +1198,10 @@ const keyedData = useMemo(() => {
     heatmapWidth,
     destroyInchlibInstance,
     handleFitToScreen,
+    asBool,
+    dispatch,
+    storeView,
+    helpTopic,
   ]);
 
   // Labels, dendrograms and legend follow the page theme
@@ -1334,21 +1263,14 @@ const keyedData = useMemo(() => {
         clearTimeout(manualFitToScreenTimeoutRef.current);
         manualFitToScreenTimeoutRef.current = null;
       }
-      if (gcTimeoutRef.current) {
-        clearTimeout(gcTimeoutRef.current);
-        gcTimeoutRef.current = null;
-      }
       
       // Clear all refs
       heatmapRef.current = null;
       inchlibInstance.current = null;
       heatmapContainerRef.current = null;
       instanceIdRef.current = 0;
-      
-      // Force garbage collection
-      forceGarbageCollection();
     };
-  }, [destroyInchlibInstance, forceGarbageCollection]);
+  }, [destroyInchlibInstance]);
 
   // Get progress state
   const progressMessage = calcResults?.["corrCluster"]?.progressMessage;
@@ -1362,14 +1284,6 @@ const keyedData = useMemo(() => {
           progressPercentage={progressPercentage}
         />
       )}
-      {showDescription && (
-          <ModuleIntro
-            title={moduleDescription.title}
-            description={moduleDescription.description}
-            features={moduleDescription.features}
-            defaultExpanded={false}
-          />
-        )}
       <div
         style={{ visibility: loading ? "hidden" : "visible" }}
         className={styles.mainView}
@@ -1435,7 +1349,7 @@ const keyedData = useMemo(() => {
                 </form>
               )}
               <div className={styles.zoomControls}>
-                <PlotHelp kind={window.location.pathname.includes("correlation") ? "correlationHeatmap" : "expressionHeatmap"} />
+                <PlotHelp kind={helpTopic === "correlation" ? "correlationHeatmap" : "expressionHeatmap"} />
                 <button
                   type="button"
                   onClick={exportHeatmapAsPng}
@@ -1445,26 +1359,6 @@ const keyedData = useMemo(() => {
                 >
                   <FaDownload aria-hidden="true" size={11} />
                   {isExporting ? "Exporting…" : "Export PNG"}
-                </button>
-                <button
-                  type="button"
-                  onClick={exportHeatmapAsJpeg}
-                  className={ui.button}
-                  disabled={isExporting}
-                  title="Download the heatmap as a JPEG image"
-                >
-                  <FaDownload aria-hidden="true" size={11} />
-                  Export JPEG
-                </button>
-                <button
-                  type="button"
-                  onClick={exportHeatmapAsPdf}
-                  className={ui.button}
-                  disabled={isExporting}
-                  title="Download the heatmap as a PDF page"
-                >
-                  <FaDownload aria-hidden="true" size={11} />
-                  Export PDF
                 </button>
                 {capabilities.exportSvg && (
                   <button
@@ -1477,6 +1371,16 @@ const keyedData = useMemo(() => {
                     Export SVG
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={exportHeatmapAsPdf}
+                  className={ui.button}
+                  disabled={isExporting}
+                  title="Download the heatmap as a PDF page"
+                >
+                  <FaDownload aria-hidden="true" size={11} />
+                  Export PDF
+                </button>
                 {capabilities.setAnnotations && (
                   <span className={styles.annotate}>
                     <button
@@ -1704,7 +1608,7 @@ const keyedData = useMemo(() => {
                 )}
               </div>
 
-              {/* Clusters too small for Enrichr get the table's own notice. */}
+              {/* Clusters too small or too large for enrichment get the table's own notice. */}
               {selectedGenes.length === 0 && summary && (
                 <div className={styles.enrichmentTableContainer} data-testid="cluster-summary">
                   <div className={styles.panelHeader}>
@@ -1722,8 +1626,8 @@ const keyedData = useMemo(() => {
                   </div>
                   <p className={styles.panelNote}>
                     {summary.running
-                      ? `Enriching cluster ${summary.done + 1} of ${summary.total}…`
-                      : "Best term of each cluster (lowest adjusted p-value over the selected libraries), " +
+                      ? `Enriching ${summary.total} clusters…`
+                      : "Best term of each cluster (lowest adjusted p-value in Hallmark, Reactome, GO BP and CORUM), " +
                         "tested against the heatmap's own genes. Click a row to open the cluster."}
                   </p>
                   <table className={styles.summaryTable}>
@@ -1745,9 +1649,7 @@ const keyedData = useMemo(() => {
                             row.size < SUMMARY_MIN_GENES
                               ? `fewer than ${SUMMARY_MIN_GENES} genes`
                               : `more than ${SUMMARY_MAX_GENES} genes`;
-                        } else if (row.status === "not run") {
-                          text = `not run (first ${SUMMARY_MAX_CLUSTERS} clusters only)`;
-                        } else if (row.status === "failed") text = "Enrichr did not answer";
+                        } else if (row.status === "failed") text = "enrichment failed";
                         else if (row.status === "none") text = "no term";
                         else if (row.status === "done") text = `${row.term} (${row.library})`;
                         return (
@@ -1804,7 +1706,7 @@ const keyedData = useMemo(() => {
                       </button>
                     </span>
                   </div>
-                  <GeneSetEnrichmentTable
+                  <EnrichmentPanel
                     genesets={genesets}
                     onTermHover={handleTermHover}
                     background={enrichmentBackground}
@@ -1877,14 +1779,14 @@ const keyedData = useMemo(() => {
             className={styles.contextMenuItem}
             onClick={() => {
               closeContextMenu();
-              exportHeatmapAsJpeg();
+              exportHeatmapAsPdf();
             }}
             disabled={!inchlibInstance.current?.stage}
           >
             <span className={styles.contextMenuIcon} aria-hidden="true">
               <FaDownload />
             </span>
-            Export JPEG
+            Export PDF
           </button>
           <div className={styles.contextMenuSeparator} />
           {capabilities.setRowIdsVisibility && (

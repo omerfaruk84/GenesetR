@@ -1,4 +1,4 @@
-import { ROUTES } from "../../common/routes";
+import { DR_METHOD_KEYS, ROUTES, drMethodKey } from "../../common/routes";
 import { createSlice } from "@reduxjs/toolkit";
 import { toast } from "@oliasoft-open-source/react-ui-library";
 import {
@@ -415,7 +415,7 @@ const runCalculation = (module) => async (dispatch, getState) => {
 
   const resultModule =
     module === ROUTES.DR
-      ? ModulePathNames["/" + core.currentModule]
+      ? ModulePathNames[drMethodKey(core.currentModule)]
       : ModulePathNames[module];
 
   if (!resultModule) {
@@ -434,7 +434,7 @@ const runCalculation = (module) => async (dispatch, getState) => {
   if (module === ROUTES.DR) {
     dispatch(
       calcRunningChanged({
-        module: ModulePathNames["/" + core.currentModule],
+        module: ModulePathNames[drMethodKey(core.currentModule)],
         status: true,
       })
     );
@@ -456,16 +456,16 @@ const runCalculation = (module) => async (dispatch, getState) => {
       case ROUTES.DR: {
         if (core.currentModule === "pca") {
           const result = await runPcaGraphCalc(core, pca, clustering);
-          return deliver({ result, module: ModulePathNames["/pca"] });
+          return deliver({ result, module: ModulePathNames[DR_METHOD_KEYS.PCA] });
         } else if (core.currentModule === "mde") {
           const result = await runMdeGraphCalc(core, mde, clustering);
-          return deliver({ result, module: ModulePathNames["/mde"] });
+          return deliver({ result, module: ModulePathNames[DR_METHOD_KEYS.MDE] });
         } else if (core.currentModule === "tsne") {
           const result = await runtSNEGraphCalc(core, tsne, clustering);
-          return deliver({ result, module: ModulePathNames["/tsne"] });
+          return deliver({ result, module: ModulePathNames[DR_METHOD_KEYS.TSNE] });
         } else if (core.currentModule === "umap") {
           const result = await runUMAPGraphCalc(core, umap, clustering);
-          return deliver({ result, module: ModulePathNames["/umap"] });
+          return deliver({ result, module: ModulePathNames[DR_METHOD_KEYS.UMAP] });
         }
         break;
       }
@@ -785,7 +785,7 @@ const RELATED_MODULES = {
 const cancelCalculation = (module) => async (dispatch, getState) => {
   const state = getState();
   const moduleName = module === ROUTES.DR
-    ? ModulePathNames["/" + state.settings.core.currentModule]
+    ? ModulePathNames[drMethodKey(state.settings.core.currentModule)]
     : ModulePathNames[module];
   const modules = [moduleName, ...(RELATED_MODULES[moduleName] || [])];
 

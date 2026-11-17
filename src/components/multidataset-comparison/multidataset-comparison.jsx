@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { toast } from "@oliasoft-open-source/react-ui-library";
 import { safeJsonParse } from "../../utils/jsonUtils";
 import {
   Spacer,
@@ -8,19 +7,18 @@ import {
   Text,
   Toggle,
   Flex,
-  Select,
-  Field,
 } from "@oliasoft-open-source/react-ui-library";
 import { MaterialReactTable } from 'material-react-table';
-import { FaSortAmountUpAlt, FaSortAmountDownAlt, FaDownload } from 'react-icons/fa';
-import { getGeneInfo, formatGeneTooltip } from "../../utils/geneFunctionUtils";
+import { useSelector } from "react-redux";
+import { FaSortAmountUpAlt, FaSortAmountDownAlt } from 'react-icons/fa';
+import { getGeneInfo } from "../../utils/geneFunctionUtils";
+import { TableExportButtons } from "../export-buttons";
 import {
   buildTopBottomGeneLists,
   geneListsEqual,
   flattenColumns,
-  csvCell,
 } from "../../utils/geneListUtils";
-import { GeneSetEnrichmentTable } from "../enrichment";
+import { EnrichmentPanel } from "../local-enrichment";
 import { withErrorBoundary } from "../error-boundary";
 import styles from "./multidataset-comparison.module.scss";
 import { EmptyState, Notice, ToolbarButton } from "../ui";
@@ -63,13 +61,18 @@ const MultiDatasetComparison = ({ data }) => {
   const [globalFilter, setGlobalFilter] = useState('');
   const debounceTimerRef = useRef(null);
   
-  // Use refs instead of state to avoid re-renders
-  const currentTooltipRef = React.useRef(null);
-  const tooltipTimeoutRef = React.useRef(null);
+  // Gene tooltip of the first column: { symbol, info, left, top } or null
+  const [geneTip, setGeneTip] = useState(null);
   // Incremented on every hover start/end so a slow gene-info lookup cannot
   // show a tooltip for a cell the pointer has already left.
   const hoverTokenRef = React.useRef(0);
-  
+  // Display names of the datasets (the registry's names, not the ids)
+  const datasetList = useSelector((state) => state.settings?.core?.datasetList);
+  const datasetName = useCallback(
+    (id) => (datasetList || []).find((d) => d?.id === id)?.name || id,
+    [datasetList]
+  );
+
   // Tab options for enrichment
   const tabOptions = [
     {
@@ -78,53 +81,14 @@ const MultiDatasetComparison = ({ data }) => {
     },
   ];
 
-  // Function to cleanup any existing tooltip
   const cleanupTooltip = () => {
-    // Clear any pending timeout
-    if (tooltipTimeoutRef.current) {
-      clearTimeout(tooltipTimeoutRef.current);
-      tooltipTimeoutRef.current = null;
-    }
-    
-    // Remove current tooltip
-    if (currentTooltipRef.current) {
-      try {
-        document.body.removeChild(currentTooltipRef.current);
-      } catch (e) {
-        // Element might already be removed
-      }
-      currentTooltipRef.current = null;
-    }
-    
-    // Also cleanup any orphaned tooltips (safety net)
-    const orphanedTooltips = document.querySelectorAll('[data-gene-tooltip]');
-    orphanedTooltips.forEach(tooltip => {
-      try {
-        document.body.removeChild(tooltip);
-      } catch (e) {
-        // Element might already be removed
-      }
-    });
+    hoverTokenRef.current += 1;
+    setGeneTip(null);
   };
 
-  // Function to get gene info with caching
-  // Gene info comes from the shared cache in utils (memory + localStorage), so
-  // looking it up never re-renders this component. The returned HTML is escaped.
-  const getGeneTooltip = async (geneSymbol) => {
-    const info = await getGeneInfo(geneSymbol);
-    return formatGeneTooltip(String(geneSymbol ?? ""), info);
-  };
-
-  // Cleanup tooltips when component unmounts
+  // A tooltip belongs to the table it was opened in
   React.useEffect(() => {
-    return () => {
-      cleanupTooltip();
-    };
-  }, []);
-
-  // Cleanup tooltips only when major data changes
-  React.useEffect(() => {
-    cleanupTooltip();
+    setGeneTip(null);
   }, [selectedMainTab, selectedSubTab]);
 
   // Reset sub-tab when main tab changes - MUST be before conditional returns
@@ -192,45 +156,14 @@ const MultiDatasetComparison = ({ data }) => {
     return datasetsWithData;
   };
 
-  // Function to download table data as CSV
-  const downloadTableData = () => {
-    if (!tableData.data || tableData.data.length === 0) {
-      toast({
-        message: { type: "Info", icon: true, content: "There is no data to download yet" },
-      });
-      return;
-    }
-
-    // Get current date for filename
-    const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const gene = parsedData?.gene || 'unknown';
-    const mainTab = selectedMainTab.label.replace(/[^a-zA-Z0-9]/g, '_');
-    const subTab = selectedSubTab.label.replace(/[^a-zA-Z0-9]/g, '_');
-    
-    // Create CSV content. The table uses grouped headers, so export the leaf
-    // columns (the ones that actually have an accessorKey).
-    const leafColumns = flattenColumns(tableData.columns).filter(
-      (col) => typeof col?.accessorKey === "string"
-    );
-    const headers = leafColumns.map((col) => csvCell(col.header)).join(',');
-    const rows = tableData.data.map((row) =>
-      leafColumns.map((col) => csvCell(row[col.accessorKey])).join(',')
-    );
-    
-    const csvContent = [headers, ...rows].join('\n');
-    
-    // Create and download file
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${gene}_${mainTab}_${subTab}_${dateStr}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  // Columns and rows of the table exports (CSV, TSV, Excel): the grouped
+  // headers are flattened to the columns that hold values
+  const exportColumns = () =>
+    flattenColumns(tableData.columns)
+      .filter((col) => typeof col?.accessorKey === "string")
+      .map((col) => ({ accessorKey: col.accessorKey, header: String(col.header || col.accessorKey) }));
+  const exportName = () =>
+    [parsedData?.gene || "gene", selectedMainTab.value === 0 ? "knockdown-effects" : "perturbed-by", selectedSubTab.value === 0 ? "values" : "correlation"].join("-");
 
   const mainTabOptions = [
     { value: 0, label: "Perturbation Effects (Downstream Effects)" },
@@ -380,74 +313,21 @@ const MultiDatasetComparison = ({ data }) => {
               fontWeight: 600,
             }}
             onMouseEnter={async (e) => {
+              // Capture the position now; the event target is not reliable
+              // after the await.
+              const rect = e.currentTarget.getBoundingClientRect();
+              const hoverToken = ++hoverTokenRef.current;
+              let info = null;
               try {
-                // Clean up any existing tooltip first
-                cleanupTooltip();
-
-                // Capture the position now; the event target is not reliable
-                // after the await.
-                const rect = e.currentTarget.getBoundingClientRect();
-                const hoverToken = ++hoverTokenRef.current;
-
-                const tooltip = await getGeneTooltip(geneSymbol);
-
-                // The pointer left (or moved to another gene) while loading.
-                if (hoverTokenRef.current !== hoverToken) return;
-                cleanupTooltip();
-
-                // Create a temporary tooltip element
-                const tooltipDiv = document.createElement('div');
-                tooltipDiv.setAttribute('data-gene-tooltip', 'true'); // Mark for cleanup
-                tooltipDiv.innerHTML = tooltip;
-                tooltipDiv.style.cssText = `
-                  position: fixed;
-                  background: var(--gs-surface);
-                  color: var(--gs-text);
-                  border: 1px solid var(--gs-border-strong);
-                  border-radius: 6px;
-                  padding: 8px 10px;
-                  box-shadow: var(--gs-shadow-pop);
-                  z-index: 10000;
-                  max-width: 300px;
-                  font-size: 12px;
-                  line-height: 1.4;
-                  pointer-events: none;
-                `;
-                
-                // Position tooltip (position: fixed => viewport coordinates)
-                tooltipDiv.style.left = `${rect.right + 10}px`;
-                tooltipDiv.style.top = `${rect.top}px`;
-                
-                // Add to body
-                document.body.appendChild(tooltipDiv);
-                
-                // Store reference for cleanup (using ref, not state)
-                currentTooltipRef.current = tooltipDiv;
-                
-                // Set a safety timeout to auto-cleanup after 10 seconds
-                const timeout = setTimeout(() => {
-                  if (tooltipDiv && tooltipDiv.parentNode) {
-                    try {
-                      document.body.removeChild(tooltipDiv);
-                    } catch (e) {
-                      // Already removed
-                    }
-                  }
-                  currentTooltipRef.current = null;
-                  tooltipTimeoutRef.current = null;
-                }, 10000);
-                
-                tooltipTimeoutRef.current = timeout;
-                
+                info = await getGeneInfo(geneSymbol);
               } catch (error) {
-                console.error('Error showing tooltip:', error);
+                info = null;
               }
+              // The pointer left (or moved to another gene) while loading.
+              if (hoverTokenRef.current !== hoverToken) return;
+              setGeneTip({ symbol: String(geneSymbol ?? ""), info, left: rect.right + 10, top: rect.top });
             }}
-            onMouseLeave={() => {
-              // Invalidate any lookup still in flight, then clean up
-              hoverTokenRef.current += 1;
-              cleanupTooltip();
-            }}
+            onMouseLeave={cleanupTooltip}
           >
             {geneSymbol}
           </div>
@@ -658,7 +538,7 @@ const MultiDatasetComparison = ({ data }) => {
   const tableData = useMemo(
     () => createTableData(currentData),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentData, parsedData, selectedDatasets, minDatasets, showRanks, rankOrder]
+    [currentData, parsedData, selectedDatasets, minDatasets, showRanks, rankOrder, datasetName]
   );
   const datasetsWithData = useMemo(
     () => getDatasetsWithData(currentData),
@@ -758,12 +638,12 @@ const MultiDatasetComparison = ({ data }) => {
   const apiWarnings = useMemo(() => {
     const lines = [];
     const names = { pertCorr: "perturbation correlation", expCorr: "expression correlation" };
-    Object.entries(parsedData?.errors || {}).forEach(([ds, message]) => lines.push(`${ds}: ${message}`));
+    Object.entries(parsedData?.errors || {}).forEach(([ds, message]) => lines.push(`${datasetName(ds)}: ${message}`));
     Object.entries(parsedData?.warnings || {}).forEach(([ds, parts]) => {
-      Object.entries(parts || {}).forEach(([key, message]) => lines.push(`${ds}, ${names[key] || key}: ${message}`));
+      Object.entries(parts || {}).forEach(([key, message]) => lines.push(`${datasetName(ds)}, ${names[key] || key}: ${message}`));
     });
     return lines;
-  }, [parsedData]);
+  }, [parsedData, datasetName]);
 
   const minDatasetOptions = useMemo(
     () => Array.from({ length: datasetFilterMax }, (_, idx) => idx + 1),
@@ -772,6 +652,16 @@ const MultiDatasetComparison = ({ data }) => {
 
   if (!parsedData) {
     return <EmptyState title="No data available" />;
+  }
+  // An answer without the compared datasets is not a comparison (for example
+  // an error object): say so instead of showing empty tables
+  if (!Array.isArray(parsedData.datasets) || !parsedData.gene) {
+    return (
+      <Notice kind="danger" title="The comparison could not be read.">
+        {parsedData.error || parsedData.message || "The server answered without the compared datasets."} Run it
+        again, or choose another gene.
+      </Notice>
+    );
   }
 
   // Get description based on current selection
@@ -796,6 +686,15 @@ const MultiDatasetComparison = ({ data }) => {
 
   return (
     <div className={styles.container}>
+      {geneTip && (
+        <div className={styles.geneTip} style={{ left: geneTip.left, top: geneTip.top }} role="tooltip">
+          <div className={styles.geneTipTitle}>
+            {geneTip.symbol}
+            {geneTip.info?.name ? ` (${geneTip.info.name})` : ""}
+          </div>
+          {geneTip.info?.description && <div className={styles.geneTipText}>{geneTip.info.description}</div>}
+        </div>
+      )}
       {apiWarnings.length > 0 && (
         <Notice kind="warning">
           {apiWarnings.map((line) => (
@@ -888,17 +787,8 @@ const MultiDatasetComparison = ({ data }) => {
             )}
           </Flex>
 
-          {/* Download button */}
-          <Flex alignItems="center" gap="8px">
-            <ToolbarButton size="sm"
-              onClick={downloadTableData}
-              disabled={!tableData.data || tableData.data.length === 0}
-              title="Download table data as CSV"
-            >
-              <FaDownload size={11} aria-hidden="true" />
-              <span>CSV</span>
-            </ToolbarButton>
-          </Flex>
+          {/* Table exports */}
+          <TableExportButtons rows={() => tableData.data} columns={exportColumns()} filename={exportName()} />
         </Flex>
 
         {tableData.data.length > 0 ? (
@@ -944,7 +834,7 @@ const MultiDatasetComparison = ({ data }) => {
                 />
 
                 {enrichmentTab.value === "gsea" ? (
-                  <GeneSetEnrichmentTable genesets={activeGeneLists} />
+                  <EnrichmentPanel genesets={activeGeneLists} />
                 ) : (
                   <span> Will be available soon! </span>
                 )}

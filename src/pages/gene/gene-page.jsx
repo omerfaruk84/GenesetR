@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FaExternalLinkAlt } from "react-icons/fa";
 import { GeneSearch } from "../../components/gene-search";
@@ -14,19 +14,13 @@ import { GeneDrugs } from "./gene-drugs";
 import { GeneInteractions } from "./gene-interactions";
 import { GeneRegulators } from "./gene-regulators";
 import styles from "./gene-page.module.scss";
+import { DivergingValue } from "../../components/ui";
 
 const EXAMPLES = ["ATF4", "MED12", "HSPA5", "TP53", "MYC", "EIF2AK4"];
 
 const fmt = (value, digits = 2) =>
   value === null || value === undefined || Number.isNaN(value) ? "–" : Number(value).toFixed(digits);
 
-// Diverging blue-white-red for values in [-limit, limit]
-const divergingColor = (value, limit) => {
-  if (value === null || value === undefined) return "transparent";
-  const t = Math.max(-1, Math.min(1, value / limit));
-  const alpha = Math.abs(t) * 0.85;
-  return t >= 0 ? `rgba(200, 55, 60, ${alpha})` : `rgba(45, 105, 190, ${alpha})`;
-};
 
 const GeneLink = ({ label }) => (
   <Link className={styles.geneLink} to={genePagePath(label)} title={`Open the gene page of ${baseSymbol(label)}`}>
@@ -45,9 +39,9 @@ const RankedList = ({ title, rows, labelKey, valueKey, limit, empty = "None" }) 
         {rows.map((row) => (
           <li key={row[labelKey]} className={styles.rankedRow}>
             <GeneLink label={row[labelKey]} />
-            <span className={styles.value} style={{ background: divergingColor(row[valueKey], limit) }}>
+            <DivergingValue className={styles.value} value={row[valueKey]} limit={limit}>
               {fmt(row[valueKey])}
-            </span>
+            </DivergingValue>
           </li>
         ))}
       </ol>
@@ -86,13 +80,15 @@ const Conservation = ({ conservation, names, gainIds = [] }) => {
               <tr key={rowId}>
                 <th scope="row">{names[rowId] || rowId}</th>
                 {datasets.map((colId, j) => (
-                  <td
+                  <DivergingValue
+                    as="td"
                     key={colId}
-                    style={{ background: divergingColor(pearson[i][j], 1) }}
+                    value={i === j ? null : pearson[i][j]}
+                    limit={1}
                     title={`${names[rowId] || rowId} vs ${names[colId] || colId}: r = ${fmt(pearson[i][j])} (${shared[i][j]} shared genes)`}
                   >
                     {i === j ? "" : fmt(pearson[i][j])}
-                  </td>
+                  </DivergingValue>
                 ))}
               </tr>
             ))}
@@ -107,6 +103,7 @@ const GenePage = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const datasetList = useSelector((state) => state.settings?.core?.datasetList);
   const symbol = (params.get("symbol") || "").trim().toUpperCase();
 
   const [summary, setSummary] = useState(null);
@@ -155,13 +152,18 @@ const GenePage = () => {
     };
   }, [symbol]);
 
+  // Display names: the registry's, then the summary's (for datasets the
+  // registry list of this browser does not have yet)
   const names = useMemo(() => {
     const map = {};
+    (datasetList || []).forEach((d) => {
+      if (d?.id && d.name) map[d.id] = d.name;
+    });
     (summary?.datasets || []).forEach((d) => {
-      map[d.dataset] = d.name || d.dataset;
+      map[d.dataset] = map[d.dataset] || d.name || d.dataset;
     });
     return map;
-  }, [summary]);
+  }, [summary, datasetList]);
 
   const current = summary?.datasets.find((d) => d.dataset === selected) || null;
   const open = (target, genes, datasetId) => {
@@ -319,13 +321,13 @@ const GenePage = () => {
                         <td>{d.perturbation_type || "–"}</td>
                         <td className={styles.num}>
                           {d.as_perturbation ? (
-                            <span
+                            <DivergingValue
                               className={styles.value}
-                              style={{ background: divergingColor(d.as_perturbation.self_z, 5) }}
+                              value={d.as_perturbation.self_z} limit={5}
                               title={`z-score of ${summary.symbol} under its own ${effectNoun(d)}`}
                             >
                               {fmt(d.as_perturbation.self_z)}
-                            </span>
+                            </DivergingValue>
                           ) : (
                             <span className={styles.muted}>not perturbed</span>
                           )}

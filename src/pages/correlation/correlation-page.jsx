@@ -1,32 +1,17 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { connect } from "react-redux";
 import { runCorrCalc, runCorrCalcMultiDataset } from "../../store/api";
 import { safeJsonParse } from "../../utils/jsonUtils";
-import { coreSettingsChanged } from "../../store/settings/core-settings";
-import { CoreSettingsTypes } from "../../components/side-bar/settings/enums";
 
 import { HeatMap } from "../../components/heat-map/index";
 import styles from "./correlation-page.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import VideoHelpPage from "../../components/video-help";
-import helpVideo from "../../common/videos/1.webm";
-import corrhelpVideo from "../../common/videos/Correlation.mp4";
-import { EmptyState, ModuleIntro, Notice } from "../../components/ui";
+import { DemoLink, EmptyState, ModuleIntro, Notice } from "../../components/ui";
+import { MODULE_INTROS } from "../../components/ui/intros";
 import { LoadingPage } from "../../components/loading-page";
 
 
-// Add module description for Correlation Analysis
-const moduleDescription = {
-  title: "Correlation Module",
-  description: "This module creates correlation heatmaps based on perturbation or gene expression data. Analysis can be performed on the entire dataset or limited to specific pathways or gene families by submitting a gene list to focus the correlation calculation.",
-  features: [
-    "Pearson, Spearman, and Kendall correlation methods available",
-    "Analysis on entire dataset or subset based on submitted gene lists",
-    "Hierarchical clustering on both rows and columns with different distance metrics",
-    "Gene and perturbation clusters displayed as rectangular blocks along diagonal",
-    "Zoom functionality and ability to create gene lists from clusters with one click"
-  ]
-};
+const moduleDescription = MODULE_INTROS.correlation;
 
 // Single-dataset results are the heatmap itself; multi-dataset results wrap the
 // combined heatmap in `combined_data`.
@@ -84,67 +69,6 @@ const CorrelationPage = ({
   const [filteredCorrResults, setFilteredCorrResults] = useState(null);
   const [trimStats, setTrimStats] = useState(null);
   const [isFilteringInProgress, setIsFilteringInProgress] = useState(false);
-  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
-
-  // Effect to load pending gene list from localStorage (when opened from enrichment table)
-  useEffect(() => {
-    // Add a small delay to ensure page is fully loaded
-    const timer = setTimeout(() => {
-      const pendingDataKey = `pendingGeneList_/correlation`;
-      const pendingData = localStorage.getItem(pendingDataKey);
-      
-      if (pendingData) {
-        try {
-          const data = JSON.parse(pendingData);
-          // Check if data is recent (within last 30 seconds) to avoid stale data
-          if (Date.now() - data.timestamp < 30000) {
-            console.log('Loading gene list from localStorage:', data);
-          // If dataType is "pert", clear target list to avoid confusion
-          // If dataType is "genes", clear perturbation list to avoid confusion
-          if (data.dataType === "pert") {
-            // Clear target gene list when setting perturbation list
-            dispatch(coreSettingsChanged({
-              settingName: CoreSettingsTypes.TARGET_LIST,
-              newValue: "",
-            }));
-          } else if (data.dataType === "genes") {
-            // Clear perturbation list when setting target gene list
-            dispatch(coreSettingsChanged({
-              settingName: CoreSettingsTypes.PETURBATION_LIST,
-              newValue: "",
-            }));
-          }
-          
-          // Set the gene list in Redux
-          dispatch(coreSettingsChanged({
-            settingName: data.settingName,
-            newValue: data.value,
-          }));
-          
-          // If dataType is provided, set it too
-          if (data.dataType) {
-            dispatch(coreSettingsChanged({
-              settingName: CoreSettingsTypes.DATA_TYPE,
-              newValue: data.dataType,
-            }));
-          }
-            
-            // Remove from localStorage after using
-            localStorage.removeItem(pendingDataKey);
-          } else {
-            console.log('Pending gene list expired, removing from localStorage');
-            localStorage.removeItem(pendingDataKey);
-          }
-        } catch (error) {
-          console.error('Error loading pending gene list:', error);
-          localStorage.removeItem(pendingDataKey);
-        }
-      }
-    }, 100); // 100ms delay to ensure page is loaded
-
-    return () => clearTimeout(timer);
-  }, [dispatch]);
-
   // Inputs the displayed result was calculated with (stored with the result)
   const resultRequestParams = calcResults?.["corrCluster"]?.requestParams;
   const trimRequestIdRef = useRef(0); // identifies the latest trim request
@@ -300,39 +224,46 @@ const CorrelationPage = ({
   const progressMessage = calcResults?.["corrCluster"]?.progressMessage;
   const progressPercentage = calcResults?.["corrCluster"]?.progressPercentage;
 
-  // Auto-close description after 10 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsDescriptionExpanded(false);
-    }, 10000); // 10 seconds
+  // The stored result can be a JSON string: parse it once per result
+  const parsedCorrResults = useMemo(
+    () => safeJsonParse(corrResults, { defaultValue: null, throwOnError: false }),
+    [corrResults]
+  );
 
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Close description when calculation runs or results appear
-  useEffect(() => {
-    if (isCalculationRunning || corrResults) {
-      setIsDescriptionExpanded(false);
+  const renderHeatmap = () => {
+    const dataSource = filteredCorrResults || parsedCorrResults;
+    // Multi-dataset results wrap the combined heatmap in `combined_data`
+    const isMultiDataset = dataSource?.combined_data || dataSource?.dataset_scores;
+    const dataToRender = isMultiDataset ? dataSource.combined_data || dataSource : dataSource;
+    const datasetScores = isMultiDataset ? dataSource.dataset_scores || null : null;
+    const datasets = isMultiDataset ? dataSource.datasets || null : null;
+    const hasNodes = !!dataToRender?.data?.nodes;
+    const hasFeatureNames = !!dataToRender?.data?.feature_names;
+    if (!hasNodes || !hasFeatureNames) {
+      return (
+        <Notice kind="danger" title="The correlation map cannot be drawn.">
+          The result is incomplete (missing {!hasNodes ? "rows" : ""}
+          {!hasNodes && !hasFeatureNames ? " and " : ""}
+          {!hasFeatureNames ? "columns" : ""}). Run the analysis again.
+        </Notice>
+      );
     }
-  }, [isCalculationRunning, corrResults]);
+    return (
+      <HeatMap
+        graphData={dataToRender}
+        showDescription={false}
+        datasetScores={datasetScores}
+        datasets={datasets}
+        isMultiDataset={isMultiDataset}
+        sameOrder
+        helpTopic="correlation"
+      />
+    );
+  };
 
   return (
     <div className={styles.mainView}>
-      {/* Module Description */}
-      <ModuleIntro
-        title={moduleDescription.title}
-        description={moduleDescription.description}
-        features={moduleDescription.features}
-        expanded={isDescriptionExpanded}
-        onChange={setIsDescriptionExpanded}
-      >
-        {!corrResults && (
-          <Notice kind="info" style={{ margin: "12px 0 0" }}>
-            To start, add genes to the input list in the left menu, select at least one dataset and click
-            "Calculate Correlation" to generate the correlation map.
-          </Notice>
-        )}
-      </ModuleIntro>
+      <ModuleIntro title={moduleDescription.title} description={moduleDescription.description} features={moduleDescription.features} />
 
       {corrResults && correlationSettings?.trimEnabled && isFilteringInProgress && (
         <Notice kind="warning" title="Filtering in progress.">
@@ -368,88 +299,13 @@ const CorrelationPage = ({
         <>
       {isFilteringInProgress ? (
         <EmptyState title="Filtering correlation data…" />
-      ) : (filteredCorrResults || corrResults) ? (
-        <>
-          {(() => {
-            // Parse corrResults if it's a string for rendering
-            const parsedCorrResults = safeJsonParse(corrResults, {
-              defaultValue: null,
-              throwOnError: false
-            });
-            
-            // Determine which data source to use
-            const dataSource = filteredCorrResults || parsedCorrResults;
-            
-            // Check if this is multi-dataset result structure (check both filtered and original)
-            const isMultiDataset = dataSource?.combined_data || dataSource?.dataset_scores;
-            
-            let dataToRender = dataSource;
-            let datasetScores = null;
-            let datasets = null;
-            
-            if (isMultiDataset) {
-              // Multi-dataset mode: extract combined_data for heatmap
-              dataToRender = dataSource.combined_data || dataSource;
-              datasetScores = dataSource.dataset_scores || null;
-              datasets = dataSource.datasets || null;
-            }
-            
-            const hasNodes = !!dataToRender?.data?.nodes;
-            const hasFeatureNames = !!dataToRender?.data?.feature_names;
-            const isValid = hasNodes && hasFeatureNames;
-            
-            console.log('Rendering HeatMap with data:', 
-              'useFiltered:', !!filteredCorrResults,
-              'isMultiDataset:', isMultiDataset,
-              'isValid:', isValid,
-              'hasNodes:', hasNodes,
-              'hasFeatureNames:', hasFeatureNames,
-              'filteredNodes:', filteredCorrResults?.data?.nodes ? Object.keys(filteredCorrResults.data.nodes).length : 'N/A',
-              'originalNodes:', parsedCorrResults?.data?.nodes ? Object.keys(parsedCorrResults.data.nodes).length : 'N/A'
-            );
-            
-            return isValid ? (
-              <HeatMap 
-                graphData={dataToRender} 
-                showDescription={false}
-                datasetScores={datasetScores}
-                datasets={datasets}
-                isMultiDataset={isMultiDataset}
-                sameOrder
-              />
-            ) : (
-              <Notice kind="danger" title="Invalid data structure: the heatmap cannot be drawn.">
-                Missing: {!hasNodes ? 'nodes ' : ''}{!hasFeatureNames ? 'feature_names' : ''}. Data type:{" "}
-                {typeof dataToRender}. Has data: {String(!!dataToRender?.data)}.
-              </Notice>
-            );
-          })()}
-        </>
+      ) : filteredCorrResults || corrResults ? (
+        renderHeatmap()
       ) : (
-        <div>
-          <VideoHelpPage videoFile={helpVideo} />
-
-          <h2 className={styles.videoTitle}>Demonstration video</h2>
-
-          <div className={styles.newvideo}>
-            <video
-              //ref={corrhelpVideo}
-              //onClick={handlePlayPause}
-              width="100%"
-              style={{
-                objectPosition: "left top",
-                objectFit: "cover",
-              }}
-              preload="auto"
-              
-              playsInline
-              controls
-            >
-              <source src={corrhelpVideo} type="video/mp4" />
-              Your browser does not support the video tag.
-            </video>
-          </div>
-        </div>
+        <Notice kind="info">
+          Add at least two genes to the list in the sidebar, tick a dataset and press "Run correlation".{" "}
+          <DemoLink topic="Correlation" />
+        </Notice>
       )}
         </>
       )}

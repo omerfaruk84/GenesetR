@@ -173,6 +173,20 @@
   }
 }
 
+// The single-choice rows are buttons (keyboard and screen readers)
+.rowButton {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-accent);
+    outline-offset: 1px;
+  }
+}
+
 .rowActive {
   border-color: var(--gs-accent);
   background: var(--gs-accent-soft);
@@ -283,9 +297,18 @@
   justify-content: center;
   width: 14px;
   margin-right: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--gs-muted);
+  font: inherit;
   font-size: 9px;
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-accent);
+    outline-offset: 1px;
+  }
 }
 
 .treeSpacer {

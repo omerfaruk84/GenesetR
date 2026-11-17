@@ -349,7 +349,7 @@ describe("predicted functions", () => {
 
   it("names libraries and kinds of evidence", () => {
     expect(libraryName("go_bp")).toBe("GO BP");
-    expect(libraryName("programs")).toBe("Programmes");
+    expect(libraryName("programs")).toBe("Modules");
     expect(libraryName("other")).toBe("other");
     expect(evidenceName("knockdown")).toBe("Knock-down");
     expect(evidenceName("coregulation")).toBe("Co-regulation");

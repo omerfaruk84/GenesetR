@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ROUTES } from "../../common/routes";
 import styles from "./about.module.scss";
 import { SERVER_ADDRESS } from "../../store/api/config";
@@ -11,39 +11,53 @@ import helpVideo3 from "../../common/videos/4.webm";
 import helpVideo4 from "../../common/videos/5.webm";
 import helpVideo5 from "../../common/videos/6.webm";
 
+// `label` is also the value of ?demo= (the "Watch a demo" links of the pages)
 const HELP_TABS = [
   { label: "Correlation", video: helpVideo0 },
-  { label: "DR & Clustering", video: helpVideo1 },
-  { label: "Gene Regulation", video: helpVideo2 },
-  { label: "HeatMap", video: helpVideo3 },
+  { label: "Dimensionality reduction", video: helpVideo1 },
+  { label: "Gene regulation", video: helpVideo2 },
+  { label: "Heatmap", video: helpVideo3 },
   { label: "Path Explorer", video: helpVideo4 },
-  { label: "Gene Signature", video: helpVideo5 },
+  { label: "Gene signature", video: helpVideo5 },
   { label: "API" },
 ];
 
 const Em = ({ children }) => <strong className={styles.em}>{children}</strong>;
 
-// Newest first. `body` is a paragraph or a list of lines.
+// Newest first. `body` is a paragraph, `items` a list of lines.
 const UPDATES = [
   {
-    date: "2025-12-20",
-    title: "GeneSetR v2 released",
+    date: "November 2026",
+    title: "Many more datasets, and pages that combine them",
     items: [
-      "New whole-genome Perturb-Seq datasets: HCT116 and HEK293 (plus merged GWPS datasets: intersection/union, and a new K562GWPS analysis dataset)",
-      "GWPS datasets integrated across many modules for consistent cross-module comparisons",
-      "New modules: MultiDataset Comparison, Gene Regulation+, Cell Cycle, Deregulated Genes",
-      "Upload your own datasets (CSV/TSV/TXT) for temporary analysis",
-      "Many bug fixes and stability improvements (including memory leak fixes)",
-      "Programmatic access (API) for pipelines and scripts (see the API tab under Help)",
+      "Gene page: everything about one gene across all datasets, with a gene search in the top bar",
+      "Integrated analysis: one answer from all knock-down datasets, with the number of datasets and cell types that support each effect and a false discovery rate",
+      "Function atlas: maps of genes that act together, their modules, predicted functions with a measured confidence, and the knock-downs that move a pathway",
+      "TF regulators, Genetic interactions (pairs of activated genes) and Project my signature (perturbations that mimic or reverse your own result)",
+      "Drugs: the Tahoe-100M screen in 47 cell lines, a page per drug, and the knock-downs that mimic or reverse a drug",
+      "More datasets, among them iPSC CRISPRi screens (HipSci, KOLF2.1J) and reprocessed genome-wide screens; z-scores corrected for technical variation in the combined analyses",
+      "Cell cycle page rebuilt on phase calls of single cells for every dataset that has them",
+      "A new heatmap for large matrices: find a gene, overview map, annotation tracks, enrichment of every cluster, SVG and PDF export",
+      "Enrichment is computed by GeneSetR itself (Hallmark, Reactome, GO, CORUM) instead of being sent to Enrichr",
+      "Share an analysis by its address or a short link, send a gene list to another page, keep gene lists in a workspace, export tables as CSV, TSV or Excel and charts as PNG, SVG or PDF",
+      "Light and dark theme, menus organised by question, a guided tour and a \"How to read this\" help next to every result",
+      "Warnings when a knock-down also lowers a second gene (for example a neighbouring gene that shares its promoter)",
+      "Many fixes found in a review of the code",
     ],
   },
   {
-    date: "Near future",
-    body: "As we continuously strive to enhance your experience with GeneSetR, we are excited to share a sneak peek into some features slated for our next release:",
+    date: "January 2026",
+    body: "Heatmap: a context menu (right click) with zoom, export and display options.",
+  },
+  {
+    date: "December 2025",
+    title: "GeneSetR v2",
     items: [
-      "First of all, recognizing the importance of comprehensive data analysis, we are working to increase the range of datasets covered by GeneSetR.",
-      "We understand the critical role of speed and efficiency in data analysis. That's why our upcoming release will feature a heatmap rendering engine that leverages WebGL technology. This advancement will replace the current canvas-based engine, delivering a substantial boost in rendering speed and performance.",
-      "GeneSetR will push the heatmap limits to over 1000 × 1000, significantly larger than the current ~300 × 300 size limit.",
+      "New whole-genome Perturb-seq datasets, and merged genome-wide datasets (intersection and union)",
+      "New modules: Multi-dataset comparison, Gene regulation over several datasets, Cell cycle, Deregulated genes",
+      "Upload your own datasets (CSV, TSV, TXT) for temporary analysis",
+      "Programmatic access (API) for pipelines and scripts (see the API tab above)",
+      "Many fixes, among them memory leaks of the heatmap",
     ],
   },
   {
@@ -141,7 +155,15 @@ const AboutPage = () => {
   const redocUrl = `${API_BASE_URL}/redoc`;
   const openapiUrl = `${API_BASE_URL}/openapi.json`;
 
-  const [selected, setSelected] = useState(0);
+  // The open demo is in the address (?demo=Heatmap), so pages can link to it
+  const [params, setParams] = useSearchParams();
+  const found = HELP_TABS.findIndex((item) => item.label.toLowerCase() === String(params.get("demo") || "").toLowerCase());
+  const selected = found >= 0 ? found : 0;
+  const setSelected = (index) => {
+    const next = new URLSearchParams(params);
+    next.set("demo", HELP_TABS[index].label);
+    setParams(next, { replace: true });
+  };
   const tab = HELP_TABS[selected];
 
   return (
@@ -150,8 +172,8 @@ const AboutPage = () => {
         <section className={styles.section}>
           <h1>Help</h1>
           <p className={styles.lead}>
-            A short silent demonstration of each module. Every analysis page also has a “How to read this” button next
-            to its result.
+            A short silent demonstration of the older modules. Every analysis page also has a "How to read this"
+            button next to its result, and the start page offers a guided tour.
           </p>
           <div className={styles.tabs} role="tablist" aria-label="Help Section">
             {HELP_TABS.map((item, index) => (

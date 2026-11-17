@@ -89,7 +89,7 @@
     color: var(--gs-danger);
     white-space: nowrap;
   }
-  div.warningBubble {
+  .warningBubble {
     background: var(--gs-warning-soft);
     color: var(--gs-warning);
     white-space: nowrap;
@@ -105,7 +105,7 @@
       margin-right: 5px;
     }
   }
-  div.warningBubble2 {
+  .warningBubble2 {
     background: var(--gs-success-soft);
     color: var(--gs-success);
     white-space: nowrap;
@@ -121,7 +121,7 @@
       margin-right: 5px;
     }
   }
-  div.warningBubble3 {
+  .warningBubble3 {
     background: var(--gs-up-soft);
     color: var(--gs-up);
     white-space: nowrap;
@@ -137,12 +137,38 @@
       margin-right: 5px;
     }
   }
+  // Suggestions are buttons (GeneSymbolValidatorMessage.jsx)
+  .warningBubble,
+  .warningBubble2,
+  .warningBubble3,
+  .suggestionBubble {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 5px 3px 0;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid var(--gs-accent);
+      outline-offset: 1px;
+    }
+  }
+  .warningBubble,
+  .warningBubble2,
+  .warningBubble3 {
+    min-height: 22px;
+    padding: 0 8px 0 0;
+    border: 0;
+    .icon {
+      margin-top: 0;
+    }
+  }
   div.validBubble {
     background: var(--gs-success-soft);
     color: var(--gs-success);
     white-space: nowrap;
   }
-  div.suggestionBubble {
+  .suggestionBubble {
     color: var(--gs-muted);
     white-space: nowrap;
     cursor: pointer;

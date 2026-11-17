@@ -5,6 +5,14 @@ const path = require("path");
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "fixtures", `${name}.json`), "utf-8"));
 
+// Symbols the mocked gene-list requests know: every gene of the example menus and of the
+// correlation fixture, so example lists validate as on the real site.
+const KNOWN_GENES = (() => {
+  const text = fs.readFileSync(path.join(__dirname, "..", "..", "src", "utils", "examples.js"), "utf8")
+    + fs.readFileSync(path.join(__dirname, "..", "fixtures", "corr_cluster.json"), "utf8");
+  return [...new Set((text.match(/"[A-Z][A-Z0-9-]{1,15}"/g) || []).map((token) => token.slice(1, -1)))];
+})();
+
 const FIXTURES = {
   getDatasets: fixture("getDatasets"),
   datasetsV1: fixture("datasets_v1"),
@@ -68,6 +76,9 @@ fs.readdirSync(path.join(__dirname, "..", "fixtures"))
   .forEach((name) => {
     TASK_FIXTURES[name.replace(/^task_|\.json$/g, "")] = fixture(name.replace(/\.json$/, ""));
   });
+
+// Answer of the API's local enrichment for the 60 genes of corr_cluster.json (enrichment agent's block below)
+const ENRICHMENT_HEATMAP = fixture("enrichment_heatmap");
 
 const API_HOSTS = /^(https?|wss?):\/\/(localhost:8443|127\.0\.0\.1:8443|genesetr\.uio\.no\/api)\//;
 
@@ -290,6 +301,41 @@ const mockApi = async (page) => {
       }
       return json(route, FIXTURES.integratedSet);
     }
+    // ---- Local enrichment of a list drawn from a background, and of many lists at once (enrichment agent) ----
+    // The enrichment block of the analysis pages (components/local-enrichment) sends the heat map's rows
+    // or columns as `background`; the cluster summary may ask for all clusters in one batch. These are
+    // answered from fixtures/enrichment_heatmap.json (the API's answer for the 60 genes of
+    // corr_cluster.json), restricted to the genes of the request: sets keep their p and q, their
+    // overlap becomes the genes of the request in the set. Requests without a background fall through
+    // to FIXTURES.enrichment below.
+    if (request.method() === "POST" && (pathname === "/api/v1/enrichment/batch" || (pathname === "/api/v1/enrichment" && postBody(request).background))) {
+      const body = postBody(request);
+      integratedRequests.push({ path: pathname, body });
+      const answerFor = (genes) => {
+        const query = new Set((genes || []).map((gene) => String(gene).split("_")[0].toUpperCase()));
+        const libraries = {};
+        Object.entries(ENRICHMENT_HEATMAP.libraries).forEach(([id, entry]) => {
+          if (body.libraries && !body.libraries.includes(id)) return;
+          const sets = entry.sets
+            .map((row) => ({ ...row, genes: row.genes.filter((gene) => query.has(gene)) }))
+            .filter((row) => row.genes.length > 0)
+            .map((row) => ({ ...row, overlap: row.genes.length }))
+            .slice(0, body.top_n || 20);
+          libraries[id] = { ...entry, queryGenes: query.size, background: (body.background || []).length || entry.background, sets };
+        });
+        return { genes: query.size, libraries };
+      };
+      const backgroundSource = body.background ? "request" : "library";
+      if (pathname === "/api/v1/enrichment") return json(route, { ...answerFor(body.genes), backgroundSource });
+      const results = {};
+      const skipped = {};
+      Object.entries(body.lists || {}).forEach(([name, genes]) => {
+        if ((genes || []).length >= 3) results[name] = answerFor(genes);
+        else skipped[name] = (genes || []).length;
+      });
+      return json(route, { backgroundSource, results, skipped });
+    }
+    // ---- end of the enrichment agent's block ----
     if (request.method() === "POST" && pathname === "/api/v1/enrichment") {
       integratedRequests.push({ path: pathname, body: postBody(request) });
       return json(route, FIXTURES.enrichment);
@@ -377,6 +423,9 @@ const mockApi = async (page) => {
       } catch (error) {
         requestType = "";
       }
+      // gene lists of the gene boxes are answered directly, as by the API
+      if (requestType === "getAllGenes") return json(route, { result: { perturbations: KNOWN_GENES, genes: KNOWN_GENES } });
+      if (requestType === "getHugoGenes") return json(route, { result: KNOWN_GENES });
       taskRequests.push(requestType);
       return json(route, { task_id: TASK_FIXTURES[requestType] ? `task-${requestType}` : "corr-fixture" });
     }

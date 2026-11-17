@@ -140,6 +140,8 @@ const RegulationSettings = ({
           options={geneOptions}
           value={settings.selectedGene}
           searchable
+          // a gene typed or sent from another page may not be in the list yet: not a warning
+          checkNonExistentValues={false}
         />
       </Field>
 

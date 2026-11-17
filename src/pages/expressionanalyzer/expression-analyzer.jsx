@@ -3,21 +3,24 @@ import { connect } from "react-redux";
 import { ExpressionAnalyzer } from "../../components/expressionanalyzer/expressionanalyzer";
 import styles from "./expression-analyzer.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import { Notice } from "../../components/ui";
+import { ModuleIntro, Notice } from "../../components/ui";
+import { MODULE_INTROS } from "../../components/ui/intros";
+
+const intro = MODULE_INTROS.expressionAnalyzer;
 
 const ExpressionAnalyzerPage = ({ geneRegulationResults }) => {
   const hasResults = Boolean(geneRegulationResults);
   return (
     <div className={styles.mainView}>
+      <ModuleIntro title={intro.title} description={intro.description} features={intro.features} />
       {hasResults ? (
         <ExpressionAnalyzer
           data={geneRegulationResults}
         />
       ) : (
         <Notice kind="info">
-          To start, select a dataset and a gene in the left sidebar. The
-          analysis runs when a gene is selected; use "Analyze Expression" to
-          run it again.
+          Select a dataset and a gene in the sidebar. The analysis runs as soon as a gene is selected; "Analyze
+          expression" runs it again.
         </Notice>
       )}
     </div>

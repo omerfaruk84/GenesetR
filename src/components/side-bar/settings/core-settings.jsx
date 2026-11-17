@@ -88,8 +88,8 @@ const CoreSettings = ({
   } else if (source === "PATHFINDER") {
     helpText1 = `Genes whose knock-down starts the search, e.g. hits of a CRISPR screen (at least 2). ${SEP}`;
     helpText2 = `Optional. Genes that go up; they are only reached as targets, never perturbed. ${SEP}`;
-    perturbationListTitle = "Downregulated Genes";
-    geneListTitle = "Upregulated Genes";
+    perturbationListTitle = "Genes expected to go down";
+    geneListTitle = "Genes expected to go up (targets only)";
   } else {
     helpText1 = `The list to analyse. ${SEP}`;
   }

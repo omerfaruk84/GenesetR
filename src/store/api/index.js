@@ -3,6 +3,7 @@
 // @ts-nocheck
 import Axios from "axios";
 import { get, set } from "../safeIdb";
+import { cacheStamp, isStampFresh, isUsableSet, metaKey } from "../geneListCache";
 import { store } from "../store";
 import { progressUpdateReceived } from "../results";
 // Import WebSocket support at the top
@@ -133,11 +134,6 @@ const getData = async (body, moduleName = null, options = {}) => {
       SERVER_ADRESS + "/getData",
       {
         body: JSON.stringify(body),
-      },
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
       }
     );
 
@@ -537,11 +533,7 @@ const fetchDatasets = async (sessionId = null) => {
       ? `${SERVER_ADRESS}/getDatasets?session_id=${sessionId}`
       : `${SERVER_ADRESS}/getDatasets`;
 
-    const response = await Axios.get(url, {
-      headers: {
-        "ngrok-skip-browser-warning": "69420",
-      },
-    });
+    const response = await Axios.get(url);
     return response.data.datasets;
   } catch (error) {
     debugError("Failed to fetch datasets: ", error);
@@ -551,11 +543,7 @@ const fetchDatasets = async (sessionId = null) => {
 
 const fetchWholeGenomeDatasets = async () => {
   try {
-    const response = await Axios.get(SERVER_ADRESS + "/getWholeGenomeDatasets", {
-      headers: {
-        "ngrok-skip-browser-warning": "69420",
-      },
-    });
+    const response = await Axios.get(SERVER_ADRESS + "/getWholeGenomeDatasets");
     return response.data.datasets;
   } catch (error) {
     debugError("Failed to fetch whole genome datasets: ", error);
@@ -599,23 +587,45 @@ const runMultiDatasetComparison = async (core, multiDatasetSettings) => {
   return await getData(body);
 };
 
-const updateGeneLists = async (dataType) => {
+// Reads a cached gene set and its stamp; null when it is missing, unreadable
+// or stale (store/geneListCache.js: time-to-live and format version).
+const readFreshSet = async (key) => {
   try {
-    // Check if perturb already exists in DB
-    let perturbVal;
-    let genesVal;
-    try {
-      perturbVal = await get("geneList_" + dataType + "_perturb");
-      genesVal = await get("geneList_" + dataType + "_genes");
-    } catch (e) {
-      debugError("updateGeneLists: could not read IndexedDB for dataset", dataType, e);
-      perturbVal = null;
-      genesVal = null;
-    }
-    if (perturbVal && perturbVal.size > 0 && genesVal && genesVal.size > 0)
-      return;
+    const [value, stamp] = await Promise.all([get(key), get(metaKey(key))]);
+    return isUsableSet(value) && isStampFresh(stamp) ? value : null;
+  } catch (e) {
+    debugError("Could not read the gene cache", key, e);
+    return null;
+  }
+};
 
-    // If genes do not exist, download and save them
+const writeSet = async (key, value) => {
+  await set(key, value);
+  await set(metaKey(key), cacheStamp());
+};
+
+// One download per dataset at a time: the gene list, the sidebar and the
+// dataset selector all ask for the same sets when a dataset is chosen.
+const geneListDownloads = {};
+
+const updateGeneLists = (dataType) => {
+  if (!dataType) return Promise.resolve();
+  if (!geneListDownloads[dataType]) {
+    geneListDownloads[dataType] = refreshGeneLists(dataType).finally(() => {
+      delete geneListDownloads[dataType];
+    });
+  }
+  return geneListDownloads[dataType];
+};
+
+const refreshGeneLists = async (dataType) => {
+  try {
+    const perturbKey = "geneList_" + dataType + "_perturb";
+    const genesKey = "geneList_" + dataType + "_genes";
+    const [perturbVal, genesVal] = await Promise.all([readFreshSet(perturbKey), readFreshSet(genesKey)]);
+    if (perturbVal && genesVal) return;
+
+    // Missing or stale: download and save them
     const response = await Axios.post(
       SERVER_ADRESS + "/getData",
       {
@@ -623,11 +633,6 @@ const updateGeneLists = async (dataType) => {
           dataset: dataType,
           request: "getAllGenes",
         })
-      },
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
       }
     );
 
@@ -635,8 +640,8 @@ const updateGeneLists = async (dataType) => {
     if (result && Array.isArray(result.perturbations) && Array.isArray(result.genes)) {
       const perturbSet = new Set(result.perturbations.map((x) => x.split("_")[0].toUpperCase()));
       const genesSet = new Set(result.genes.map((x) => x.split("_")[0].toUpperCase()));
-      await set("geneList_" + dataType + "_perturb", perturbSet);
-      await set("geneList_" + dataType + "_genes", genesSet);
+      await writeSet(perturbKey, perturbSet);
+      await writeSet(genesKey, genesSet);
       debugLog("updateGeneLists: cached", dataType, "perturb=", perturbSet.size, "genes=", genesSet.size);
     } else {
       debugError("updateGeneLists: unexpected response shape", response?.data);
@@ -646,16 +651,21 @@ const updateGeneLists = async (dataType) => {
   }
 };
 
-const fetchHugoGenes = async () => {
-  let storedGenes;
-  try {
-    storedGenes = await get("allHugoGenes");
-  } catch (e) {
-    debugError("fetchHugoGenes: could not read IndexedDB (allHugoGenes)", e);
-    storedGenes = null;
-  }
+let hugoDownload = null;
 
-  if (!storedGenes || storedGenes.size === 0) {
+const fetchHugoGenes = () => {
+  hugoDownload =
+    hugoDownload ||
+    refreshHugoGenes().finally(() => {
+      hugoDownload = null;
+    });
+  return hugoDownload;
+};
+
+const refreshHugoGenes = async () => {
+  const storedGenes = await readFreshSet("allHugoGenes");
+
+  if (!storedGenes) {
     try {
       const response = await Axios.post(
         SERVER_ADRESS + "/getData",
@@ -663,17 +673,12 @@ const fetchHugoGenes = async () => {
           body: JSON.stringify({
             request: "getHugoGenes",
           }),
-        },
-        {
-          headers: {
-            "ngrok-skip-browser-warning": "69420",
-          },
         }
       );
 
       const genes = response?.data?.result;
       if (Array.isArray(genes) && genes.length > 0) {
-        await set("allHugoGenes", new Set(genes));
+        await writeSet("allHugoGenes", new Set(genes));
       } else {
         debugError("fetchHugoGenes: unexpected response shape", response?.data);
       }
@@ -698,12 +703,7 @@ const fetchPrecomputedDR = async (params) => {
     }
 
     const response = await Axios.get(
-      `${SERVER_ADRESS}/getPrecomputedDR?${queryParams.toString()}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/getPrecomputedDR?${queryParams.toString()}`
     );
 
     return response.data;
@@ -715,11 +715,7 @@ const fetchPrecomputedDR = async (params) => {
 
 const listPrecomputedDR = async () => {
   try {
-    const response = await Axios.get(`${SERVER_ADRESS}/listPrecomputedDR`, {
-      headers: {
-        "ngrok-skip-browser-warning": "69420",
-      },
-    });
+    const response = await Axios.get(`${SERVER_ADRESS}/listPrecomputedDR`);
 
     return response.data.available_results || [];
   } catch (error) {
@@ -745,7 +741,6 @@ const uploadDataset = async ({ file, name, description, isZScored, isTransposed,
       {
         headers: {
           "Content-Type": "multipart/form-data",
-          "ngrok-skip-browser-warning": "69420",
         },
       }
     );
@@ -774,12 +769,7 @@ const uploadDataset = async ({ file, name, description, isZScored, isTransposed,
 const checkUploadProgress = async (uploadId, sessionId) => {
   try {
     const response = await Axios.get(
-      `${SERVER_ADRESS}/api/v1/upload/${uploadId}/progress?session_id=${sessionId}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/api/v1/upload/${uploadId}/progress?session_id=${sessionId}`
     );
 
     return response.data;
@@ -792,12 +782,7 @@ const checkUploadProgress = async (uploadId, sessionId) => {
 const getUserDatasets = async (sessionId) => {
   try {
     const response = await Axios.get(
-      `${SERVER_ADRESS}/api/v1/upload/my-datasets?session_id=${sessionId}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/api/v1/upload/my-datasets?session_id=${sessionId}`
     );
 
     return response.data.datasets || [];
@@ -810,12 +795,7 @@ const getUserDatasets = async (sessionId) => {
 const deleteUserDataset = async (datasetId, sessionId) => {
   try {
     const response = await Axios.delete(
-      `${SERVER_ADRESS}/api/v1/upload/dataset/${datasetId}?session_id=${sessionId}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/api/v1/upload/dataset/${datasetId}?session_id=${sessionId}`
     );
 
     return response.data;
@@ -828,12 +808,7 @@ const deleteUserDataset = async (datasetId, sessionId) => {
 const deleteUserSession = async (sessionId) => {
   try {
     const response = await Axios.delete(
-      `${SERVER_ADRESS}/api/v1/upload/session?session_id=${sessionId}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/api/v1/upload/session?session_id=${sessionId}`
     );
 
     return response.data;
@@ -846,12 +821,7 @@ const deleteUserSession = async (sessionId) => {
 const getSessionStats = async (sessionId) => {
   try {
     const response = await Axios.get(
-      `${SERVER_ADRESS}/api/v1/upload/session/stats?session_id=${sessionId}`,
-      {
-        headers: {
-          "ngrok-skip-browser-warning": "69420",
-        },
-      }
+      `${SERVER_ADRESS}/api/v1/upload/session/stats?session_id=${sessionId}`
     );
 
     return response.data;

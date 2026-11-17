@@ -85,6 +85,8 @@ const ExpressionAnalyzerSettings = ({
           }}
           options={geneOptions}
           value={expressionanalyzerSettings?.selectedGene}
+          // a gene typed or sent from another page may not be in the list yet: not a warning
+          checkNonExistentValues={false}
         />
       </Field>
       <Field
@@ -149,8 +151,8 @@ const ExpressionAnalyzerSettings = ({
         helpText="Select the perturbations that you would like to highlight"
       >
         <TextArea
-          placeholder="Please enter the perturbation list seperated by comma, new line, space, or semicolon."
-          tooltip="Please enter the perturbation gene symbols seperated by comma, new line, space, or semicolon."
+          placeholder="Please enter the perturbation list separated by comma, new line, space, or semicolon."
+          tooltip="Please enter the perturbation gene symbols separated by comma, new line, space, or semicolon."
           rows={6}
           resize="vertical"
           value={expressionanalyzerSettings?.genesTolabel}

@@ -27,11 +27,12 @@
   --gs-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
   --gs-shadow-pop: 0 10px 30px rgba(16, 24, 40, 0.16);
 
-  /* direction of an effect: orange = up, purple = down (colour-blind safe) */
-  --gs-up: #d95f02;
-  --gs-down: #5e3c99;
-  --gs-up-soft: rgba(230, 97, 1, 0.14);
-  --gs-down-soft: rgba(94, 60, 153, 0.14);
+  /* direction of an effect: red = up, blue = down (ColorBrewer RdBu, safe for
+     red-green colour blindness); the same values as up/down in palette.js */
+  --gs-up: #b2182b;
+  --gs-down: #2166ac;
+  --gs-up-soft: rgba(178, 24, 43, 0.12);
+  --gs-down-soft: rgba(33, 102, 172, 0.12);
 
   /* status colours: text on the page, and a soft box behind text */
   --gs-info: #1565c0;
@@ -64,17 +65,17 @@ html[data-gs-theme="dark"] {
   --gs-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --gs-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
 
-  --gs-up: #f6a04d;
-  --gs-down: #b39ae8;
-  --gs-up-soft: rgba(246, 160, 77, 0.2);
-  --gs-down-soft: rgba(179, 154, 232, 0.2);
+  --gs-up: #f46d67;
+  --gs-down: #67a9ec;
+  --gs-up-soft: rgba(244, 109, 103, 0.2);
+  --gs-down-soft: rgba(103, 169, 236, 0.2);
 
   --gs-info: #7ab8ff;
   --gs-info-soft: #1d2f45;
   --gs-success: #6fcf8a;
   --gs-success-soft: #1b3324;
   --gs-warning: #f0c060;
-  --gs-warning-soft: #3a2f16;
+  --gs-warning-soft: #3d2c1c;
   --gs-danger: #ff8a80;
   --gs-danger-soft: #40211f;
 
@@ -151,6 +152,13 @@ html:root[data-theme="dark"] {
   --color-border-hover: var(--gs-border-strong);
   --color-border-drawer-tab: var(--gs-border);
   --color-background-drawer-tab-hover: var(--gs-hover);
+
+  /* inputs in the warning state: the library's yellow text on pale yellow
+     was 2.9:1 (and olive in the dark theme); these are the status tokens */
+  --color-text-warning: var(--gs-warning);
+  --color-background-warning-muted: var(--gs-warning-soft);
+  --color-border-warning: var(--gs-warning);
+  --color-border-warning-hover: var(--gs-warning);
 }
 
 html:root[data-theme="dark"] {

@@ -2,16 +2,16 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { genePagePath } from "../../utils/geneLinks";
 import { contextsText, detailEntries, detailText, formatQ, rowName } from "../../utils/integrated";
-import { divergingColor } from "../../utils/regulators";
+import { DivergingValue } from "../ui";
 import styles from "./regulator-table.module.scss";
 
 const fmt = (value, digits = 2) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "–";
 
 const Score = ({ value, limit }) => (
-  <span className={styles.value} style={{ background: divergingColor(value, limit) }}>
+  <DivergingValue className={styles.value} value={value} limit={limit}>
     {fmt(value)}
-  </span>
+  </DivergingValue>
 );
 
 /**

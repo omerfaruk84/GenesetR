@@ -2,7 +2,6 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { FaGithub } from "react-icons/fa";
 import styles from "./mainpage.module.scss";
-import V2ReleasePopup from "../../components/v2-release-popup";
 import { GeneSearch } from "../../components/gene-search";
 import { NAV_GROUPS } from "../../components/top-bar/navigation";
 import { startTour } from "../../components/tour";
@@ -10,18 +9,15 @@ import { startTour } from "../../components/tour";
 const MainPage = () => {
   return (
     <>
-      <V2ReleasePopup />
       <div className={styles.page}>
         <header className={styles.hero}>
           <h1>GeneSetR</h1>
           <p className={styles.lead}>
-            Capitalizing on the power of Genome-wide Perturb-Seq (GWPS) data,
-            GeneSetR provides a novel platform for in-depth analysis of user
-            defined gene lists. GeneSetR is a user-friendly tool to interpret
-            and cluster gene lists, helping researchers to navigate the GWPS
-            dataset that recently became available. The access to GeneSetR and
-            the data it generates are free for all uses, including commercial
-            purposes.
+            GeneSetR puts published Perturb-seq screens in one place: genome-wide and focused CRISPR knock-down,
+            knock-out and activation screens in many cell types, and the Tahoe-100M drug screen. Look up what a gene
+            does and what controls it, cluster and score your own gene lists, combine all screens into one answer,
+            find partners and predicted functions in the function atlas, and compare drugs with knock-downs. Free
+            for all uses, including commercial ones.
           </p>
 
           <div className={styles.search} data-tour="home-search">
@@ -54,23 +50,27 @@ const MainPage = () => {
 
         <footer className={styles.footer}>
           <div id="refer" className={styles.cite}>
-            <div className={styles.footerTitle}>To acknowledge GenesetR, please cite</div>
+            <div className={styles.footerTitle}>To acknowledge GeneSetR, please cite</div>
             <a
               href="https://www.biorxiv.org/content/10.1101/2023.09.18.558211v1"
               id="citation-link"
               target="_blank"
               rel="noreferrer"
             >
-              Kuzu OF, Saatcioglu F. <i>GeneSetR: A web server for gene set analysis based on genome-wide Perturb-Seq data</i>
+              Kuzu OF, Saatcioglu F. <i>GeneSetR: A web server for gene set analysis based on genome-wide Perturb-Seq data</i>.
+              bioRxiv 2023, doi:10.1101/2023.09.18.558211
             </a>
+            <div className={styles.footerNote}>
+              and the papers of the datasets you used (listed on the <Link to="/datasets">Datasets</Link> page).
+            </div>
           </div>
 
           <div className={styles.logos}>
             <a target="_blank" rel="noopener noreferrer" href="https://www.uio.no/" className={styles.logo}>
-              <img alt="University of Oslo" src="/images/uio-logo2.png" />
+              <img alt="University of Oslo" src={`${process.env.PUBLIC_URL}/images/uio-logo2.png`} />
             </a>
             <a target="_blank" rel="noopener noreferrer" href="https://saatcioglulab.org/" className={styles.logo}>
-              <img alt="Saatcioglu Lab" src="/images/fslab2.png" />
+              <img alt="Saatcioglu Lab" src={`${process.env.PUBLIC_URL}/images/fslab2.png`} />
             </a>
           </div>
 

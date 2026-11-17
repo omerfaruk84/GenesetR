@@ -34,7 +34,7 @@ export const PLOT_HELP = {
     title: "How to read this network",
     points: [
       "Nodes are your genes. An arrow from A to B means that knocking down A changes the expression of B.",
-      "A green arrow means B goes down when A is knocked down, so A normally activates B; the other colour marks the opposite effect. Wider arrows are stronger effects.",
+      "The legend above the network gives the colour of \"lowers\" (A normally activates B) and of \"raises\" (A normally holds B down). Wider, darker arrows are stronger effects.",
       "Larger nodes have more partners in the network. Paler nodes were knocked down less efficiently, so their outgoing arrows are less reliable.",
       "Genes with many outgoing arrows are candidate regulators of the list; the Link Table holds the numbers behind every arrow.",
     ],

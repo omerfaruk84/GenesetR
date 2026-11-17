@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { genePagePath } from "../../utils/geneLinks";
-import { byDatasetRows, byDatasetText, callTone, divergingColor } from "../../utils/regulators";
+import { byDatasetRows, byDatasetText, callTone } from "../../utils/regulators";
+import { DivergingValue } from "../ui";
 import styles from "./regulator-table.module.scss";
 
 const fmt = (value, digits = 2) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "–";
 
 const Score = ({ value, limit, title }) => (
-  <span className={styles.value} style={{ background: divergingColor(value, limit) }} title={title}>
+  <DivergingValue className={styles.value} value={value} limit={limit} title={title}>
     {fmt(value)}
-  </span>
+  </DivergingValue>
 );
 
 /**

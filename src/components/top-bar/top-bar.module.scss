@@ -32,6 +32,14 @@
   }
 }
 
+// The logo is a PNG on white. In the dark theme it is inverted (the hue
+// turned back, so the R stays violet) and blended with the bar, so the white
+// box disappears.
+:global(html[data-gs-theme="dark"]) .logo {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
 .version {
   font-size: 10px;
   color: var(--gs-muted);

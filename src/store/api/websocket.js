@@ -21,10 +21,6 @@ import { SERVER_ADDRESS, getTaskWebSocketUrl } from "./config";
 // this page load uses HTTP polling directly, without another failing connect.
 let webSocketUnavailable = false;
 
-const REQUEST_HEADERS = {
-  "ngrok-skip-browser-warning": "69420",
-};
-
 // Polling configuration
 const POLL_INITIAL_DELAY_MS = 250;
 const POLL_MAX_DELAY_MS = 2000;
@@ -384,7 +380,7 @@ const waitForTaskCompletionPolling = async (
 
     let response;
     try {
-      response = await Axios.get(taskEndpoint, { headers: REQUEST_HEADERS });
+      response = await Axios.get(taskEndpoint);
     } catch (error) {
       if (cancelState.cancelled) {
         throw createTaskCancelledError();
@@ -499,13 +495,7 @@ export const cancelTask = async (taskId) => {
     }
 
     // Request cancellation from API
-    const response = await Axios.post(
-      `${SERVER_ADDRESS}/api/v1/tasks/${taskId}/cancel`,
-      {},
-      {
-        headers: REQUEST_HEADERS,
-      }
-    );
+    const response = await Axios.post(`${SERVER_ADDRESS}/api/v1/tasks/${taskId}/cancel`, {});
 
     return response.data;
   } catch (error) {

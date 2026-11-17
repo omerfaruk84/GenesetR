@@ -1,10 +1,10 @@
-import { ROUTES } from "../../common/routes";
+import { DR_METHOD_KEYS, ROUTES } from "../../common/routes";
 
 const ModulePathNames = {
-  [ROUTES.PCA]: "pcaGraph",
-  [ROUTES.MDE]: "mdeGraph",
-  [ROUTES.UMAP]: "umapGraph",
-  [ROUTES.TSNE]: "tsneGraph",
+  [DR_METHOD_KEYS.PCA]: "pcaGraph",
+  [DR_METHOD_KEYS.MDE]: "mdeGraph",
+  [DR_METHOD_KEYS.UMAP]: "umapGraph",
+  [DR_METHOD_KEYS.TSNE]: "tsneGraph",
   [ROUTES.GENE_REGULATION]: "geneRegulationGraph",
   [ROUTES.GENE_REGULATION_ENHANCED]: "geneRegulationEnhancedGraph",
   [ROUTES.EXPRESSIONANALYZER]: "geneExpressionGraph",

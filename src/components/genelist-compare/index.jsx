@@ -25,7 +25,7 @@ import MembershipTable from "./membership-table";
 import styles from "./genelist-compare-page.module.scss";
 
 const INTRO = {
-  title: "Compare gene lists",
+  title: "Gene lists",
   description:
     "Keep the gene lists you collect across GeneSetR in one place and compare them: see which genes they share, how similar they are and whether an overlap is larger than expected by chance. Lists are stored in this browser; export the workspace (top bar) to keep or move them.",
   features: [

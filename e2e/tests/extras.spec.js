@@ -67,6 +67,8 @@ test("integrated analysis: the strength table counts the genes at FDR 5 % and ma
   const errors = watchErrors(page);
   await page.goto("/integrated?mode=gene&symbol=ATF4");
   const strength = page.getByTestId("integrated-strength");
+  // the page is loaded on demand: wait for the table before reading it
+  await expect(strength.locator("table").first().locator("th").first()).toBeVisible();
   expect(await headers(strength.locator("table").first())).toEqual([
     "Dataset",
     "Context",

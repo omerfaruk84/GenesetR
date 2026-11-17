@@ -112,6 +112,8 @@ const MultiDatasetComparisonSettings = ({
           isSearchable
           placeholder="Select gene..."
           options={geneOptions}
+          // a gene typed or sent from another page may not be in the list yet: not a warning
+          checkNonExistentValues={false}
           onChange={({ target: { value } }) => {
             multidatasetComparisonSettingsChanged({
               settingName: MultiDatasetComparisonSettingsTypes.SELECTED_GENE,

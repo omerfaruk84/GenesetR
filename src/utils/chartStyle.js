@@ -5,17 +5,17 @@
  */
 
 /**
- * "r, g, b" of the two directions (orange = up / positive, purple = down /
- * negative) on a light background. Charts take the values of the current theme
+ * "r, g, b" of the two directions (red = up / positive, blue = down /
+ * negative, as in the tables) on a light background. Charts take the values of the current theme
  * from the palette instead (`useChartTheme().p.upRgb`, `.downRgb`,
  * `.highlightRgb`, `.controlRgb`, `.otherRgb`); these constants remain for code
  * that draws on a fixed light background.
  */
-export const UP_RGB = "230, 97, 1";
-export const DOWN_RGB = "94, 60, 153";
-export const HIGHLIGHT_RGB = "39, 96, 245";
-export const CONTROL_RGB = "216, 245, 39";
-export const OTHER_RGB = "200, 200, 200";
+export const UP_RGB = "178, 24, 43";
+export const DOWN_RGB = "33, 102, 172";
+export const HIGHLIGHT_RGB = "31, 39, 51";
+export const CONTROL_RGB = "150, 170, 20";
+export const OTHER_RGB = "170, 176, 186";
 
 export const rgba = (rgb, alpha = 1) => `rgba(${rgb}, ${alpha})`;
 

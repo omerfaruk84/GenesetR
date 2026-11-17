@@ -1,5 +1,4 @@
 import { PlotHelp } from "../plot-help";
-import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import React, { useState, useMemo, useCallback, useRef } from "react";
 import {
   Spacer,
@@ -13,9 +12,9 @@ import { connect } from "react-redux";
 import { useEffect } from "react";
 import * as echarts from "echarts/core";
 //import GraphChart from 'echarts/charts';
-import { ScatterChart } from "echarts/charts";
+import { LineChart, ScatterChart } from "echarts/charts";
 import EnrichmentTable from "../enrichment-table-new";
-import { GeneSetEnrichmentTable } from "../enrichment";
+import { EnrichmentPanel } from "../local-enrichment";
 import { runCalculation, runGeneSignatureMultiSelection, normalizeGeneSignatureFormula } from "../../store/results";
 import { coreSettingsChanged } from "../../store/settings/core-settings";
 import { CoreSettingsTypes } from "../side-bar/settings/enums";
@@ -29,6 +28,7 @@ import {
   DataZoomComponent,
   DatasetComponent,
   ToolboxComponent,
+  MarkLineComponent,
 } from "echarts/components";
 import {
   CanvasRenderer,
@@ -40,11 +40,11 @@ import { createGeneTooltipFormatter, buildGeneScoreTooltip } from "../../utils/g
 import { formulaSymbolSet, toggleGeneInFormula } from "../../utils/geneFormula";
 import { buildTopBottomGeneLists, splitGenesByScore } from "../../utils/geneListUtils";
 import { withErrorBoundary } from "../error-boundary";
-import { Toolbar, ToolbarButton, ChartLegend, EmptyState, ModuleIntro, Notice } from "../ui";
+import { Toolbar, ToolbarButton, ChartLegend, EmptyState, Notice } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
 import { formatQ } from "../../utils/integrated";
 import { SIGNIFICANCE_NOTE, multiSignificance, significanceAt, significanceTitle, RANDOM_Z_KEY, Q_KEY } from "../../utils/signatureSignificance";
-import { useChartTheme, haloLabel, saveImageFeature } from "../../utils/chartTheme";
+import { useChartTheme, haloLabel, exportToolbox } from "../../utils/chartTheme";
 
 const isDevEnv = process.env.NODE_ENV !== "production";
 
@@ -155,10 +155,14 @@ echarts.use([
   TooltipComponent,
   GridComponent,
   ScatterChart,
+  // the invisible "Score distribution" series is a line
+  LineChart,
   CanvasRenderer,
   DataZoomComponent,
   DatasetComponent,
   ToolboxComponent,
+  // the dashed guides at the limits of a strong effect
+  MarkLineComponent,
 ]);
 
 const helps = {
@@ -175,19 +179,6 @@ const helps2 = {
   Included: "Whether gene is currently included in the gene signature",
 };
 
-
-// Add module description and tab explanations
-const moduleDescription = {
-  title: "Gene Signature Analysis",
-  description: "This module identifies genes that induce specific phenotypes upon their perturbation by applying mathematical expressions to z-score normalized data. It helps to identify sets of genes responsible for specific phenotypic changes (e.g. genes that regulate ER stress, cholesterol biosynthesis, etc).",
-  tabs: {
-    chart: "Graph showing perturbations ranked by their effect on the gene signature. Orange dots indicate perturbations that increase the signature, purple dots decrease it.",
-    table: "Table of all perturbations showing their effect direction and z-scores based on the gene signature analysis.",
-    similarGenes: "This table lists genes that show similar expression patterns to your gene signature and may be considered for inclusion in the signature to enhance its specificity. Higher similarity scores indicate stronger correlation with your signature.",
-    multiDataset: "Cross-dataset analysis showing how your gene signature performs across multiple cell lines and conditions. Results are ranked by average z-score and filtered by minimum dataset presence. Use settings to control ranking and filtering parameters.",
-    multiDatasetSimilar: "Genes that correlate with your gene signature across multiple whole-genome datasets. Shows genes with similar perturbation effects based on average ranks across all datasets."
-  }
-};
 
 const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache, multiDatasetRunning, data, similarData, multiDatasetData, similarLoading, dispatch, coreSettingsChanged }) => {
   const chart = useChartTheme();
@@ -1670,6 +1661,16 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     }
 
     const p = chart.p;
+    // pointData is sorted by score, highest first
+    const labelled = new Set([
+      ...pointData.filter((point) => point[0] > 2).slice(0, 5).map((point) => point[2]),
+      ...pointData.filter((point) => point[0] < -2).slice(-5).map((point) => point[2]),
+    ]);
+    // order of the labelled points along the axis, to stagger their labels
+    const labelRank = new Map();
+    pointData
+      .filter((point) => point[4] === true || labelled.has(point[2]))
+      .forEach((point, rank) => labelRank.set(point[2], rank));
     setOptions({
       tooltip: {
         extraCssText: "width:auto; white-space:normal; max-width: 400px; z-index: 9999; padding: 12px; line-height: 1.5; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.18);",
@@ -1694,39 +1695,15 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           left: 28,
           right: 28,
           top: 36,
-          bottom: 104,
+          bottom: 56,
         },
       ],
       yAxis: {
         show: false,
       },
-      dataZoom: [
-        {
-          type: "slider",
-          show: true,
-          //  throttle: 300 ,
-          realtime: true,
-          // startValue: 10,  // Increase this value
-          // endValue: 90,     // Decrease this value
-          xAxisIndex: [0],
-          height: 18,
-          bottom: 14,
-          //  filterMode: 'empty'
-        },
-      ],
-      toolbox: {
-        right: 12,
-        top: 4,
-        feature: {
-          dataZoom: {
-            yAxisIndex: "none",
-          },
-          restore: {},
-          saveAsImage: saveImageFeature(p, "genesetr_gene_signature"),
-          mySvg: svgToolboxFeature("genesetr-gene-signature"),
-          myPdf: pdfToolboxFeature("genesetr-gene-signature"),
-        },
-      },
+      // zoom with the mouse wheel; the export buttons are the only toolbox
+      dataZoom: [{ type: "inside", xAxisIndex: [0] }],
+      toolbox: exportToolbox(p, "genesetr-gene-signature"),
 
       series: [
         {
@@ -1757,7 +1734,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               } else if (params.data[0] < -2) {
                 return rgba(p.downRgb, 0.8);
               } else {
-                return rgba(p.otherRgb, (Math.abs(params.data[0]) + 0.1) * 0.15 + 0.185);
+                // the grey cloud: stronger in the dark theme, where it was hard to see
+                return rgba(p.otherRgb, Math.min(0.85, (Math.abs(params.data[0]) + 0.1) * 0.15 + (p.mode === "dark" ? 0.32 : 0.2)));
               }
             },
           },
@@ -1775,18 +1753,18 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
             show: true,
             position: "top",
             fontSize: 12,
+            // highlighted perturbations and the five strongest on each side
             formatter: function (params) {
-              if (params.data[4] === true) {
-                return params.data[2];
-                //} else if (params.data[0] > 2 || params.data[0] < -2) {
-                //  return params.data[2];
-              } else {
-                return "";
-              }
+              return params.data[4] === true || labelled.has(params.data[2]) ? params.data[2] : "";
             },
           },
-          // The genes of the signature are all labelled and sit close together.
-          labelLayout: { hideOverlap: true },
+          // neighbouring labels are staggered over three heights; a label
+          // that still collides is hidden (the tooltip has every name)
+          labelLayout: (params) => {
+            const point = pointData[params.dataIndex];
+            const rank = point ? labelRank.get(point[2]) : undefined;
+            return { dy: rank === undefined ? 0 : -(rank % 3) * 13, hideOverlap: true };
+          },
           symbolSize: function (params) {
             if (params[2].startsWith("non-targeting")) return 6;
             else if (params[0] > 2 || params[0] < -2) return 10;
@@ -1809,19 +1787,6 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     <>
     
      
-      <ModuleIntro
-        title={moduleDescription.title}
-        description={[
-          moduleDescription.description,
-          selectedView === 0 ? moduleDescription.tabs.chart :
-          selectedView === 1 ? moduleDescription.tabs.table :
-          selectedView === 2 ? moduleDescription.tabs.similarGenes :
-          selectedView === 3 ? moduleDescription.tabs.multiDataset :
-          moduleDescription.tabs.multiDatasetSimilar,
-        ]}
-        defaultExpanded={false}
-      />
-
       <Toolbar>
         <ButtonGroup
           items={availableTabs}
@@ -1890,7 +1855,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               />
 
               {enrichmentTabTable.value === "gsea" ? (
-                <GeneSetEnrichmentTable genesets={genelistsTable} />
+                <EnrichmentPanel genesets={genelistsTable} />
               ) : (
                 <span className={styles.viewNote}>Will be available soon.</span>
               )}
@@ -1918,7 +1883,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               />
 
               {enrichmentTabSimilar.value === "gsea" ? (
-                <GeneSetEnrichmentTable genesets={genelistsSimilar} />
+                <EnrichmentPanel genesets={genelistsSimilar} />
               ) : (
                 <span className={styles.viewNote}>Will be available soon.</span>
               )}
@@ -2046,7 +2011,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
                   />
 
                   {enrichmentTabMulti.value === "gsea" ? (
-                    <GeneSetEnrichmentTable genesets={genelistsMulti} />
+                    <EnrichmentPanel genesets={genelistsMulti} />
                   ) : (
                     <span className={styles.viewNote}>Will be available soon.</span>
                   )}
@@ -2181,7 +2146,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
                   />
 
                   {enrichmentTabMultiSimilar.value === "gsea" ? (
-                    <GeneSetEnrichmentTable genesets={genelistsMultiSimilar} />
+                    <EnrichmentPanel genesets={genelistsMultiSimilar} />
                   ) : (
                     <span className={styles.viewNote}>Will be available soon.</span>
                   )}
@@ -2243,7 +2208,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           />
 
           {selectedTab.value === "gsea" ? (
-            <GeneSetEnrichmentTable genesets={genelists} />
+            <EnrichmentPanel genesets={genelists} />
           ) : (
             <span className={styles.viewNote}>Will be available soon.</span>
           )}

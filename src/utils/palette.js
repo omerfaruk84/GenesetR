@@ -20,10 +20,14 @@ const LIGHT = {
   accentHover: "#8f2d3d",
   onAccent: "#ffffff",
   focus: "#1976d2",
-  // "r, g, b" of the two directions, the highlight and the rest (see chartStyle.js)
-  upRgb: "230, 97, 1",
-  downRgb: "94, 60, 153",
-  highlightRgb: "39, 96, 245",
+  // "r, g, b" of the two directions (red = up / positive, blue = down /
+  // negative: ColorBrewer RdBu, safe for red-green colour blindness), the
+  // highlighted point, the controls and the rest (see chartStyle.js)
+  upRgb: "178, 24, 43",
+  downRgb: "33, 102, 172",
+  up: "#b2182b",
+  down: "#2166ac",
+  highlightRgb: "31, 39, 51",
   controlRgb: "150, 170, 20",
   otherRgb: "170, 176, 186",
   // chart furniture
@@ -51,11 +55,13 @@ const DARK = {
   accentHover: "#ea8394",
   onAccent: "#14181d",
   focus: "#7ab8ff",
-  upRgb: "246, 160, 77",
-  downRgb: "179, 154, 232",
-  highlightRgb: "110, 168, 255",
+  upRgb: "244, 109, 103",
+  downRgb: "103, 169, 236",
+  up: "#f46d67",
+  down: "#67a9ec",
+  highlightRgb: "240, 243, 247",
   controlRgb: "216, 245, 39",
-  otherRgb: "120, 130, 144",
+  otherRgb: "150, 160, 174",
   grid: "#2a323d",
   axis: "#5b6675",
   tooltipBg: "rgba(28, 33, 40, 0.97)",
@@ -66,3 +72,20 @@ export const PALETTES = { light: LIGHT, dark: DARK };
 
 /** Palette of a theme name ("light" | "dark"). */
 export const paletteOf = (theme) => (theme === "dark" ? DARK : LIGHT);
+
+/**
+ * Background and text colour of a value chip in a table: red for positive,
+ * blue for negative values, stronger towards +-limit. In the light theme the
+ * strongest values (|value| >= 60 % of the limit) get a dark fill with white
+ * text, the others a pale fill with dark text, so the text keeps a contrast of
+ * at least 4.5:1. `p` is the palette of the current theme (usePalette()).
+ */
+export const divergingStyle = (value, limit, p = LIGHT) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || !limit) return undefined;
+  const t = Math.max(-1, Math.min(1, value / limit));
+  const rgb = t >= 0 ? p.upRgb : p.downRgb;
+  const a = Math.abs(t);
+  if (p.mode === "dark") return { background: `rgba(${rgb}, ${(a * 0.55).toFixed(3)})`, color: p.text };
+  if (a >= 0.6) return { background: `rgba(${rgb}, ${(0.8 + (a - 0.6) * 0.5).toFixed(3)})`, color: "#ffffff" };
+  return { background: `rgba(${rgb}, ${(a * 0.55).toFixed(3)})`, color: p.text };
+};

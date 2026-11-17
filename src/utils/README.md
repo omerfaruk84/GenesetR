@@ -210,4 +210,4 @@ const data = safeJsonParse(response, {
 
 ## Testing
 
-See `jsonUtils.example.js` for comprehensive examples of all functions and their usage patterns. 
+The unit tests in `jsonUtils.test.js` show each function in use. 

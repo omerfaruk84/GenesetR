@@ -25,8 +25,8 @@ export const AXIS_TEXT = {
     label: "Co-regulated genes",
     map: "Co-regulation map",
     object: "measured gene",
-    module: "programme",
-    about: "Genes sit together when they respond to the same perturbations: expression programmes.",
+    module: "module",
+    about: "Genes sit together when they respond to the same perturbations: modules of co-regulated genes.",
   },
 };
 
@@ -65,7 +65,7 @@ const LIBRARY_NAMES = {
   reactome: "Reactome",
   corum: "CORUM",
   hallmark: "Hallmark",
-  programs: "Programmes",
+  programs: "Modules",
 };
 
 /** Short name of a gene-set library id. */
@@ -362,7 +362,7 @@ export const listPoints = (map, genes) => {
 // Modules
 // ---------------------------------------------------------------------------
 
-/** Name of a consequence row: a measured gene (knock-down module) or a perturbation (programme). */
+/** Name of a consequence row: a measured gene (knock-down module) or a perturbation (co-regulation module). */
 export const consequenceName = (row) => row?.gene ?? row?.perturbation ?? "";
 
 /**

@@ -17,7 +17,7 @@ import {
   rowName,
   shortSetName,
 } from "../../utils/integrated";
-import { divergingColor } from "../../utils/regulators";
+import { DivergingValue } from "../../components/ui";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import styles from "./integrated-page.module.scss";
 
@@ -33,9 +33,9 @@ const slug = (text) =>
     .replace(/^-|-$/g, "");
 
 export const Score = ({ value, limit = 6, digits = 2 }) => (
-  <span className={styles.value} style={{ background: divergingColor(value, limit) }}>
+  <DivergingValue className={styles.value} value={value} limit={limit}>
     {fmt(value, digits)}
-  </span>
+  </DivergingValue>
 );
 
 /** Address of the gene mode for a name, as a perturbation or as a measured gene. */

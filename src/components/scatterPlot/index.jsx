@@ -1,12 +1,10 @@
-import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@oliasoft-open-source/react-ui-library";
 import { connect } from "react-redux";
 import { safeJsonParse } from "../../utils/jsonUtils";
 import { createGeneTooltipFormatter } from "../../utils/geneFunctionUtils";
 
-import { GeneSetEnrichmentTable } from "../enrichment/";
-import "echarts-gl";
+import { EnrichmentPanel } from "../local-enrichment";
 import * as echarts from "echarts/core";
 import { registerTransform } from "echarts/core";
 //import GraphChart from 'echarts/charts';
@@ -33,14 +31,11 @@ import {
   // SVGRenderer,
 } from "echarts/renderers";
 import ReactEChartsCore from "echarts-for-react/lib/core";
-import $, { param } from "jquery";
-import { string } from "prop-types";
 import { Panel, Toolbar, ToolbarButton } from "../ui";
-import { haloLabel, saveImageFeature, useChartTheme } from "../../utils/chartTheme";
+import { exportToolbox, haloLabel, useChartTheme } from "../../utils/chartTheme";
 import styles from "./scatter-plot.module.scss";
 import { PlotHelp } from "../plot-help";
 import { SendToMenu } from "../send-to";
-// import text from './sample.json';
 
 echarts.use([
   TitleComponent,
@@ -64,6 +59,18 @@ registerTransform(transform.clustering);
 
 const isDevEnv = process.env.NODE_ENV !== "production";
 
+// echarts-gl (WebGL, about 1 MB) is loaded only when a 3-D embedding is drawn.
+let glLoaded = false;
+let glLoading = null;
+const loadEchartsGl = () => {
+  glLoading =
+    glLoading ||
+    import("echarts-gl").then(() => {
+      glLoaded = true;
+    });
+  return glLoading;
+};
+
 // Cluster colours. Entry 0 is the grey of unclustered points; clusters cycle
 // through the rest. The dark set is the same hues, lightened to stay readable
 // on a dark background (cluster i keeps its hue in both themes).
@@ -86,6 +93,7 @@ const ScatterPlot = ({
   precomputedDrSettings,
 }) => {
   const [options, setOptions] = useState({});
+  const [glReady, setGlReady] = useState(glLoaded);
   const chartTheme = useChartTheme();
   const p = chartTheme.p;
   const [searchGene, setSearchGene] = useState("");
@@ -434,6 +442,22 @@ const ScatterPlot = ({
     // Use 3D if PC3 is available and graphType is not explicitly "2D"
     const hasPC3 = graphData?.PC3 && Array.isArray(graphData.PC3) && graphData.PC3.length > 0 && graphData.PC3.some(v => v !== "" && v != null);
     const use2D = coreSettings.graphType === "2D" || !hasPC3;
+    if (!use2D && !glReady) {
+      // Drawn again once echarts-gl has loaded
+      setOptions({});
+      let cancelled = false;
+      loadEchartsGl()
+        .then(() => !cancelled && setGlReady(true))
+        .catch(() => {
+          if (!cancelled) {
+            glLoading = null;
+            toast({ message: { type: "Error", icon: true, content: "The 3-D view could not be loaded. Please reload the page." } });
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     // Axis window: zoomed around the searched gene, otherwise data range + 10%.
     const axisRange = (focusWindow, lo, hi) =>
@@ -444,6 +468,19 @@ const ScatterPlot = ({
     const yRange = axisRange(focus?.y, minandmax[2], minandmax[3]);
     const zRange = axisRange(focus?.z, minandmax[4], minandmax[5]);
     const focusGene = focus?.gene;
+
+    // Axis title: "PC1 (21 %)" when the result has the explained variance
+    // (PCA: `ratio`, fractions), else "UMAP 1" etc.
+    const axisName = (index) => {
+      const raw = Number(graphData?.ratio?.[index]);
+      const name = `${axisPrefix} ${index + 1}`;
+      if (!Number.isFinite(raw) || raw <= 0) return name;
+      const percent = raw <= 1 ? raw * 100 : raw;
+      return `${axisPrefix}${index + 1} (${percent.toFixed(percent >= 10 ? 0 : 1)} %)`;
+    };
+    // One colour only (no clusters, no cell lines): no legend for it
+    const showLegend = pieces.length > 1;
+    const toolbox = exportToolbox(p, "genesetr-embedding");
 
     if (use2D) {
       //2D chart
@@ -500,6 +537,7 @@ const ScatterPlot = ({
         },
         visualMap: {
           type: "piecewise",
+          show: showLegend,
           top: 44,
           right: 8,
           dimension: shouldColorByCellLine ? 4 : 4, // CellLine or Cluster is at index 4
@@ -516,10 +554,15 @@ const ScatterPlot = ({
         },
         grid: {
           left: 70,
-          right: 130,
+          right: showLegend ? 130 : 30,
           top: 44,
           bottom: 56,
         },
+        // Mouse wheel / trackpad zoom, no sliders
+        dataZoom: [
+          { type: "inside", xAxisIndex: 0, filterMode: "none" },
+          { type: "inside", yAxisIndex: 0, filterMode: "none" },
+        ],
         xAxis: {
           axisLabel: {
             formatter: function (value) {
@@ -531,7 +574,7 @@ const ScatterPlot = ({
             fontWeight: 600,
             fontSize: 14,
           },
-          name: `${axisPrefix} 1`,
+          name: axisName(0),
           nameGap: 30,
           min: xRange.min,
           max: xRange.max,
@@ -545,7 +588,7 @@ const ScatterPlot = ({
           },
           nameRotate: 90,
           scale: true,
-          name: `${axisPrefix} 2`,
+          name: axisName(1),
           nameLocation: "center",
           nameGap: 50,
           nameTextStyle: {
@@ -555,22 +598,10 @@ const ScatterPlot = ({
           min: yRange.min,
           max: yRange.max,
         },
-        toolbox: {
-          show: true,
-          right: 8,
-          feature: {
-            mark: { show: true },
-            dataView: { show: true, readOnly: false },
-            restore: { show: true },
-            saveAsImage: saveImageFeature(p, "genesetr-embedding"),
-            mySvg: svgToolboxFeature("genesetr-embedding"),
-            myPdf: pdfToolboxFeature("genesetr-embedding"),
-            dataZoom: {},
-            brush: {
-              type: ["rect", "polygon", "keep", "clear"],
-            },
-          },
-        },
+        // Export buttons plus the selection tools (selected genes can be sent on)
+        toolbox: exportToolbox(p, "genesetr-embedding", {
+          features: { brush: { type: ["rect", "polygon", "clear"] } },
+        }),
         brush: {},
 
         series: [
@@ -668,7 +699,7 @@ const ScatterPlot = ({
 
         xAxis3D: {
           ...axis3D,
-          name: `${axisPrefix} 1`,
+          name: axisName(0),
           nameGap: 25,
           min: xRange.min,
           max: xRange.max,
@@ -676,7 +707,7 @@ const ScatterPlot = ({
         yAxis3D: {
           ...axis3D,
           scale: true,
-          name: `${axisPrefix} 2`,
+          name: axisName(1),
 
           min: yRange.min,
           max: yRange.max,
@@ -684,7 +715,7 @@ const ScatterPlot = ({
         zAxis3D: {
           ...axis3D,
           scale: true,
-          name: `${axisPrefix} 3`,
+          name: axisName(2),
 
           min: zRange.min,
           max: zRange.max,
@@ -692,6 +723,7 @@ const ScatterPlot = ({
 
         visualMap: {
           type: "piecewise",
+          show: showLegend,
           top: "bottom",
           left: "center",
           dimension: 4,
@@ -754,17 +786,7 @@ const ScatterPlot = ({
               ],
           source: data,
         },
-        toolbox: {
-          show: true,
-          feature: {
-            mark: { show: true },
-            dataView: { show: true, readOnly: false },
-            restore: { show: true },
-            saveAsImage: saveImageFeature(p, "genesetr-embedding"),
-            mySvg: svgToolboxFeature("genesetr-embedding"),
-            myPdf: pdfToolboxFeature("genesetr-embedding"),
-          },
-        },
+        toolbox,
         series: [
           {
             symbol: "circle",
@@ -807,7 +829,7 @@ const ScatterPlot = ({
       });
     }
     //}
-  }, [coreSettings.graphType, coreSettings.currentModule, scatterplotSettings, graphData, shouldColorByCellLine, data, pieces, minandmax, clusterData, focus, genesTolabel, p]);
+  }, [coreSettings.graphType, coreSettings.currentModule, scatterplotSettings, graphData, shouldColorByCellLine, data, pieces, minandmax, clusterData, focus, genesTolabel, p, glReady]);
 
   // Search a gene: zoom the axes around it and emphasise its point/label.
   // The zoom window and the highlighted gene live in state so they survive
@@ -975,7 +997,7 @@ const ScatterPlot = ({
       </Panel>
       {Object.keys(clusters).length > 0 && (
         <div className={styles.enrichment}>
-          <GeneSetEnrichmentTable genesets={clusters} />
+          <EnrichmentPanel genesets={clusters} />
         </div>
       )}
     </div>

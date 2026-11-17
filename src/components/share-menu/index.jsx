@@ -3,7 +3,7 @@ import { useSelector, useStore } from "react-redux";
 import { Dialog, DialogContent, DialogTitle, Menu, MenuItem } from "@mui/material";
 import { toast } from "@oliasoft-open-source/react-ui-library";
 import { FaShareAlt } from "react-icons/fa";
-import { ROUTES } from "../../common/routes";
+import { ROUTES, drMethodKey } from "../../common/routes";
 import { getLastRequest } from "../../store/api";
 import { createPermalink, permalinkUrl } from "../../store/api/permalinks";
 import { ModulePathNames } from "../../store/results/enums";
@@ -40,7 +40,7 @@ const ShareMenu = ({ pathname }) => {
   const [busy, setBusy] = useState(false);
   const [methods, setMethods] = useState(null);
 
-  const moduleName = pathname === ROUTES.DR ? ModulePathNames[`/${core.currentModule}`] : ModulePathNames[pathname];
+  const moduleName = pathname === ROUTES.DR ? ModulePathNames[drMethodKey(core.currentModule)] : ModulePathNames[pathname];
   // Looked up when the menu opens, so it reflects the latest run
   const lastRequest = useMemo(() => (anchor ? getLastRequest(moduleName) : null), [anchor, moduleName]);
 

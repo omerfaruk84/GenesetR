@@ -50,7 +50,7 @@
 @mixin chip-active {
   border-color: var(--gs-accent);
   background: var(--gs-accent);
-  color: #fff;
+  color: var(--gs-on-accent);
 
   &:hover {
     background: var(--gs-accent);

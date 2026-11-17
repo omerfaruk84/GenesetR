@@ -136,7 +136,7 @@ const ModulesTab = ({ query }) => {
             <h2>Choose a {words.module}</h2>
             <p className={styles.muted}>
               You get its enriched gene sets, all members (those without a GO term and those with a placeholder name are
-              marked), and {axis === "pert" ? "the genes that change when the members are knocked down" : "the knock-downs that raise or lower the programme"}.
+              marked), and {axis === "pert" ? "the genes that change when the members are knocked down" : "the knock-downs that raise or lower the module"}.
             </p>
           </div>
         )}

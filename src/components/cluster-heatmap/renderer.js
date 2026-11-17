@@ -441,6 +441,7 @@ class ClusterHeatmap {
       highlighted_rows: [],
       font: "Helvetica, Arial, sans-serif",
       theme: "light", // "light" | "dark": colours of labels, trees and legend
+      value_label: "", // what the colours show ("z-score", "Correlation (r)"): title of the legend
       ...options,
     };
     this._theme = THEMES[this.settings.theme] || THEMES.light;
@@ -1240,6 +1241,11 @@ class ClusterHeatmap {
         `<text x="${PAD}" y="${PAD + 28}" font-size="11" fill="${theme.legendText}">${escape(formatValue(range.min))}</text>`,
         `<text x="${PAD + 160}" y="${PAD + 28}" font-size="11" text-anchor="end" fill="${theme.legendText}">${escape(formatValue(range.max))}</text>`
       );
+      if (this.settings.value_label) {
+        parts.push(
+          `<text x="${PAD + 172}" y="${PAD + 14}" font-size="11" fill="${theme.legendText}">${escape(this.settings.value_label)}</text>`
+        );
+      }
       parts.push("</svg>");
       return parts.join("\n");
     });
@@ -2329,7 +2335,9 @@ class ClusterHeatmap {
     ctx.fillStyle = this._theme.legendText;
     const y = frame.barY + frame.barH / 2;
     const rangeLabel =
-      `${formatValue(range.min)} to ${formatValue(range.max)}` + (this._rangeMode === "auto" ? "  (auto)" : "");
+      (this.settings.value_label ? `${this.settings.value_label}: ` : "") +
+      `${formatValue(range.min)} to ${formatValue(range.max)}` +
+      (this._rangeMode === "auto" ? "  (auto)" : "");
     ctx.fillText(rangeLabel, frame.x0 + frame.w + 10, y);
     let used = frame.x0 + frame.w + 10 + ctx.measureText(rangeLabel).width;
 

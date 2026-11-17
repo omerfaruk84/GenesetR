@@ -10,6 +10,7 @@ import { drugIdOf, drugLabelsFor, drugPagePath } from "../../utils/perturbationK
 import { sendGenesTo } from "../../utils/sendTo";
 import styles from "../gene/gene-page.module.scss";
 import own from "./drug-page.module.scss";
+import { DivergingValue } from "../../components/ui";
 
 const EXAMPLES = ["BORTEZOMIB", "TRAMETINIB", "PANOBINOSTAT", "DEXAMETHASONE", "PALBOCICLIB"];
 
@@ -27,21 +28,6 @@ const titleCase = (id) =>
   String(id || "")
     .toLowerCase()
     .replace(/(^|[\s-])([a-z])/g, (m, sep, letter) => sep + letter.toUpperCase());
-
-// Diverging blue-red for values in [-limit, limit] (same scale as the gene page)
-const divergingColor = (value, limit) => {
-  if (!isNumber(value)) return "transparent";
-  const t = Math.max(-1, Math.min(1, value / limit));
-  const alpha = Math.abs(t) * 0.85;
-  return t >= 0 ? `rgba(200, 55, 60, ${alpha})` : `rgba(45, 105, 190, ${alpha})`;
-};
-
-// Response strength: about 1 for an inert treatment, larger for a stronger one
-const strengthColor = (value, max) => {
-  if (!isNumber(value)) return "transparent";
-  const t = Math.max(0, Math.min(1, (value - 1) / Math.max(max - 1, 0.5)));
-  return `rgba(200, 55, 60, ${(t * 0.85).toFixed(3)})`;
-};
 
 const GeneLink = ({ label }) => (
   <Link className={styles.geneLink} to={genePagePath(label)} title={`Open the gene page of ${baseSymbol(label)}`}>
@@ -77,9 +63,9 @@ const GeneTable = ({ title, rows }) => (
                 <GeneLink label={row.gene} />
               </td>
               <td className={styles.num}>
-                <span className={styles.value} style={{ background: divergingColor(row.z, 10) }}>
+                <DivergingValue className={styles.value} value={row.z} limit={10}>
                   {fmt(row.z, 1)}
-                </span>
+                </DivergingValue>
               </td>
               <td className={styles.num}>{fmt(row.log2fc)}</td>
             </tr>
@@ -101,9 +87,9 @@ const KnockdownList = ({ title, rows }) => (
         {rows.map((row) => (
           <li key={row.perturbation} className={styles.rankedRow}>
             <GeneLink label={row.perturbation} />
-            <span className={styles.value} style={{ background: divergingColor(row.r, 0.6) }}>
+            <DivergingValue className={styles.value} value={row.r} limit={0.6}>
               {fmt(row.r)}
-            </span>
+            </DivergingValue>
           </li>
         ))}
       </ol>
@@ -201,10 +187,13 @@ const ResponseTable = ({ response }) => {
                         .filter(Boolean)
                         .join(" · ");
                       return (
-                        <td
+                        <DivergingValue
+                          as="td"
                           key={dose}
                           className={own.cell}
-                          style={{ background: strengthColor(value, max) }}
+                          // strength 1 is an inert treatment: only the excess is coloured (red)
+                          value={isNumber(value) ? Math.max(0, value - 1) : null}
+                          limit={Math.max(max - 1, 0.5)}
                           title={title}
                         >
                           {fmt(value, 1)}
@@ -213,7 +202,7 @@ const ResponseTable = ({ response }) => {
                               ▾
                             </span>
                           )}
-                        </td>
+                        </DivergingValue>
                       );
                     })}
                   </tr>
@@ -496,9 +485,9 @@ const DrugPage = () => {
                               {row.moaFine || "–"}
                             </td>
                             <td className={styles.num}>
-                              <span className={styles.value} style={{ background: divergingColor(row.r, 1) }}>
+                              <DivergingValue className={styles.value} value={row.r} limit={1}>
                                 {fmt(row.r)}
-                              </span>
+                              </DivergingValue>
                             </td>
                           </tr>
                         ))}

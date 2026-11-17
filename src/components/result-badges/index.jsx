@@ -1,7 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
-import { ROUTES } from "../../common/routes";
+import { ROUTES, drMethodKey } from "../../common/routes";
 import { getLastRequest } from "../../store/api";
 import { ModulePathNames } from "../../store/results/enums";
 import { Badge, Notice } from "../ui";
@@ -42,7 +42,7 @@ const ResultBadges = () => {
   const { pathname } = useLocation();
   const currentModule = useSelector((state) => state.settings?.core?.currentModule);
   const datasetList = useSelector((state) => state.settings?.core?.datasetList) || [];
-  const moduleName = pathname === ROUTES.DR ? ModulePathNames[`/${currentModule}`] : ModulePathNames[pathname];
+  const moduleName = pathname === ROUTES.DR ? ModulePathNames[drMethodKey(currentModule)] : ModulePathNames[pathname];
   // Re-render when the result of this page arrives or is replaced
   const hasResult = useSelector((state) => !!state.calcResults?.[moduleName]?.result);
   const running = useSelector((state) => !!state.calcResults?.[moduleName]?.running);
@@ -92,7 +92,7 @@ export { ResultBadges };
 export const RunError = () => {
   const { pathname } = useLocation();
   const currentModule = useSelector((state) => state.settings?.core?.currentModule);
-  const moduleName = pathname === ROUTES.DR ? ModulePathNames[`/${currentModule}`] : ModulePathNames[pathname];
+  const moduleName = pathname === ROUTES.DR ? ModulePathNames[drMethodKey(currentModule)] : ModulePathNames[pathname];
   const error = useSelector((state) => state.calcResults?.[moduleName]?.error);
   const hasResult = useSelector((state) => !!state.calcResults?.[moduleName]?.result);
   if (!moduleName || !error) return null;

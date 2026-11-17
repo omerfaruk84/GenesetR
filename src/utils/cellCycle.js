@@ -169,14 +169,6 @@ export const cellCyclePath = ({ view, dataset, gene, metric } = {}) => {
   return `/cell-cycle${qs ? `?${qs}` : ""}`;
 };
 
-/** Diverging colour for a value in [-limit, limit] (up = more cells in the phase). */
-export const divergingColor = (v, limit, p) => {
-  if (!isNum(v)) return "transparent";
-  const t = Math.max(-1, Math.min(1, v / (limit || 1)));
-  const rgb = t >= 0 ? p.upRgb : p.downRgb;
-  return `rgba(${rgb}, ${(Math.abs(t) * 0.85).toFixed(3)})`;
-};
-
 /**
  * A perturbation detail (/cellcycle/datasets/{id}/perturbations/{target}) in the shape the
  * Expression Analyzer's cell-cycle panel reads: { target, control, deltas, bins }, with

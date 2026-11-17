@@ -4,7 +4,8 @@ import { TableExportButtons } from "../../components/export-buttons";
 import { SendToMenu } from "../../components/send-to";
 import { useChartTheme } from "../../utils/chartTheme";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
-import { FDR_CUTOFF, METRICS, consensusRows, divergingColor, formatDelta, formatFdr, formatZ, isNum, metricMeta } from "../../utils/cellCycle";
+import { FDR_CUTOFF, METRICS, consensusRows, formatDelta, formatFdr, formatZ, isNum, metricMeta } from "../../utils/cellCycle";
+import { divergingStyle } from "../../utils/palette";
 import { fetchCellCycleCompare } from "../../store/api/cellcycle";
 import styles from "./cell-cycle-page.module.scss";
 
@@ -115,7 +116,7 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
           return (
             <span
               className={styles.heatCell}
-              style={{ background: divergingColor(v, limit, chart.p), fontWeight: sig ? 700 : 400 }}
+              style={{ ...divergingStyle(v, limit, chart.p), fontWeight: sig ? 700 : 400 }}
               title={`${byId[id]?.name || id}: ${fmt(v)}${isNum(fdr) ? `, FDR ${formatFdr(fdr)}` : ""}`}
             >
               {meta.percent ? (v * 100).toFixed(1) : v.toFixed(1)}
@@ -149,7 +150,7 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
       <p className={styles.explain}>
         Which perturbations shift the cell cycle in several cell types? Pick the datasets and the measure; genes are
         ranked by how many datasets call the change significant, then by the mean. Bold cells are significant (FDR &lt;{" "}
-        {FDR_CUTOFF}); orange means more cells in the phase (or a higher signature), purple fewer.
+        {FDR_CUTOFF}); red means more cells in the phase (or a higher signature), blue fewer.
       </p>
       <div className={styles.compareControls}>
         <label className={styles.pickerLabel}>
@@ -194,7 +195,7 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
           <button
             key={d.dataset_id}
             type="button"
-            className={`${styles.chip} ${selectedIds.includes(d.dataset_id) ? styles.chipActive : ""}`}
+            className={`${styles.chip} ${selectedIds.includes(d.dataset_id) ? styles.chipOn : ""}`}
             onClick={() => toggle(d.dataset_id)}
             title={d.name}
             aria-pressed={selectedIds.includes(d.dataset_id)}

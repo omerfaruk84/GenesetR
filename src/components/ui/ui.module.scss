@@ -248,90 +248,67 @@
   padding: 0;
 }
 
-/* ---- module introduction ---- */
+/* ---- page header (H1 and a lead paragraph) ---- */
 
 .intro {
-  margin: 0 0 14px;
-  border: 1px solid var(--gs-border);
-  border-radius: 8px;
-  background: var(--gs-surface);
-  overflow: hidden;
-}
-
-.introHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 16px;
-  border: 0;
-  background: var(--gs-surface-alt);
+  margin: 0 0 16px;
   color: var(--gs-text);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
 
-  &:hover {
-    background: var(--gs-hover);
+  > * + * {
+    margin-top: 10px;
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--gs-focus);
-    outline-offset: -2px;
+  > .introLead {
+    margin-top: 4px;
   }
 }
 
 .introTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--gs-text);
 }
 
-.introChevron {
-  flex: none;
-  color: var(--gs-muted);
-  transition: transform 0.15s ease;
-}
-
-.introChevronOpen {
-  transform: rotate(180deg);
-}
-
-.introBody {
-  padding: 12px 16px 14px;
-  border-top: 1px solid var(--gs-border);
+.introLead {
+  max-width: 980px;
+  margin: 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
+  color: var(--gs-muted);
+}
+
+.introMore {
+  max-width: 980px;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--gs-text);
+
+  summary {
+    width: fit-content;
+    color: var(--gs-link);
+    cursor: pointer;
+  }
+
+  p,
+  li {
+    color: var(--gs-text);
+  }
 
   p {
-    max-width: 980px;
-    margin: 0 0 10px;
-    color: var(--gs-text);
+    margin: 8px 0 0;
+  }
+
+  ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
   }
 }
 
-.introFeaturesTitle {
-  margin: 4px 0 4px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gs-muted);
-}
-
-.introFeatures {
-  margin: 0;
-  padding: 0 0 0 18px;
-  font-size: 13.5px;
-  color: var(--gs-text);
-
-  li {
-    margin-bottom: 2px;
-    color: var(--gs-text);
-  }
+.demoLink {
+  color: var(--gs-link);
+  white-space: nowrap;
 }
 
 /* ---- plain table ---- */

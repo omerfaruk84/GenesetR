@@ -60,7 +60,7 @@
   @include page.button;
   border-color: var(--gs-accent);
   background: var(--gs-accent);
-  color: #fff;
+  color: var(--gs-on-accent);
 
   &:hover:not(:disabled) {
     background: var(--gs-accent);

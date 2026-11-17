@@ -1,9 +1,8 @@
 import { PlotHelp } from "../plot-help";
-import { ChartLegend, EmptyState, ModuleIntro, Notice, Panel, Toolbar } from "../ui";
+import { ChartLegend, EmptyState, Notice, Panel, Toolbar } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
-import { useChartTheme, haloLabel, saveImageFeature } from "../../utils/chartTheme";
+import { useChartTheme, haloLabel, exportToolbox } from "../../utils/chartTheme";
 
-import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import React, { useState, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { safeJsonParse } from "../../utils/jsonUtils";
@@ -22,7 +21,7 @@ import * as echarts from "echarts/core";
 //import GraphChart from 'echarts/charts';
 import { BarChart, LineChart, ScatterChart } from "echarts/charts";
 import EnrichmentTable from "../enrichment-table-new";
-import { GeneSetEnrichmentTable } from "../enrichment";
+import { EnrichmentPanel } from "../local-enrichment";
 
 import {
   GridComponent,
@@ -33,6 +32,7 @@ import {
   DataZoomComponent,
   DatasetComponent,
   ToolboxComponent,
+  MarkLineComponent,
 } from "echarts/components";
 import {
   CanvasRenderer,
@@ -48,16 +48,7 @@ import { fetchCellCycleComparisonV2 } from "../../store/api/v2";
 import { isBroad, useNonspecific } from "../../utils/nonspecific";
 
 // Export buttons of the cell-cycle charts (the main scatter has its own)
-const cellCycleToolbox = (p) => ({
-  right: 8,
-  top: 2,
-  itemSize: 13,
-  feature: {
-    saveAsImage: saveImageFeature(p, "genesetr_cell_cycle"),
-    mySvg: svgToolboxFeature("genesetr-cell-cycle"),
-    myPdf: pdfToolboxFeature("genesetr-cell-cycle"),
-  },
-});
+const cellCycleToolbox = (p) => exportToolbox(p, "genesetr-cell-cycle", { itemSize: 13 });
 
 // Shared furniture of the small cell-cycle charts
 const cellCycleTitle = (text) => ({
@@ -139,22 +130,6 @@ const createAnalyzerTooltipFormatter = (isCorrelationMode, p) =>
     },
   });
 
-// Add module description for Expression Analyzer
-const moduleDescription = {
-  title: "Gene Expression Analyzer",
-  description: "This module enables comprehensive analysis of a selected gene to explore its regulatory dynamics. It identifies upstream regulators, downstream targets, and genes with similar expression responses across perturbation datasets.",
-  capabilities: [
-    "Identify genes up/down-regulated upon targeting your GOI (downstream targets)",
-    "Find perturbations that regulate expression of your GOI (upstream regulators)", 
-    "Discover perturbations that correlate with targeting of your GOI",
-    "Identify genes with similar expression responses as your GOI"
-  ],
-  tabs: {
-    perturbationEffects: "Shows genes affected by perturbation of your gene of interest - these are the downstream targets",
-    perturbedBy: "Shows perturbations that affect expression of your gene of interest - these are upstream regulators",
-  }
-};
-
 echarts.use([
   TitleComponent,
   LegendComponent,
@@ -168,6 +143,8 @@ echarts.use([
   DataZoomComponent,
   DatasetComponent,
   ToolboxComponent,
+  // the dashed guides at the limits of a strong effect
+  MarkLineComponent,
 ]);
 
 const ExpressionAnalyzer = ({
@@ -183,6 +160,9 @@ const ExpressionAnalyzer = ({
   // changed since); before the first result, the sidebar's.
   const shownDataset = resultParams?.datasetId || coreSettings?.cellLine?.id;
   const shownGene = resultParams?.gene || expressionanalyzerSettings?.selectedGene;
+  // display name of the dataset (the registry's name, not its id)
+  const shownDatasetName =
+    (coreSettings?.datasetList || []).find((d) => d?.id === shownDataset)?.name || shownDataset;
   const shownIsGain =
     (coreSettings?.datasetList || []).find((d) => d?.id === shownDataset)?.perturbationEffect === "gain";
   const [selectedView, setSelectedView] = useState(0);
@@ -871,6 +851,17 @@ const ExpressionAnalyzer = ({
     const isCorrelation = selectedInnerTab.value === 1;
     // z beyond 2, or r beyond 0.5, counts as a strong effect
     const strongLimit = isCorrelation ? 0.5 : 2;
+    // labelled: highlighted points and the five strongest on each side
+    // (pointData is sorted by value, highest first)
+    const labelled = new Set([
+      ...pointData.filter((point) => point[0] > strongLimit).slice(0, 5).map((point) => point[2]),
+      ...pointData.filter((point) => point[0] < -strongLimit).slice(-5).map((point) => point[2]),
+    ]);
+    // order of the labelled points along the axis, to stagger their labels
+    const labelRank = new Map();
+    pointData
+      .filter((point) => point[4] === true || labelled.has(point[2]))
+      .forEach((point, rank) => labelRank.set(point[2], rank));
 
     return {
       tooltip: {
@@ -884,7 +875,7 @@ const ExpressionAnalyzer = ({
         {
           type: "value",
           axisLabel: { fontSize: 13 },
-          name: isCorrelation ? "Correlation coefficient (r)" : "Z-score",
+          name: isCorrelation ? "Correlation with the knock-down profile (r)" : "z-score",
           nameTextStyle: { fontSize: 14 },
           nameGap: 34,
           nameLocation: "middle",
@@ -894,36 +885,15 @@ const ExpressionAnalyzer = ({
       yAxis: {
         show: false,
       },
-      dataZoom: [
-        {
-          type: "slider",
-          show: true,
-          realtime: true,
-          xAxisIndex: [0],
-          height: 18,
-          bottom: 14,
-        },
-      ],
-      toolbox: {
-        right: 12,
-        top: 4,
-        feature: {
-          dataZoom: {
-            yAxisIndex: "none",
-            slider: { endValue: 0.5 },
-          },
-          restore: {},
-          saveAsImage: saveImageFeature(p, "genesetr-expression"),
-          mySvg: svgToolboxFeature("genesetr-expression"),
-          myPdf: pdfToolboxFeature("genesetr-expression"),
-        },
-      },
+      // zoom with the mouse wheel; the export buttons are the only toolbox
+      dataZoom: [{ type: "inside", xAxisIndex: [0] }],
+      toolbox: exportToolbox(p, "genesetr-expression"),
       grid: [
         {
           left: 28,
           right: 28,
           top: 36,
-          bottom: 104,
+          bottom: 56,
         },
       ],
       series: [
@@ -960,7 +930,8 @@ const ExpressionAnalyzer = ({
                 // moderate negative correlation (mirror of the > 0.15 branch)
                 return rgba(p.downRgb, 0.4);
               } else {
-                return rgba(p.otherRgb, (Math.abs(params.data[0]) + 0.1) * 0.15 + 0.185);
+                // the grey cloud: stronger in the dark theme, where it was hard to see
+                return rgba(p.otherRgb, Math.min(0.85, (Math.abs(params.data[0]) + 0.1) * 0.15 + (p.mode === "dark" ? 0.32 : 0.2)));
               }
             },
           },
@@ -979,20 +950,16 @@ const ExpressionAnalyzer = ({
             position: "top",
             fontSize: 12,
             formatter: function (params) {
-              // Highlighted genes and strong effects (z beyond 2, or r beyond 0.5)
-              const strong = selectedInnerTab.value === 1 ? 0.5 : 2;
-              if (params.data[4] === true) {
-                return params.data[2];
-              } else if (Math.abs(params.data[0]) > strong) {
-                return params.data[2];
-              } else {
-                return "";
-              }
+              return params.data[4] === true || labelled.has(params.data[2]) ? params.data[2] : "";
             },
           },
-          // Hundreds of points can pass the threshold: overlapping labels are
-          // dropped instead of piling into an unreadable block.
-          labelLayout: { hideOverlap: true },
+          // neighbouring labels are staggered over three heights; a label
+          // that still collides is hidden (the tooltip has every name)
+          labelLayout: (params) => {
+            const point = pointData[params.dataIndex];
+            const rank = point ? labelRank.get(point[2]) : undefined;
+            return { dy: rank === undefined ? 0 : -(rank % 3) * 13, hideOverlap: true };
+          },
           symbolSize: function (params) {
             if (params[2].startsWith("non-targeting")) return 6;
             const magnitude = Math.abs(params[0]);
@@ -1307,23 +1274,11 @@ const ExpressionAnalyzer = ({
       )}
       {!isCalcRunning && (
         <>
-          <ModuleIntro
-            title={moduleDescription.title}
-            description={moduleDescription.description}
-            features={moduleDescription.capabilities}
-            defaultExpanded={false}
-          >
-            <p style={{ marginTop: 10, marginBottom: 0 }}>
-              <strong>Perturbation Effects: </strong> {moduleDescription.tabs.perturbationEffects}
-              <br />
-              <strong>Perturbed By: </strong> {moduleDescription.tabs.perturbedBy}
-            </p>
-          </ModuleIntro>
 
           <Panel
             title="Cell-cycle impact"
             subtitle={[
-              shownDataset ? `Dataset: ${shownDataset}` : "",
+              shownDataset ? `Dataset: ${shownDatasetName}` : "",
               shownGene ? `Perturbation: ${shownGene}` : "",
               cellCycleData?.control?.gene_target ? `Control: ${cellCycleData.control.gene_target}` : "",
             ].filter(Boolean).join(" · ")}
@@ -1347,8 +1302,8 @@ const ExpressionAnalyzer = ({
             )}
 
             {!cellCycleLoading && cellCycleError && (
-              <div className={styles.cellCycleStatusError} role="status">
-                Cell-cycle data unavailable: {cellCycleError}
+              <div className={styles.cellCycleStatus} role="status">
+                {cellCycleError}
               </div>
             )}
 
@@ -1658,7 +1613,7 @@ const ExpressionAnalyzer = ({
 
             {genelists && Object.keys(genelists).length > 0 && (
               <>
-                <GeneSetEnrichmentTable genesets={genelists} />
+                <EnrichmentPanel genesets={genelists} />
               </>
             )}
           </div>

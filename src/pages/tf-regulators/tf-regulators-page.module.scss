@@ -122,7 +122,7 @@
   border: 0;
   border-radius: 6px;
   background: var(--gs-accent);
-  color: #fff;
+  color: var(--gs-on-accent);
   font-family: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -187,7 +187,13 @@
 
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+  // a card shrinks with the grid; its table scrolls inside it
+  > * {
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
   gap: 16px;
   margin-top: 16px;
 }

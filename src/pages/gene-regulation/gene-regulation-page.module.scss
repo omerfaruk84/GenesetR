@@ -1,3 +1,5 @@
+@use "../../common/page" as page;
+
 .mainView {
   position: relative;
   width: 100%;
@@ -92,4 +94,20 @@
     font-weight: 400;
     color: var(--gs-muted);
   }
+}
+
+// One dataset / several datasets (the two routes of this page)
+.modeSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mode {
+  @include page.chip;
+}
+
+.modeActive {
+  @include page.chip;
+  @include page.chip-active;
 }

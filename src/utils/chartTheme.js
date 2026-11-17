@@ -11,6 +11,7 @@
  */
 import * as echarts from "echarts/core";
 import { PALETTES } from "./palette";
+import { pdfToolboxFeature, svgToolboxFeature } from "./exporters";
 import { useTheme } from "./theme";
 
 const FONT = "Inter, 'Noto Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -120,5 +121,27 @@ export const saveImageFeature = (p, name = "genesetr-chart", extra = {}) => ({
   name,
   pixelRatio: 3,
   backgroundColor: p.bg,
+  ...extra,
+});
+
+/**
+ * The one export group of a chart: PNG, SVG and PDF in the top right corner,
+ * nothing else (no data view, no chart-type switch, no restore button).
+ *   toolbox: exportToolbox(chart.p, "genesetr-pca-variance")
+ * `extra` is merged into the toolbox (e.g. { right: 40 }); `features` adds
+ * buttons (e.g. a brush for charts where points can be selected).
+ */
+export const exportToolbox = (p, name = "genesetr-chart", { features = {}, ...extra } = {}) => ({
+  show: true,
+  right: 6,
+  top: 2,
+  itemSize: 14,
+  itemGap: 10,
+  feature: {
+    ...features,
+    saveAsImage: saveImageFeature(p, name),
+    mySvg: svgToolboxFeature(name),
+    myPdf: pdfToolboxFeature(name),
+  },
   ...extra,
 });

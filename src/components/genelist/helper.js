@@ -95,9 +95,7 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
       let allGenes = await get("allHugoGenes");
       if (allGenes && allGenes.size > 0) {       
         notExist = notFound.filter(gene => !allGenes.has(gene));
-        //console.log("notExist", notExist)
         notInPerturbSeq = notFound.filter(gene => allGenes.has(gene));
-        //console.log("notInPerturbSeq", notInPerturbSeq)
       } else {
         notExist = notFound;
       }
@@ -107,18 +105,12 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
       let aliasExist2 =[]
 
       let aliases = await  getAliasesForGeneList(notExist);
-      //console.log("aliases", aliases)
       for(let i=notExist.length -1; i>-1; i--){
-        //console.log("checking ", notExist[i])
         if(aliases.has(notExist[i])){
-          //console.log("aliases.has(notExist[i])", notExist[i])
-          //console.log("perturbDict", perturbDict.has(aliases.get(notExist[i])), aliases.get(notExist[i]))
           //If therer is an alias check perturb seq has alias of it
           if (!perturbDict.has(aliases.get(notExist[i]))){
-            //console.log("!perturbDict.has(aliases[notExist[i]])", notExist[i])
             //alias does not exist among perturbseq so we should remove it or add it to notInPerturbSeq list
             //if(allGenes && allGenes.has(aliases.get(notExist[i]))){
-              //console.log("allGenes.has(aliases[notExist[i]])", notExist[i])
               //This gene exists but not in perturbseq 
               notInPerturbSeq.push(notExist[i])
             //}                       
@@ -152,11 +144,9 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
 
         } 
         
-        //console.log(suggestions,query )
       }
      
       if(notInPerturbSeq.length>0){
-      //console.log("adding notInPerturbSeq", notInPerturbSeq)
         suggestions.push(
           {
             type : isPerturbationList? "Not among targets":"Not among detected",
@@ -172,7 +162,6 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
       }
 
       if(notExist2.length>2){
-        //console.log("adding notInPerturbSeq", notInPerturbSeq)
           suggestions.push(
             {
               type : isPerturbationList? "Not exists targets":"Not exists detected", 
@@ -187,7 +176,6 @@ async function checkGenes(currentGenes, isPerturbationList, cellLine, isGeneSign
         }
 
         if(aliasExist.length>2){
-          //console.log("adding notInPerturbSeq", notInPerturbSeq)
             suggestions.push(
               {
                 type : isPerturbationList? "Alias targets":"Alias detected",

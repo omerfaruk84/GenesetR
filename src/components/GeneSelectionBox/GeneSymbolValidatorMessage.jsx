@@ -1,5 +1,4 @@
 import * as React from "react";
-//import styles from './styles.modules. ';
 import styles from "./styles.module.scss";
 
 import {
@@ -8,10 +7,16 @@ import {
   FaExclamationCircle,
   FaCheckCircle,
 } from "react-icons/fa";
-//import { GeneValidationResult } from './GeneSymbolValidator';
-//import { OQL } from './OQLTextArea';
 
 import classNames from "classnames";
+
+// A suggestion the user can act on: a real button, so it is reachable with the
+// keyboard, and its full explanation (genes concerned) is read out as its label.
+const Bubble = ({ className, title, onClick, children }) => (
+  <button type="button" className={className} title={title} aria-label={title} onClick={onClick}>
+    {children}
+  </button>
+);
 
 const RenderSuggestion = function (props) {
   // Drug datasets: entries that are not treatments of the selected dataset
@@ -25,10 +30,10 @@ const RenderSuggestion = function (props) {
       ". \n" +
       missing.toString();
     return (
-      <div className={styles.warningBubble} title={title} onClick={() => props.replaceGene(missing, "")}>
-        <FaTimesCircle className={styles.icon} />
+      <Bubble className={styles.warningBubble} title={title} onClick={() => props.replaceGene(missing, "")}>
+        <FaTimesCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.noChoiceLabel}>{`Not in this dataset (${missing.length})`}</span>
-      </div>
+      </Bubble>
     );
   }
 
@@ -44,10 +49,10 @@ const RenderSuggestion = function (props) {
       props.genes[0].hugoGeneSymbol.toString();
     let onClick = () => props.replaceGene(props.genes[0].hugoGeneSymbol, "");
     return (
-      <div className={styles.warningBubble} title={title} onClick={onClick}>
-        <FaTimesCircle className={styles.icon} />
+      <Bubble className={styles.warningBubble} title={title} onClick={onClick}>
+        <FaTimesCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.noChoiceLabel}>{"Not among targets"}</span>
-      </div>
+      </Bubble>
     );
   }
 
@@ -63,10 +68,10 @@ const RenderSuggestion = function (props) {
       props.genes[0].hugoGeneSymbol.toString();
     let onClick = () => props.replaceGene(props.genes[0].hugoGeneSymbol, "");
     return (
-      <div className={styles.warningBubble3} title={title} onClick={onClick}>
-        <FaTimesCircle className={styles.icon} />
+      <Bubble className={styles.warningBubble3} title={title} onClick={onClick}>
+        <FaTimesCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.noChoiceLabel}>{"Remove All Unknowns"}</span>
-      </div>
+      </Bubble>
     );
   }
 
@@ -79,22 +84,21 @@ const RenderSuggestion = function (props) {
     let onClick = () =>
       props.replaceGene(props.genes[0].hugoGeneSymbol, props.alias);
     return (
-      <div className={styles.warningBubble2} title={title} onClick={onClick}>
-        <FaTimesCircle className={styles.icon} />
+      <Bubble className={styles.warningBubble2} title={title} onClick={onClick}>
+        <FaTimesCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.noChoiceLabel}>{"Change All Alias"}</span>
-      </div>
+      </Bubble>
     );
   }
 
   if (props.type && props.type.startsWith("SingleNotExists")) {
-    let title =
-      "Could not find gene symbol. Click to remove it from the gene list.";
+    let title = `Could not find the gene symbol '${props.genes}'. Click to remove it from the gene list.`;
     let onClick = () => props.replaceGene(props.genes, "");
     return (
-      <div className={styles.suggestionBubble} title={title} onClick={onClick}>
-        <FaTimesCircle className={styles.icon} />
+      <Bubble className={styles.suggestionBubble} title={title} onClick={onClick}>
+        <FaTimesCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.noChoiceLabel}>{props.genes}</span>
-      </div>
+      </Bubble>
     );
   }
 
@@ -103,11 +107,11 @@ const RenderSuggestion = function (props) {
     let title = `'${hugoGeneSymbol}' is a synonym for '${props.alias}'. Click here to replace it with the official symbol.`;
     let onClick = () => props.replaceGene(hugoGeneSymbol, props.alias);
     return (
-      <div className={styles.suggestionBubble} title={title} onClick={onClick}>
-        <FaQuestionCircle className={styles.icon} />
+      <Bubble className={styles.suggestionBubble} title={title} onClick={onClick}>
+        <FaQuestionCircle className={styles.icon} aria-hidden="true" />
         <span className={styles.singleChoiceLabel}>{hugoGeneSymbol}</span>
         <span>{`: ${props.alias}`}</span>
-      </div>
+      </Bubble>
     );
   }
 
@@ -145,11 +149,8 @@ const GeneSymbolValidatorMessageChild = (props) => {
         {props.suggestions.some((obj) =>
           obj.type.startsWith("SingleNotExists")
         ) && (
-          <div
-            className={styles.invalidBubble}
-            title="Please edit the gene symbols."
-          >
-            <FaExclamationCircle className={styles.icon} />
+          <div className={styles.invalidBubble} title="Please edit the gene symbols." role="status">
+            <FaExclamationCircle className={styles.icon} aria-hidden="true" />
             <span>Invalid gene symbols.</span>
           </div>
         )}
@@ -169,8 +170,8 @@ const GeneSymbolValidatorMessageChild = (props) => {
 
   return (
     <div className={classNames(styles.GeneSymbolValidator)}>
-      <div className={styles.validBubble} title="You can now submit the list.">
-        <FaCheckCircle className={styles.icon} name="check-circle" />
+      <div className={styles.validBubble} title="You can now submit the list." role="status">
+        <FaCheckCircle className={styles.icon} aria-hidden="true" />
         <span>&nbsp;{props.drugMode ? "All drugs are in this dataset." : "All gene symbols are valid."}</span>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { connect, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 import {
@@ -10,11 +10,37 @@ import {
 import { SettingsSelector } from "./settings/settings-selector";
 import { runCalculation } from "../../store/results/index";
 import { ModulePathNames } from "../../store/results/enums";
-import { ROUTES } from "../../common/routes";
+import { ROUTES, drMethodKey } from "../../common/routes";
 import { ShareMenu } from "../share-menu";
 import { countGenes, normalizeSignatureFormula } from "../../store/api";
 import { isDrugDataset } from "../../utils/perturbationKind";
 import { useActiveDrugDatasets } from "../../utils/drugLabels";
+import { RUN_LABELS } from "./runLabels";
+import styles from "./side-bar.module.scss";
+
+// Below this width the sidebar is a drawer over the page, closed at first
+const NARROW_QUERY = "(max-width: 767px)";
+
+const matchesNarrow = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches;
+
+/** true while the window is narrower than 768 px */
+const useNarrowScreen = () => {
+  const [narrow, setNarrow] = useState(matchesNarrow);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia(NARROW_QUERY);
+    const onChange = () => setNarrow(query.matches);
+    onChange();
+    if (query.addEventListener) query.addEventListener("change", onChange);
+    else query.addListener(onChange);
+    return () => {
+      if (query.removeEventListener) query.removeEventListener("change", onChange);
+      else query.removeListener(onChange);
+    };
+  }, []);
+  return narrow;
+};
 const SideBar = ({
   runCalculation,
   calcResults,
@@ -34,6 +60,14 @@ const SideBar = ({
 
   const location = useLocation();
   const { pathname } = location;
+
+  // Wide screens: the sidebar sits beside the page and starts open. Narrow
+  // screens: it lies over the page, starts closed and opens with its toggle.
+  const narrow = useNarrowScreen();
+  const [open, setOpen] = useState(() => !matchesNarrow());
+  useEffect(() => {
+    setOpen(!narrow);
+  }, [narrow]);
   var isCalcRunning = false;
 
   // Drug datasets in use (the selected one and the ticked ones): their label
@@ -55,7 +89,7 @@ const SideBar = ({
   //We need this as we have multiple DR algorithms under DR tab
   if (pathname === ROUTES.DR) {
     isCalcRunning =
-      calcResults?.[ModulePathNames?.["/" + coreSettings.currentModule]]
+      calcResults?.[ModulePathNames?.[drMethodKey(coreSettings.currentModule)]]
         ?.running;
   } else {
     isCalcRunning = calcResults?.[ModulePathNames?.[pathname]]?.running;
@@ -70,33 +104,12 @@ const SideBar = ({
   const isCorrelationRoute =
     pathname === ROUTES.CORRELATION;
 
-  // Custom button labels per module
-  const buttonLabels = {
-    [ROUTES.GENESIGNATURE]: "Calculate Gene Signature",
-    [ROUTES.CORRELATION]: "Calculate Correlation",
-    [ROUTES.HEATMAP]: "Generate Heatmap",
-    [ROUTES.PATHFINDER]: "Find Path",
-    [ROUTES.EXPRESSIONANALYZER]: "Analyze Expression",
-    [ROUTES.MULTIDATASET_COMPARISON]: "Compare Datasets",
-    [ROUTES.GENE_REGULATION]: "Build Gene Network",
-    [ROUTES.GENE_REGULATION_ENHANCED]: "Expand Gene Network",
-    // Default for DR and other modules
-    default: "Run Calculation",
-  };
-
-  // Get button label for current path
+  // Label of the run button (see runLabels.js)
   const getButtonLabel = () => {
     if (pathname === ROUTES.DR) {
-      // For DR, use module-specific labels
-      const drLabels = {
-        pca: "Calculate PCA",
-        mde: "Calculate MDE",
-        umap: "Calculate UMAP",
-        tsne: "Calculate t-SNE",
-      };
-      return drLabels[coreSettings.currentModule] || buttonLabels.default;
+      return RUN_LABELS.dr[coreSettings.currentModule] || RUN_LABELS.default;
     }
-    return buttonLabels[pathname] || buttonLabels.default;
+    return RUN_LABELS[pathname] || RUN_LABELS.default;
   };
 
   // Enable rules count genes the way the requests split them: any mix of new
@@ -155,13 +168,20 @@ const SideBar = ({
   }
 
   return (
-    <div>
+    <div className={narrow ? styles.overlayHost : undefined} data-sidebar-open={open ? "true" : "false"}>
+      {narrow && open && (
+        <button type="button" className={styles.scrim} aria-label="Close the settings" onClick={() => setOpen(false)} />
+      )}
       <Drawer
         border
         button
         closedWidth={10}
-        open
-        width={sideBarWith}
+        open={open}
+        setOpen={setOpen}
+        fixed={narrow}
+        shadow={narrow && open}
+        top={narrow ? 60 : 0}
+        width={narrow ? Math.min(sideBarWith, 320) : sideBarWith}
         onResize={handleSideBarResize}
       >
         {pathname !== ROUTES.GENELISTCOMPARE &&
@@ -177,6 +197,8 @@ const SideBar = ({
                   disabled={isCalcRunning || isDisabled}
                   onClick={() => {
                     runCalculation(pathname);
+                    // on a phone the result is under the drawer: close it
+                    if (narrow) setOpen(false);
                   }}
                 />
                </div>
@@ -208,7 +230,7 @@ const SideBar = ({
           }}
         >
           {pathname === ROUTES.DR ? (
-            <SettingsSelector pathname={"/" + coreSettings.currentModule} />
+            <SettingsSelector pathname={drMethodKey(coreSettings.currentModule)} />
           ) : (
             <SettingsSelector pathname={pathname} />
           )}

@@ -21,7 +21,7 @@ import { atlasPath } from "./atlas";
  */
 export const SEND_TARGETS = [
   { id: "correlation", label: "Correlation", route: ROUTES.CORRELATION, kind: "list", min: 2 },
-  { id: "dr", label: "DR & Clustering", route: ROUTES.DR, kind: "list", min: 10 },
+  { id: "dr", label: "Dimensionality reduction", route: ROUTES.DR, kind: "list", min: 10 },
   { id: "heatmap", label: "Heatmap", route: ROUTES.HEATMAP, kind: "list", min: 3 },
   { id: "pathfinder", label: "Path Explorer", route: ROUTES.PATHFINDER, kind: "list", min: 2, geneOnly: true },
   { id: "deregulated", label: "Deregulated Genes", route: ROUTES.DEREGULATED_GENES, kind: "list", min: 1 },

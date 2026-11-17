@@ -45,7 +45,7 @@ describe("cell contexts of a knock-down module", () => {
     CONTEXT_EXPORT_COLUMNS.forEach((column) => expect(rows[0]).toHaveProperty(column.accessorKey));
   });
 
-  it("gives nothing for a programme of co-regulated genes", () => {
+  it("gives nothing for a module of co-regulated genes", () => {
     expect(moduleContexts({ contexts: [], specificTo: null })).toEqual([]);
     expect(moduleContexts(undefined)).toEqual([]);
   });

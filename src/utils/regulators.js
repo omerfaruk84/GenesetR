@@ -160,11 +160,3 @@ export const regulatorExportRows = (rows, group, options) =>
       .map((entry) => `${entry.dataset}=${entry.value}`)
       .join("; "),
   }));
-
-/** Diverging blue-white-red background for a value in [-limit, limit] (as on the gene page). */
-export const divergingColor = (value, limit) => {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "transparent";
-  const t = Math.max(-1, Math.min(1, value / limit));
-  const alpha = Math.abs(t) * 0.85;
-  return t >= 0 ? `rgba(200, 55, 60, ${alpha})` : `rgba(45, 105, 190, ${alpha})`;
-};

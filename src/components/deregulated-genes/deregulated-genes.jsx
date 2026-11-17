@@ -1,4 +1,3 @@
-import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import { TableExportButtons } from "../export-buttons";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Tabs, Tab, Dialog, DialogTitle, DialogContent } from '@mui/material';
@@ -6,25 +5,38 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { MAX_GENES_IN_ADDRESS, tfRegulatorsPath } from "../../utils/regulators";
 import { isBroad, useNonspecific } from "../../utils/nonspecific";
-import { GeneSetEnrichmentTable } from "../enrichment";
+import { EnrichmentPanel } from "../local-enrichment";
 import { MaterialReactTable } from 'material-react-table';
-import ReactECharts from 'echarts-for-react';
+import ReactEChartsCore from "echarts-for-react/lib/core";
+import * as echarts from "echarts/core";
+import { HeatmapChart } from "echarts/charts";
+import {
+  DataZoomComponent,
+  GridComponent,
+  ToolboxComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
 import styles from './deregulated-genes.module.scss';
 import { isDrugDataset } from "../../utils/perturbationKind";
 import { escapeHtml } from "../../utils/escapeHtml";
 import { withErrorBoundary } from "../error-boundary";
-import { useChartTheme, saveImageFeature } from "../../utils/chartTheme";
+import { useChartTheme, exportToolbox } from "../../utils/chartTheme";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
 import { EmptyState, Notice, Panel, ToolbarButton, uiStyles } from "../ui";
 
 const formatZ = (value) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(3) : "";
 
-// Diverging colour scales for the heatmap: purple = down, orange = up (the
-// direction colours of the other charts), through the page background.
+// What the heatmap of this page uses (the page may load before any other chart)
+echarts.use([HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer]);
+
+// Blue = down, red = up (ColorBrewer RdBu, as everywhere else); in the dark
+// theme the middle is the dark surface and the ends are light.
 const HEATMAP_COLORS = {
-  light: ["#40196d", "#5e3c99", "#8f78c4", "#c3b7e0", "#ebe7f3", "#f7f7f7", "#fde6cb", "#fdb863", "#e66101", "#b35806", "#7f3b08"],
-  dark: ["#d9cdf7", "#b39ae8", "#8a70c9", "#5c4a8c", "#3a3354", "#232a33", "#4d3a25", "#8a5a26", "#c97f33", "#f6a04d", "#ffd0a0"],
+  light: ["#053061", "#2166ac", "#4393c3", "#92c5de", "#d1e5f0", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b", "#67001f"],
+  dark: ["#cfe3f7", "#67a9ec", "#4a86c4", "#335d8a", "#283a50", "#232a33", "#4f2a2c", "#8a3a3b", "#c4504d", "#f46d67", "#ffc2bd"],
 };
 
 // Colour of a direction label ("Upstream Positive", "Downstream Up-regulated", ...)
@@ -228,7 +240,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
       visualMap: {
         min: -scaleLimit,
         max: scaleLimit,
-        text: ['Up', 'Down'],
+        text: ['up', 'z-score:  down'],
         calculable: true,
         orient: 'horizontal',
         left: 'center',
@@ -240,15 +252,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
           color: chart.isDark ? HEATMAP_COLORS.dark : HEATMAP_COLORS.light
         }
       },
-      toolbox: {
-        right: 10,
-        top: 6,
-        feature: {
-          saveAsImage: saveImageFeature(p, 'genesetr_deregulated_genes_heatmap'),
-          mySvg: svgToolboxFeature("genesetr-deregulated-genes"),
-          myPdf: pdfToolboxFeature("genesetr-deregulated-genes"),
-        },
-      },
+      toolbox: exportToolbox(p, "genesetr-deregulated-genes"),
       dataZoom: [
         ...(manyColumns ? [{ type: 'inside', xAxisIndex: 0 }, { type: 'slider', xAxisIndex: 0, height: 14, bottom: 6 }] : []),
         ...(manyRows ? [{ type: 'inside', yAxisIndex: 0 }, { type: 'slider', yAxisIndex: 0, width: 14, right: 8 }] : []),
@@ -536,7 +540,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
                 />
                 {geneToolsAllowed && enrichmentGeneLists && Object.keys(enrichmentGeneLists).length > 0 && (
                   <div style={{ marginTop: "14px" }}>
-                    <GeneSetEnrichmentTable genesets={enrichmentGeneLists} />
+                    <EnrichmentPanel genesets={enrichmentGeneLists} />
                   </div>
                 )}
               </>
@@ -564,7 +568,8 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
             flush
           >
             {heatmapOption ? (
-              <ReactECharts
+              <ReactEChartsCore
+                echarts={echarts}
                 option={heatmapOption}
                 theme={chart.theme}
                 // A smaller heatmap must not inherit the sliders of the previous one

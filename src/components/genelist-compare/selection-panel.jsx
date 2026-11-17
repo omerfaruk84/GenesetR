@@ -5,7 +5,7 @@ import { saveAs } from "file-saver";
 import { FaCopy, FaDownload, FaTimes } from "react-icons/fa";
 import { Panel, ToolbarButton, uiStyles } from "../ui";
 import { SendToMenu } from "../send-to";
-import { GeneSetEnrichmentTable } from "../enrichment";
+import { EnrichmentPanel } from "../local-enrichment";
 import { copyText } from "../../utils/apiSnippets";
 import { genePagePath } from "../../utils/geneLinks";
 import { isDrugList } from "../../utils/drugLabels";
@@ -85,8 +85,7 @@ const SelectionPanel = ({ selection, onClear }) => {
           </div>
           {genes.length >= 3 ? (
             <div className={styles.enrichment}>
-              <h4 className={styles.subheading}>Enrichment of the selected genes</h4>
-              <GeneSetEnrichmentTable genesets={genesets} />
+              <EnrichmentPanel genesets={genesets} />
             </div>
           ) : (
             <div className={`${uiStyles.muted} ${styles.enrichmentHint}`}>Enrichment analysis needs at least 3 genes.</div>

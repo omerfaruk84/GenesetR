@@ -2,20 +2,21 @@
  * ECharts options of the cell-cycle page. Colours: phases from phaseColors(p),
  * significance in the accent colour, the rest in the neutral grey.
  */
-import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
-import { saveImageFeature } from "../../utils/chartTheme";
+import { exportToolbox } from "../../utils/chartTheme";
 import { FDR_CUTOFF, PHASES, formatFdr, isNum, phaseColors } from "../../utils/cellCycle";
 
-const toolbox = (p, name) => ({
-  top: 0,
-  right: 0,
-  itemSize: 13,
-  feature: {
-    saveAsImage: saveImageFeature(p, `genesetr_${name}`, { pixelRatio: 2 }),
-    mySvg: svgToolboxFeature(`genesetr-${name}`),
-    myPdf: pdfToolboxFeature(`genesetr-${name}`),
-  },
-});
+const toolbox = (p, name) => exportToolbox(p, `genesetr-${name}`, { top: 0, right: 0, itemSize: 13 });
+
+/**
+ * Symmetric axis limit and tick step for values up to `extent`: the limit is
+ * a whole number of steps, so the last tick sits on the end of the axis and
+ * no label crowds the one before it.
+ */
+const symmetricAxis = (extent, cap = Infinity) => {
+  const target = Math.min(extent, cap) * 1.05;
+  const step = target <= 8 ? 2 : target <= 20 ? 5 : target <= 50 ? 10 : 20;
+  return { lim: Math.min(cap, Math.max(step, Math.ceil(target / step) * step)), step };
+};
 
 const pct = (v) => (isNum(v) ? Math.round(v * 1000) / 10 : null);
 
@@ -44,7 +45,7 @@ export const shiftMapOption = (rows, p, { selected, minCells = 0, labels = 12 } 
     5,
     ...usable.map((r) => Math.max(Math.abs(pct(r.delta_s)), Math.abs(pct(r.delta_g2m))))
   );
-  const lim = Math.min(100, Math.ceil((extent * 1.05) / 5) * 5); // round limit: no stray tick at the edge
+  const { lim, step } = symmetricAxis(extent, 100);
   const size = (n) => Math.max(4, Math.min(16, 2.2 * Math.log2((n || 1) + 1)));
 
   return {
@@ -69,14 +70,16 @@ export const shiftMapOption = (rows, p, { selected, minCells = 0, labels = 12 } 
       nameGap: 30,
       min: -lim,
       max: lim,
+      interval: step,
     },
     yAxis: {
       type: "value",
-      name: "Δ share in G2/M (pp)",
+      name: "Δ share in G2/M (percentage points)",
       nameLocation: "middle",
       nameGap: 38,
       min: -lim,
       max: lim,
+      interval: step,
     },
     series: [
       {
@@ -158,7 +161,7 @@ export const signatureMapOption = (rows, p, { selected, labels = 12, drug = fals
   const labelled = new Set([...usable].sort((a, b) => strength(b) - strength(a)).slice(0, labels).map((r) => r.target));
   const sel = usable.find((r) => r.target === selected);
   const ext = Math.max(4, ...usable.map((r) => Math.max(Math.abs(r.rz_s), Math.abs(r.rz_g2m))));
-  const lim = Math.ceil((Math.min(ext, 40) * 1.05) / 2) * 2;
+  const { lim, step } = symmetricAxis(ext, 40);
   return {
     animation: false,
     toolbox: toolbox(p, "cell-cycle-signature-map"),
@@ -168,8 +171,8 @@ export const signatureMapOption = (rows, p, { selected, labels = 12, drug = fals
       formatter: (params) =>
         `<b>${params.name}</b><br/>S signature ${params.value[0].toFixed(1)} · G2/M signature ${params.value[1].toFixed(1)} (robust z)`,
     },
-    xAxis: { type: "value", name: "S-phase gene signature (robust z)", nameLocation: "middle", nameGap: 30, min: -lim, max: lim },
-    yAxis: { type: "value", name: "G2/M gene signature (robust z)", nameLocation: "middle", nameGap: 38, min: -lim, max: lim },
+    xAxis: { type: "value", name: "S-phase gene signature (robust z)", nameLocation: "middle", nameGap: 30, min: -lim, max: lim, interval: step },
+    yAxis: { type: "value", name: "G2/M gene signature (robust z)", nameLocation: "middle", nameGap: 38, min: -lim, max: lim, interval: step },
     series: [
       {
         type: "scatter",

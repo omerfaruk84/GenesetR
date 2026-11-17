@@ -61,33 +61,43 @@ const DatasetTreeItem = ({ item, level = 0, activeId, onDeleteDataset, expandAll
     <div className={level > 0 ? styles.treeNodeNested : styles.treeNode}>
       <div className={cx(styles.treeLine, level > 0 && styles.treeLineNested)}>
         {hasChildren ? (
-          <span
+          <button
+            type="button"
             className={styles.treeToggle}
+            aria-expanded={isExpanded}
+            aria-label={`${isExpanded ? "Hide" : "Show"} the ${item.children.length} tables of ${item.name}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
           >
-            {isExpanded ? "\u25BC" : "\u25B6"}
-          </span>
+            <span aria-hidden="true">{isExpanded ? "\u25BC" : "\u25B6"}</span>
+          </button>
         ) : (
           <span className={styles.treeSpacer}></span>
         )}
 
-        <div onClick={item.onClick} className={cx(styles.row, isActive && styles.rowActive)}>
+        <button
+          type="button"
+          onClick={item.onClick}
+          aria-pressed={isActive}
+          className={cx(styles.row, styles.rowButton, isActive && styles.rowActive)}
+        >
           <span className={styles.rowName}>
             {item.name} {item.isDrResult === true ? "(DR Result)" : ""}
             {hasChildren && !isExpanded && (
               <span className={styles.rowExtra}>+{item.children.length} tables</span>
             )}
             {item.isUserUploaded && (
-              <FaUser className={styles.userIcon} title="User uploaded dataset" />
+              <FaUser className={styles.userIcon} title="User uploaded dataset" aria-label="User uploaded dataset" />
             )}
           </span>
-        </div>
+        </button>
 
         {item.isUserUploaded && onDeleteDataset && (
           <button
+            type="button"
+            aria-label={`Delete dataset ${item.name}`}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -708,6 +718,8 @@ const DatasetSelector = forwardRef(
                       </span>
                       {dataset.isUserUploaded && (
                         <button
+                          type="button"
+                          aria-label={`Delete dataset ${dataset.name}`}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();

@@ -47,7 +47,7 @@ describe("filterNetwork", () => {
 test("line width and opacity are bounded", () => {
   expect(edgeStrength(3)).toEqual({ width: 1.5 + 1.2, opacity: 0.35 });
   expect(edgeStrength(-80)).toEqual({ width: 5.5, opacity: 1 });
-  expect(nodeOpacity(undefined)).toBe(0.5);
+  expect(nodeOpacity(undefined)).toBe(0.6);
   expect(nodeOpacity(-40)).toBe(1);
 });
 

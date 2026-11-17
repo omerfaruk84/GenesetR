@@ -353,7 +353,7 @@ const PathwaysTab = ({ query, summary }) => {
         dataset the average of the set under the knock-down is compared with the rest of the profile.{" "}
         <strong>Meta z</strong> combines the datasets; <strong>Contexts</strong> is the number of cell types that agree
         {counts?.contexts ? `, of ${counts.contexts.length}` : ""}. “Programmes” are GeneSetR’s own co-regulation
-        programmes from the Modules tab.
+        modules from the Modules tab.
       </p>
       <div className={styles.subTabs} role="tablist" aria-label="Direction of the question">
         {VIEWS.map((view) => (

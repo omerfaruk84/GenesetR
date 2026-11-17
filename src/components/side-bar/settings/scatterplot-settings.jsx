@@ -40,8 +40,8 @@ const ScatterPlotSettings = ({scatterplotSettings,
    
      <Field label='Label Genes' labelLeft labelWidth="130px" helpText="Select the  genes that you would like to label">
      <TextArea
-          placeholder='Please enter the target gene list seperated by comma, new line, space, or semicolon.'
-          tooltip='Please enter the gene list seperated by comma, new line, space, or semicolon.'
+          placeholder='Please enter the target gene list separated by comma, new line, space, or semicolon.'
+          tooltip='Please enter the gene list separated by comma, new line, space, or semicolon.'
           rows={6}
           resize='vertical'
           value={scatterplotSettings?.genesTolabel}

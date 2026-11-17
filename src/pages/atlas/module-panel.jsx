@@ -89,7 +89,7 @@ const Consequence = ({ testId, title, rows, nameHeader, agreeTitle, memberTitle:
  * One module of a map: its name, the gene sets it is enriched for, its
  * members (marked when they have no GO term or a placeholder name) and its
  * consequence, i.e. what changes when the members of a knock-down module are
- * lost, or which knock-downs raise or lower a co-regulation programme.
+ * lost, or which knock-downs raise or lower a co-regulation module.
  *
  *   geneTo     (symbol) => address a member opens
  *   mapTo      address that shows the module on the map (optional)
@@ -140,7 +140,7 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
   const down = module.consequence?.down || [];
   const isPert = axis === "pert";
   const nameHeader = isPert ? "Measured gene" : "Perturbed gene";
-  const file = `genesetr-atlas-${axis === "pert" ? "module" : "programme"}-${module.id}`;
+  const file = `genesetr-atlas-${axis === "pert" ? "module" : "gene-module"}-${module.id}`;
 
   return (
     <div className={styles.card} data-testid="atlas-module-panel">
@@ -318,11 +318,11 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
 
       <div className={styles.cardHead} style={{ marginTop: 14 }}>
         <div>
-          <h4 style={{ margin: 0 }}>{isPert ? "What changes when the members are knocked down" : "Knock-downs that move the programme"}</h4>
+          <h4 style={{ margin: 0 }}>{isPert ? "What changes when the members are knocked down" : "Knock-downs that move the module"}</h4>
           <div className={styles.muted}>
             {isPert
               ? "Measured genes, averaged over the knock-downs of the members."
-              : "Perturbed genes, averaged over the genes of the programme."}{" "}
+              : "Perturbed genes, averaged over the genes of the module."}{" "}
             “Agree” is the share of the members that change in this direction on their own (|z| ≥ 2).
           </div>
         </div>
@@ -349,7 +349,7 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
           rows={up}
           nameHeader={nameHeader}
           agreeTitle="Share of the members that agree, of those with a value"
-          memberTitle={isPert ? "This gene is itself a member of the module" : "This gene is itself in the programme"}
+          memberTitle={isPert ? "This gene is itself a member of the module" : "This gene is itself in the module"}
         />
         <Consequence
           testId="atlas-module-down"
@@ -357,7 +357,7 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
           rows={down}
           nameHeader={nameHeader}
           agreeTitle="Share of the members that agree, of those with a value"
-          memberTitle={isPert ? "This gene is itself a member of the module" : "This gene is itself in the programme"}
+          memberTitle={isPert ? "This gene is itself a member of the module" : "This gene is itself in the module"}
         />
       </div>
     </div>

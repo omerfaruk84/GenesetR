@@ -1,6 +1,5 @@
 import { PlotHelp } from "../plot-help";
-import { pdfToolboxFeature, svgToolboxFeature, graphmlToolboxFeature } from "../../utils/exporters";
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { connect } from "react-redux";
 import * as echarts from "echarts/core";
 import { ButtonGroup } from "@oliasoft-open-source/react-ui-library";
@@ -23,10 +22,10 @@ import dagre from "dagre";
 import styles from "./pathfinder.module.scss";
 import { escapeHtml } from "../../utils/escapeHtml";
 import { withErrorBoundary } from "../error-boundary";
-import { ChartLegend, EmptyState, ModuleIntro, Notice, Toolbar } from "../ui";
-import { useChartTheme, haloLabel, saveImageFeature } from "../../utils/chartTheme";
+import { ChartLegend, EmptyState, Notice, Toolbar } from "../ui";
+import { NetworkExportButtons } from "../export-buttons";
+import { useChartTheme, haloLabel, exportToolbox } from "../../utils/chartTheme";
 import { networkColors } from "../NetworkGraphAlternatives/networkColors";
-import { pathfinderDescription as moduleDescription } from "./description";
 import { edgeStrength, filterNetwork, isSubmitted, nodeOpacity } from "./buildNetwork";
 import { changedRequestSettings } from "../../store/settings/pathfinder-settings";
 
@@ -155,7 +154,6 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
       // Labels stay fully opaque however faint the node is
       node.label = {
         show: node.neighbours > showLabels || isSubmitted(node),
-        position: "right",
         opacity: 1,
         color: colors.label,
       };
@@ -220,7 +218,8 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
     if (useDagre) {
       // Multigraph: an expression link and a BioGRID interaction may join the same genes
       const g = new dagre.graphlib.Graph({ multigraph: true });
-      g.setGraph({ nodesep: 100, ranksep: DAGRE_RANK_SEPARATION });
+      // wide enough apart that the names under the nodes of one row do not touch
+      g.setGraph({ nodesep: 130, ranksep: DAGRE_RANK_SEPARATION });
       g.setDefaultEdgeLabel(() => ({}));
       nodes.forEach((node) => g.setNode(node.id, node));
       links.forEach((link, i) => g.setEdge(link.source, link.target, link, String(link.id ?? `${link.type}:${i}`)));
@@ -269,37 +268,33 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
           },
         }),
       },
-      toolbox: {
-        show: true,
-        feature: {
-          mark: { show: true },
-          restore: { show: true },
-          saveAsImage: saveImageFeature(chart.p, "genesetr_pathway_network"),
-          mySvg: svgToolboxFeature("genesetr-path-network"),
-          myPdf: pdfToolboxFeature("genesetr-path-network"),
-          myGraphml: graphmlToolboxFeature("genesetr-path-network"),
-          dataZoom: {},
-        },
-      },
+      toolbox: exportToolbox(chart.p, "genesetr-path-network"),
       series: [
         {
           type: "graph",
           autoCurveness: true,
           circular: { rotateLabel: true },
           layout: useDagre ? "none" : pathfinderSettings.layout === "none" ? "circular" : pathfinderSettings.layout,
+          // room for the curved links and the names at the edges of the frame
+          left: 70,
+          right: 110,
+          top: 50,
+          bottom: 50,
           data: nodes,
           links,
           edgeSymbol: ["circle", "arrow"],
           edgeSymbolSize: [3, 9],
           label: haloLabel(chart.p, {
             show: true,
-            position: "right",
+            // in the layered layout the genes of one row sit side by side:
+            // their names go under the nodes
+            position: useDagre ? "bottom" : "right",
             distance: 4,
             formatter: (params) => params.data.displayName || params.data.name,
             fontSize: 12,
             fontWeight: 600,
           }),
-          labelLayout: { hideOverlap: true },
+          labelLayout: { hideOverlap: true, moveOverlap: "shiftX" },
           emphasis: {
             focus: "adjacency",
             blurScope: "global",
@@ -326,7 +321,11 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
     [pathFinderGraph, coreSettings, pathfinderSettings]
   );
 
-  const notes = Array.isArray(pathFinderGraph?.notes) ? pathFinderGraph.notes : [];
+  // Dataset names instead of ids in the messages of the API ("K562gwps: ...")
+  const nameOf = (id) => (coreSettings?.datasetList || []).find((d) => d?.id === id)?.name || id;
+  const notes = (Array.isArray(pathFinderGraph?.notes) ? pathFinderGraph.notes : []).map((note) =>
+    String(note).replace(/^([A-Za-z0-9_.+-]+):/, (match, id) => `${nameOf(id)}:`)
+  );
   const errors = pathFinderGraph?.errors && typeof pathFinderGraph.errors === "object" ? Object.entries(pathFinderGraph.errors) : [];
   const missing = pathFinderGraph?.missing || {};
   const datasets = pathFinderGraph?.params?.datasets || Object.keys(missing);
@@ -349,20 +348,13 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
 
   return (
     <>
-      <ModuleIntro
-        title={moduleDescription.title}
-        description={[moduleDescription.description, moduleDescription.description2]}
-        features={moduleDescription.features}
-        defaultExpanded={false}
-      />
-
       {changed.length > 0 && (
         <Notice kind="info">
           Settings changed ({changed.join(", ")}) - run again to update the network.
         </Notice>
       )}
       {errors.map(([ds, message]) => (
-        <Notice kind="warning" key={`error-${ds}`} title={`${ds}:`}>
+        <Notice kind="warning" key={`error-${ds}`} title={`${nameOf(ds)}:`}>
           {String(message)}
         </Notice>
       ))}
@@ -375,13 +367,20 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
       <Toolbar style={{ marginBottom: 10 }}>
         <ButtonGroup
           items={[
-            { icon: <FaChartBar />, key: 0, label: "Chart" },
+            { icon: <FaChartBar />, key: 0, label: "Network" },
             { icon: <FaTable />, key: 1, label: "Link Table" },
           ]}
           onSelected={(key) => setSelectedView(key)}
           value={selectedView}
         />
         <PlotHelp kind="pathNetwork" />
+        {hasChart && (
+          <NetworkExportButtons
+            network={() => ({ nodes: options.series[0].data, links: options.series[0].links })}
+            filename="genesetr-path-network"
+            style={{ marginLeft: "auto" }}
+          />
+        )}
       </Toolbar>
 
       {selectedView === 1 && <EnrichmentTable data={tableRows} columns={columns} />}
@@ -448,7 +447,7 @@ const mapStateToProps = ({ settings, calcResults }) => ({
 const ConnectedPathFinder = connect(mapStateToProps)(PathFinder);
 
 const MainContainer = withErrorBoundary(ConnectedPathFinder, {
-  label: "Pathway network",
+  label: "Path Explorer network",
   resetKeys: (props) => [props.pathFinderGraph],
 });
 

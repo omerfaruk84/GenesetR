@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { connect } from "react-redux";
+import { Link } from "react-router-dom";
 import { ButtonGroup } from "@oliasoft-open-source/react-ui-library";
 import { FaChartBar, FaTable } from "react-icons/fa";
 import styles from "../gene-regulation/gene-regulation-page.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import VideoHelpPage from "../../components/video-help";
-import helpVideo from "../../common/videos/3.webm";
-import { ModuleIntro, Notice, Toolbar, uiStyles } from "../../components/ui";
+import { DemoLink, ModuleIntro, Notice, Toolbar, uiStyles } from "../../components/ui";
+import { MODULE_INTROS } from "../../components/ui/intros";
+import { ROUTES } from "../../common/routes";
 import { LoadingPage } from "../../components/loading-page";
 import NetworkGraphAlternatives from "../../components/NetworkGraphAlternatives";
 import EnrichmentTable from "../../components/enrichment-table-new/index.jsx";
@@ -20,31 +21,30 @@ import { linkLabel, linkTableRows, nodeRole, parseNetwork, visibleNetwork } from
  *   mode="multi"   /gene-regulation-enhanced, several datasets combined
  * Both send expandGeneEnhanced (see store/api runGeneRegulation*).
  */
-const INTRO = {
-  single: {
-    title: "Gene regulation network",
-    description:
-      "The network around one gene in one Perturb-seq dataset: the perturbations that lower or raise its mRNA " +
-      "(upstream), the genes that its own perturbation lowers or raises (downstream), perturbations whose " +
-      "genome-wide profile resembles its own, and the links among these neighbours.",
+// The two routes are one page: one dataset, or several combined
+const MODES = [
+  {
+    id: "single",
+    label: "One dataset",
+    to: ROUTES.GENE_REGULATION,
+    hint: "Select a dataset and a gene in the sidebar, then press \"Build network\".",
   },
-  multi: {
-    title: "Gene regulation network across datasets",
-    description:
-      "The same network as Gene Regulation, built from several Perturb-seq datasets at once: every effect is the " +
-      "weighted mean (or the median) over the datasets that measured it. A value missing in a dataset is left " +
-      "out, not counted as zero.",
+  {
+    id: "multi",
+    label: "Several datasets combined",
+    to: ROUTES.GENE_REGULATION_ENHANCED,
+    hint: "Add the datasets to combine and select a gene in the sidebar, then press \"Build network\". Every effect is the weighted mean (or the median) over the datasets that measured it.",
   },
-};
+];
 
 const FEATURES = [
   "Upstream: perturbations that lower or raise the gene's mRNA",
   "Downstream: genes lowered or raised when the gene itself is perturbed",
   "Correlated perturbations: perturbations whose genome-wide profile resembles (or mirrors) the gene's",
   "Links among neighbours, kept when their sign agrees with the path through the gene",
-  "Network size presets with |z| and |r| thresholds, applied when the network is built",
+  "Several datasets: every effect is the weighted mean (or the median) over the datasets that measured it; a value missing in a dataset is left out, not counted as zero",
   "Display filters that apply at once: link types, nonspecific genes, minimum number of neighbours",
-  "Cytoscape, Sigma.js and force-directed views; link table and network export (CSV, Excel, GraphML, Cytoscape)",
+  "Link table and network export (CSV, Excel, GraphML, Cytoscape)",
 ];
 
 const TABLE_COLUMNS = [
@@ -79,16 +79,26 @@ const sameList = (a = [], b = []) => a.length === b.length && a.every((value, i)
 
 const GeneRegulationEnhancedPage = ({ mode = "multi", rawResult, isRunning, progressMessage, progressPercentage, settings, core }) => {
   const [selectedView, setSelectedView] = useState(0);
-  const [introOpen, setIntroOpen] = useState(true);
-  const intro = INTRO[mode] || INTRO.multi;
+  const intro = MODULE_INTROS.geneRegulation;
+  const currentMode = MODES.find((m) => m.id === mode) || MODES[1];
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIntroOpen(false), 10000);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (isRunning || rawResult) setIntroOpen(false);
-  }, [isRunning, rawResult]);
+  // Page header with the switch between one dataset and several
+  const header = (
+    <ModuleIntro title={intro.title} description={intro.description} features={FEATURES}>
+      <nav className={styles.modeSwitch} aria-label="Datasets">
+        {MODES.map((m) => (
+          <Link
+            key={m.id}
+            to={m.to}
+            className={m.id === currentMode.id ? styles.modeActive : styles.mode}
+            aria-current={m.id === currentMode.id ? "page" : undefined}
+          >
+            {m.label}
+          </Link>
+        ))}
+      </nav>
+    </ModuleIntro>
+  );
 
   const network = useMemo(() => parseNetwork(rawResult), [rawResult]);
   const meta = network?.meta || {};
@@ -127,29 +137,20 @@ const GeneRegulationEnhancedPage = ({ mode = "multi", rawResult, isRunning, prog
   if (!network) {
     return (
       <div className={styles.mainView}>
+        {header}
         {isRunning ? (
           <LoadingPage progressMessage={progressMessage} progressPercentage={progressPercentage} />
         ) : (
-          <div>
-            <ModuleIntro
-              title={intro.title}
-              description={intro.description}
-              features={FEATURES}
-              expanded={introOpen}
-              onChange={setIntroOpen}
-            />
+          <>
             {rawResult && (
               <Notice kind="danger" title="No network to show.">
                 The result could not be read. Run the analysis again.
               </Notice>
             )}
             <Notice kind="info">
-              {mode === "single"
-                ? "Select a dataset and a gene in the sidebar, then press Build Gene Network."
-                : "Add the datasets to combine and select a gene in the sidebar, then press Expand Gene Network."}
+              {currentMode.hint} <DemoLink topic="Gene regulation" />
             </Notice>
-            <VideoHelpPage videoFile={helpVideo} />
-          </div>
+          </>
         )}
       </div>
     );
@@ -157,6 +158,7 @@ const GeneRegulationEnhancedPage = ({ mode = "multi", rawResult, isRunning, prog
 
   return (
     <div className={styles.mainView}>
+      {header}
       <div className={`${styles.result} ${isRunning ? styles.resultBusy : ""}`} aria-busy={isRunning}>
         {isRunning && (
           <div className={styles.runningOverlay} role="status" data-testid="regulation-running">
@@ -208,7 +210,7 @@ const GeneRegulationEnhancedPage = ({ mode = "multi", rawResult, isRunning, prog
         <Toolbar className={styles.viewBar}>
           <ButtonGroup
             items={[
-              { icon: <FaChartBar />, key: 0, label: "Network Graph" },
+              { icon: <FaChartBar />, key: 0, label: "Network" },
               { icon: <FaTable />, key: 1, label: "Link Table" },
             ]}
             onSelected={(key) => setSelectedView(key)}

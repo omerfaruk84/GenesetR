@@ -101,7 +101,6 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "ngrok-skip-browser-warning": "69420", // Add ngrok header for consistency
         },
         body: JSON.stringify({
           name: name.trim(),
@@ -141,7 +140,7 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
       debugError("Error:", error);
       setNotification({
         open: true,
-        message: `Error submitting gene signature: ${error.message}. Please make sure the backend server is running.`,
+        message: `The gene signature could not be submitted: ${error.message}. Please try again later.`,
         severity: "error"
       });
     } finally {
@@ -188,7 +187,7 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
         setIsError(true);
         setNotification({
           open: true,
-          message: "Failed to load gene signatures. Please check if the backend server is running.",
+          message: error?.message || "The gene signatures could not be loaded. Please try again later.",
           severity: "error"
         });
       } finally {
@@ -210,7 +209,6 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "ngrok-skip-browser-warning": "69420", // Add ngrok header for consistency
         },
       });
       
@@ -239,19 +237,13 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
       
       // More specific error messages
       if (error.name === 'TypeError' && (error.message === 'Failed to fetch' || error.message.includes('NetworkError'))) {
-        const errorMsg = `Cannot connect to server at ${SERVER_ADRESS}.\n\n` +
-          `Please ensure:\n` +
-          `1. The backend server is running (python API/main.py or uvicorn main:app --port 8443)\n` +
-          `2. Redis is running (redis-server)\n` +
-          `3. Celery worker is running (celery -A tasks.celery worker)\n` +
-          `4. The server is accessible at ${SERVER_ADRESS}`;
-        throw new Error(errorMsg);
+        throw new Error(
+          "Cannot reach the GeneSetR server. Check your internet connection and try again; " +
+            "if the problem persists, the service may be temporarily unavailable."
+        );
       }
       // Re-throw with more context
-      if (error.message && !error.message.includes('Cannot connect')) {
-        throw new Error(`API request failed: ${error.message}`);
-      }
-      throw error;
+      throw new Error(`The gene signature database could not be loaded: ${error.message || "unknown error"}`);
     }
   }
 
@@ -281,7 +273,6 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
           headers: {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "ngrok-skip-browser-warning": "69420", // Add ngrok header for consistency
           }
         }
       )
@@ -426,7 +417,7 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
     muiToolbarAlertBannerProps: isError
       ? {
           color: "error",
-          children: "Error loading data - please check if the backend server is running",
+          children: "The gene signatures could not be loaded. Please try again later.",
         }
       : undefined,
     onGlobalFilterChange: setGlobalFilter,

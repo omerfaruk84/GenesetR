@@ -5,237 +5,204 @@
 }
 
 .uploadPage {
-  padding: 24px 20px 60px;
-  max-width: 900px;
-  margin: 0 auto;
+  @include page.inner(900px);
 
-  .descriptionAccordion {
-    margin-bottom: 20px;
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
   }
 
-  .requirementsList {
-    margin: 8px 0;
-    padding-left: 24px;
-
-    li {
-      margin-bottom: 4px;
-    }
-  }
-
-  .uploadContainer {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  .uploadForm {
-    padding: 28px;
-    border: 1px solid var(--gs-border);
-    border-radius: 8px;
-    box-shadow: none;
-
-    .dropZone {
-      border: 2px dashed var(--gs-border-strong);
-      border-radius: 8px;
-      padding: 48px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      background-color: var(--gs-surface-alt);
-      margin-bottom: 16px;
-
-      &:hover {
-        border-color: var(--gs-accent);
-        background-color: var(--gs-hover);
-      }
-
-      &.dragging {
-        border-color: var(--gs-accent);
-        background-color: var(--gs-accent-soft);
-        border-style: solid;
-      }
-
-      &.error {
-        border-color: var(--gs-danger);
-        background-color: var(--gs-danger-soft);
-      }
-
-      .uploadIcon {
-        font-size: 52px;
-        color: var(--gs-accent);
-        margin-bottom: 16px;
-      }
-
-      .fileInfo {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-
-        .fileName {
-          font-weight: 600;
-          color: var(--gs-text);
-          word-break: break-word;
-          max-width: 100%;
-        }
-      }
-    }
-
-    .errorAlert {
-      margin-bottom: 16px;
-    }
-
-    .optionsBox {
-      margin: 24px 0;
-      padding: 16px;
-      border: 1px solid var(--gs-border);
-      background-color: var(--gs-surface-alt);
-      border-radius: 8px;
-
-      .optionHelp {
-        margin-left: 32px;
-        margin-bottom: 12px;
-        display: block;
-      }
-    }
-
-    .uploadButton {
-      margin-top: 24px;
-      padding: 12px;
-      font-size: 16px;
-    }
-  }
-
-  .progressCard {
-    padding: 16px;
-    border: 1px solid var(--gs-border);
-    border-radius: 8px;
-    box-shadow: none;
-
-    .progressBar {
-      position: relative;
-      margin: 24px 0;
-
-      .progressText {
-        position: absolute;
-        top: -24px;
-        right: 0;
-        font-weight: 500;
-      }
-    }
-
-    .currentStep {
-      margin: 16px 0;
-      font-weight: 500;
-      color: var(--gs-text);
-      text-align: center;
-    }
-
-    .progressNote {
-      margin-top: 16px;
-      text-align: center;
-      font-style: italic;
-    }
-  }
-
-  .successCard {
-    padding: 16px;
-    background-color: var(--gs-success-soft);
-    border: 1px solid var(--gs-success);
-    border-radius: 8px;
-    box-shadow: none;
-
-    .successHeader {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-
-      .successIcon {
-        font-size: 40px;
-        color: var(--gs-success);
-      }
-    }
-
-    .datasetInfo {
-      margin: 16px 0;
-      padding: 12px;
-      background-color: var(--gs-surface);
-      border: 1px solid var(--gs-border);
-      border-radius: 6px;
-    }
-
-    .successActions {
-      display: flex;
-      gap: 12px;
-      margin-top: 24px;
-      flex-wrap: wrap;
-
-      button {
-        flex: 1;
-        min-width: 180px;
-      }
-    }
-  }
-
-  .errorCard {
-    padding: 16px;
-    background-color: var(--gs-danger-soft);
-    border: 1px solid var(--gs-danger);
-    border-radius: 8px;
-    box-shadow: none;
-
-    .errorHeader {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-
-      .errorIcon {
-        font-size: 40px;
-        color: var(--gs-danger);
-      }
-    }
-
-    .errorMessage {
-      margin: 16px 0;
-    }
-
-    .errorActions {
-      display: flex;
-      gap: 12px;
-      margin-top: 24px;
-
-      button {
-        min-width: 150px;
-      }
-    }
+  > section + section {
+    margin-top: 16px;
   }
 }
 
-// Responsive design
-@media (max-width: 768px) {
-  .uploadPage {
-    padding: 16px;
+// (nested: the shell colours every <p> with the text colour)
+.uploadPage .lead {
+  margin: 0 0 8px;
+  color: var(--gs-muted);
+  line-height: 1.5;
+}
 
-    .uploadForm {
-      padding: 24px 16px;
+.requirements {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
 
-      .dropZone {
-        padding: 32px 16px;
-      }
+  summary {
+    width: fit-content;
+    color: var(--gs-link);
+    cursor: pointer;
+  }
+
+  ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+  }
+
+  li {
+    margin-bottom: 2px;
+  }
+}
+
+.help {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gs-muted);
+}
+
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 20px;
+  border: 2px dashed var(--gs-border-strong);
+  border-radius: 8px;
+  background: var(--gs-surface-alt);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--gs-accent);
+    background: var(--gs-hover);
+    outline: none;
+  }
+
+  &.dragging {
+    border-color: var(--gs-accent);
+    background: var(--gs-accent-soft);
+  }
+
+  &.error {
+    border-color: var(--gs-danger);
+  }
+}
+
+.uploadIcon {
+  font-size: 40px;
+  color: var(--gs-muted);
+}
+
+.fileInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.fileName {
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--gs-border-strong);
+    border-radius: 6px;
+    background: var(--gs-surface);
+    color: var(--gs-text);
+    font-family: inherit;
+    font-size: 14px;
+
+    &:focus {
+      outline: 2px solid var(--gs-focus);
+      outline-offset: -1px;
     }
+  }
 
-    .successCard,
-    .errorCard {
-      .successActions,
-      .errorActions {
-        flex-direction: column;
+  textarea {
+    resize: vertical;
+  }
+}
 
-        button {
-          width: 100%;
-        }
-      }
-    }
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gs-text);
+}
+
+.fieldError {
+  font-size: 13px;
+  color: var(--gs-danger);
+}
+
+.options {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 6px;
+    padding: 0;
+  }
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  cursor: pointer;
+
+  input {
+    margin-top: 3px;
+    accent-color: var(--gs-accent);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.progressTrack {
+  position: relative;
+  height: 8px;
+  margin: 4px 0 10px;
+  border-radius: 999px;
+  background: var(--gs-surface-alt);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gs-accent);
+  transition: width 0.3s ease;
+}
+
+.progressIndeterminate {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--gs-accent);
+  animation: slide 1.2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  from {
+    left: -30%;
+  }
+
+  to {
+    left: 100%;
   }
 }

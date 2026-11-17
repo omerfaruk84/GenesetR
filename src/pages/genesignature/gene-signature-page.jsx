@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { connect } from 'react-redux';
 import { GeneSignature } from '../../components/genesignature/genesignature';
 import styles from './gene-signature-page.module.scss';
 import { ModulePathNames } from '../../store/results/enums';
-import VideoHelpPage from '../../components/video-help';
-import helpVideo from '../../common/videos/6.webm';
-import { ModuleIntro } from '../../components/ui';
+import { DemoLink, ModuleIntro, Notice } from '../../components/ui';
+import { MODULE_INTROS } from '../../components/ui/intros';
 import { LoadingPage } from '../../components/loading-page';
 import { normalizeGeneSignatureFormula } from '../../store/results';
 
@@ -20,15 +19,7 @@ const normalizeDatasetIds = (datasets = []) => {
     .filter(Boolean);
 };
 
-const moduleDescription = {
-  title: "Gene Signature Analysis",
-  description: "This module identifies genes that induce specific phenotypes upon their perturbation by applying mathematical expressions to z-score normalized data. It helps to identify sets of genes responsible for specific phenotypic changes (e.g. genes that regulate ER stress, cholesterol biosynthesis, etc).",
-  tabs: {
-    chart: "Graph showing perturbations ranked by their effect on the gene signature. Orange dots indicate perturbations that increase the signature, purple dots decrease it.",
-    table: "Table of all perturbations showing their effect direction and z-scores based on the gene signature analysis.",
-    similarGenes: "This table lists genes that show similar expression patterns to your gene signature and may be considered for inclusion in the signature to enhance its specificity. Higher similarity scores indicate stronger correlation with your signature."
-  }
-};
+const intro = MODULE_INTROS.genesignature;
 
 const GeneSignaturePage = ({ 
   geneRegulationResults, 
@@ -40,8 +31,6 @@ const GeneSignaturePage = ({
   genesignatureSettings,
   path
 }) => {
-  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
-
   const signature = (coreSettings?.signatureFormula || "").trim();
   const formulaKey = normalizeGeneSignatureFormula(signature);
   const selectedDatasets = normalizeDatasetIds(genesignatureSettings?.selectedDatasets || []);
@@ -58,22 +47,6 @@ const GeneSignaturePage = ({
   const isMultiDatasetRunning = calcResults?.["genesignatureMultiDataset"]?.running;
   const isAnyCalculationRunning = isMainCalculationRunning || isMultiDatasetRunning;
 
-  // Auto-close description after 10 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsDescriptionExpanded(false);
-    }, 10000); // 10 seconds
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Close description when calculation runs or results appear
-  useEffect(() => {
-    if (isAnyCalculationRunning || geneRegulationResults) {
-      setIsDescriptionExpanded(false);
-    }
-  }, [isAnyCalculationRunning, geneRegulationResults]);
-  
   // Get progress state from the currently running calculation
   const getProgressState = () => {
     if (isMultiDatasetRunning) {
@@ -94,8 +67,8 @@ const GeneSignaturePage = ({
   const progressState = getProgressState();
 
   return (
-    
     <div className={styles.mainView}>
+      <ModuleIntro title={intro.title} description={intro.description} features={intro.features} />
       {isAnyCalculationRunning && (
         <LoadingPage 
           progressMessage={progressState.message}
@@ -112,16 +85,11 @@ const GeneSignaturePage = ({
           similarLoading={genesignatureSimilarLoading}
         />
         ) : (
-            <div>  
-            <ModuleIntro
-              title={moduleDescription.title}
-              description={moduleDescription.description}
-              expanded={isDescriptionExpanded}
-              onChange={setIsDescriptionExpanded}
-            />
-            <VideoHelpPage videoFile={helpVideo}/>
-            </div>
-          )}
+          <Notice kind="info">
+            Write a signature in the sidebar (for example <code>HSPA5+DDIT3-TUBB</code>) or load the example, tick a
+            dataset and press "Score signature". <DemoLink topic="Gene signature" />
+          </Notice>
+        )}
       </>
       )}
     </div>

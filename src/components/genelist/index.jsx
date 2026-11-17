@@ -261,7 +261,6 @@ const Genelist = ({
           result = result.replace(/^[+-]|[+-]$/g, "");
         }
 
-        console.log("currentGenes", currentGene, oldSymbols, newSymbols);
         return result;
       });
     },
@@ -277,7 +276,7 @@ const Genelist = ({
         return names;
       })
       .catch((error) => {
-        console.log(error);
+        console.error(error);
         toast({
           message: {
             type: "Error",
@@ -652,14 +651,12 @@ const Genelist = ({
                 >
                   <Select
                     onChange={({ target: { value } }) => {
-                      //console.log("value", value);
                       setSelectedGeneList(value);
                       setNewGeneListName(value);
                       setsaveListChecked(false);
 
                       getGenelistById(value)
                         .then((result) => {
-                          //console.log(result);
                           setGenes(result.genes);
                           setNewGeneListDescription(result?.description);
                         })
@@ -788,7 +785,6 @@ const Genelist = ({
                   icon={<FaTrash />}
                   label="DELETE"
                   onClick={() => {
-                    console.log("Deleting", selectedGeneList);
                     removeGenelistById(selectedGeneList);
                   }}
                 />

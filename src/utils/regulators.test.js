@@ -8,7 +8,6 @@ import {
   callDirection,
   callEvidence,
   callTone,
-  divergingColor,
   fitsInAddress,
   measuredSummary,
   parseSymbols,
@@ -118,12 +117,6 @@ describe("rows of the regulators API", () => {
     expect(rows[0].byDataset).toBe("TFAtlas=4.61; K562gwps=-2.45; JurkatEssential=-9.12");
     expect(rows[1]).toMatchObject({ rank: 2, tf: "BACH1", gain: "", byDataset: "" });
     expect(regulatorExportRows(undefined, "x")).toEqual([]);
-  });
-
-  test("score colours are red above zero, blue below, none for a missing value", () => {
-    expect(divergingColor(6, 6)).toBe("rgba(200, 55, 60, 0.85)");
-    expect(divergingColor(-60, 6)).toBe("rgba(45, 105, 190, 0.85)");
-    expect(divergingColor(null, 6)).toBe("transparent");
   });
 });
 

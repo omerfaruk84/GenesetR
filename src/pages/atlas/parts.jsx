@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ATLAS_AXES, AXIS_TEXT, percent } from "../../utils/atlas";
-import { divergingColor } from "../../utils/regulators";
+import { DivergingValue } from "../../components/ui";
 import styles from "./atlas-page.module.scss";
 
 export const plural = (count, noun) => `${Number(count || 0).toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
@@ -17,9 +17,9 @@ export const slug = (text) =>
 
 /** A number on the blue-white-red scale that the consensus tables use. */
 export const Score = ({ value, limit = 6, digits = 2 }) => (
-  <span className={styles.value} style={{ background: divergingColor(value, limit) }}>
+  <DivergingValue className={styles.value} value={value} limit={limit}>
     {fmt(value, digits)}
-  </span>
+  </DivergingValue>
 );
 
 /** Confidence of a predicted function as a bar and a percentage. */

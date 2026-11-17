@@ -3,16 +3,11 @@ import { Link } from "react-router-dom";
 import { fetchDrugsForGene } from "../../store/api/drugs";
 import { drugPagePath } from "../../utils/perturbationKind";
 import styles from "./gene-page.module.scss";
+import { DivergingValue } from "../../components/ui";
 
 const fmt = (value, digits = 2) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "–";
 
-const divergingColor = (value, limit) => {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "transparent";
-  const t = Math.max(-1, Math.min(1, value / limit));
-  const alpha = Math.abs(t) * 0.85;
-  return t >= 0 ? `rgba(200, 55, 60, ${alpha})` : `rgba(45, 105, 190, ${alpha})`;
-};
 
 /** Ranked drugs ({ drug, [valueKey] }) with a small value bar. */
 const DrugList = ({ title, rows, valueKey, limit, names, digits = 2 }) => (
@@ -27,9 +22,9 @@ const DrugList = ({ title, rows, valueKey, limit, names, digits = 2 }) => (
             <Link className={styles.geneLink} to={drugPagePath(row.drug)} title={`Open the drug page of ${names[row.drug] || row.drug}`}>
               {names[row.drug] || row.drug}
             </Link>
-            <span className={styles.value} style={{ background: divergingColor(row[valueKey], limit) }}>
+            <DivergingValue className={styles.value} value={row[valueKey]} limit={limit}>
               {fmt(row[valueKey], digits)}
-            </span>
+            </DivergingValue>
           </li>
         ))}
       </ol>

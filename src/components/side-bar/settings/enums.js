@@ -8,12 +8,10 @@ const SettingsTypes = {
   UMAP_SETTINGS: "UMAP Settings",
   TSNE_SETTINGS: "tSNE Settings",
   HEAT_MAP: "Clustering",
-  HEAT_MAP_TARGET_GENE_LIST: "Target Gene List",
   INCHLIB_SETTINGS: "Heatmap Display",
   PATH_FINDER_SETTINGS: "Path Explorer Settings",
   GRAPHMAP_SETTINGS: "Gene Regulation Settings",
   SCATTERPLOT_SETTINGS: "Scatter Plot Settings",
-  GENESETENRICHMENT_SETTINGS: "GSEA Settings",
   GENE_SIGNATURE_SETTINGS: "Gene Signature Settings",
   EXPRESSION_ANALYZER_SETTINGS: "Expression Analyzer Settings",
   GENELIST_COMPARE_SETTINGS: "Genelist Comparer Settings",
@@ -47,14 +45,6 @@ const CoreSettingsTypes = {
   DATASET_ADDED: "datasetAdded",
   LAST_TASK_ID: "lastTaskID",
   SELECTED_DATASETS: "selectedDatasets",
-};
-
-const GraphmapSettingsTypes = {
-  REPULSION: "repulsion",
-  LAYOUT: "layout",
-  ISOLATED_NODES: "isolatednodes",
-  TARGET_LIST: "targetGeneList",
-  GRAPH_TYPE: "graphType",
 };
 
 const CorrelationSettingsTypes = {
@@ -182,12 +172,6 @@ const ScatterPlotSettingsTypes = {
   PROJECTION: "projection",
 };
 
-const GeneSetEnrichmentSettingsTypes = {
-  DATASETS: "gseaDatasets",
-  GENELIST: "genes",
-  ISBARGRAPH: "isBargraph",
-};
-
 const GeneSignatureSettingsTypes = {
   FILTER: "filter",
   GENES_TO_LABEL: "genesTolabel",
@@ -278,9 +262,7 @@ export {
   GeneRegulationEnhancedSettingsTypes,
   HeatMapSettingsTypes,
   PathFinderSettingsTypes,
-  GraphmapSettingsTypes,
   ScatterPlotSettingsTypes,
-  GeneSetEnrichmentSettingsTypes,
   GeneSignatureSettingsTypes,
   ExpressionAnalyzerSettingsTypes,
   PrecomputedDrSettingsTypes,

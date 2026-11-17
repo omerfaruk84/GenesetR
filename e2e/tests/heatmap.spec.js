@@ -89,19 +89,17 @@ test("a clicked cluster is enriched against the heatmap's genes", async ({ page 
   const node = await treeNodePoint(page, "row", 8);
   await page.mouse.click(node.x, node.y);
 
-  // The 60 rows are the background, sent to Enrichr's background API.
+  // The 60 rows are the background, sent with the list to the API's enrichment (no external service).
   await expect(page.getByText("Background: heatmap rows (60)")).toBeVisible();
-  await expect(page.getByText("Ribosome").first()).toBeVisible();
-  await expect(page.getByText("∞").first()).toBeVisible(); // infinite odds ratio survives parsing
-  const background = api.enrichr.find((call) => call.path.endsWith("/addbackground"));
-  expect(background).toBeTruthy();
-  expect(background.body).toContain("PSMA1");
-  expect(api.enrichr.some((call) => call.path.endsWith("/backgroundenrich"))).toBe(true);
-  expect(api.enrichr.some((call) => call.path.endsWith("/Enrichr/enrich"))).toBe(false);
+  await expect(page.getByTestId("enrichment-table").locator("tbody tr").first()).toBeVisible();
+  const enrichments = () => api.integratedRequests.filter((entry) => entry.path === "/api/v1/enrichment");
+  expect(enrichments()[0].body.background).toHaveLength(60);
+  expect(enrichments()[0].body.background).toContain("PSMA1");
+  expect(api.enrichr).toEqual([]);
 
-  // Switching the background off falls back to the genome-wide test.
+  // Switching the background off tests against the API's own background.
   await page.getByText("Background: heatmap rows (60)").click();
-  await expect.poll(() => api.enrichr.some((call) => call.path.endsWith("/Enrichr/enrich"))).toBe(true);
+  await expect.poll(() => enrichments().some((entry) => !entry.body.background)).toBe(true);
   expect(await errors()).toEqual([]);
 });
 
@@ -110,7 +108,7 @@ test("a cluster too small for enrichment says so", async ({ page }) => {
   const node = await treeNodePoint(page, "row", 2, 2);
   expect(node.size).toBe(2);
   await page.mouse.click(node.x, node.y);
-  await expect(page.getByText(/Enrichment is only run for lists of 3-400 genes/)).toBeVisible();
+  await expect(page.getByText(/Enrichment is only run for lists of 3–5,000 genes/)).toBeVisible();
 });
 
 test("the cluster panel opens beside the heatmap and links terms to rows", async ({ page }) => {
@@ -130,14 +128,12 @@ test("the cluster panel opens beside the heatmap and links terms to rows", async
   expect(panelBox.x).toBeGreaterThanOrEqual(heatmapBox.x + heatmapBox.width - 1);
   expect(Math.abs(panelBox.y - heatmapBox.y)).toBeLessThan(80);
 
-  // Hovering a term marks its overlap genes (RPL3, RPL4, RPS3 in the fixture).
-  await panel.getByText("Ribosome").first().hover();
-  await expect.poll(() => withHeatmap(page, (hm) => hm._marks.rows.length)).toBe(3);
-  expect(await withHeatmap(page, (hm) => hm._marks.rows.map((r) => hm._rowLabels[r]).sort())).toEqual([
-    "RPL3",
-    "RPL4",
-    "RPS3",
-  ]);
+  // Hovering a set of the enrichment table marks its overlap genes on the heatmap.
+  const firstSet = panel.getByTestId("enrichment-table").locator("tbody tr").first();
+  const overlapGenes = (await firstSet.locator("td").last().getAttribute("title")).split(", ").sort();
+  await firstSet.hover();
+  await expect.poll(() => withHeatmap(page, (hm) => hm._marks.rows.length)).toBe(overlapGenes.length);
+  expect(await withHeatmap(page, (hm) => hm._marks.rows.map((r) => hm._rowLabels[r]).sort())).toEqual(overlapGenes);
 
   await panel.getByRole("button", { name: "Close the cluster panel" }).click();
   await expect(panel.getByText(/Row cluster/)).toHaveCount(0);
@@ -157,12 +153,11 @@ test("every cluster of a cut can be enriched at once", async ({ page }) => {
   const summary = page.getByTestId("cluster-summary");
   await expect(summary.getByText(`Cluster enrichment · ${sizes.length} clusters`)).toBeVisible();
   const enrichable = sizes.filter((size) => size >= 3).length;
-  await expect(summary.getByText(/Ribosome/)).toHaveCount(enrichable);
+  // Every cluster of 3 genes or more gets its best set, named with its library.
+  await expect(summary.getByText(/\((Hallmark|Reactome|GO BP|CORUM)\)$/)).toHaveCount(enrichable);
   await expect(summary.getByText("Best term of each cluster", { exact: false })).toBeVisible();
   // The best terms are written onto the heatmap's cluster bands.
-  expect(await withHeatmap(page, (hm) => Object.values(hm._clusterLabels.row))).toEqual(
-    Array(enrichable).fill("Ribosome")
-  );
+  expect(await withHeatmap(page, (hm) => Object.values(hm._clusterLabels.row).length)).toBe(enrichable);
 
   // A row of the summary opens that cluster; "All clusters" goes back.
   const first = sizes.findIndex((size) => size >= 3);

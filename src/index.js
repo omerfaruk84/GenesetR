@@ -1,9 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
-import reportWebVitals from "./reportWebVitals";
-import { Application } from "./application";
+// The store first: its modules import each other in a circle (settings slices ->
+// store/api -> store), which only works when store.js starts the evaluation.
 import { store } from "./store/store";
+import { Application } from "./application";
 import "@oliasoft-open-source/react-ui-library/dist/global.css";
 
 // Disable console.log in production
@@ -17,8 +18,3 @@ root.render(
     <Application />
   </Provider>
 );
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();

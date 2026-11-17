@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { connect } from "react-redux";
 import {
   Field,
@@ -45,6 +45,8 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
   // Range of the heatmap on screen (cluster heatmap only); without it the
   // slider keeps the -1..1 of a correlation matrix.
   const rangeInfo = useHeatmapRangeInfo();
+  // Wrapper of this panel's slider (the library takes no ref of its own)
+  const sliderWrapRef = useRef(null);
   const bounds = rangeInfo
     ? sliderBounds(rangeInfo.dataMin, rangeInfo.dataMax)
     : { min: -1, max: 1, step: 0.1, digits: 1 };
@@ -73,9 +75,7 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
       return;
     }
 
-    // Query the slider DOM node (assuming only ONE slider on this page;
-    // if multiple, you'd need something more specific, like a ref or a custom class)
-    const sliderEl = document.querySelector(".multi-range-slider");
+    const sliderEl = sliderWrapRef.current?.querySelector(".multi-range-slider");
 
     if (!sliderEl) return;
 
@@ -100,6 +100,10 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
     inchlibSettings.color_scale.values,
     inchlibSettings.color_percentile_max,
     inchlibSettings.color_percentile_min,
+    // a new range of values mounts a new slider (its key below)
+    bounds.min,
+    bounds.max,
+    bounds.step,
   ]);
 
   return (
@@ -126,45 +130,47 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
           label="Automatic range"
           helpText="2nd to 98th percentile of the values, centred on zero for diverging colour scales. Move the slider to set the range yourself."
         />
-        <MultiRangeSlider
-          // The slider keeps its own state; a new range of values needs a new slider.
-          key={`${bounds.min}:${bounds.max}:${bounds.step}`}
-          min={bounds.min}
-          max={bounds.max}
-          step={bounds.step}
-          labels={sliderLabels}
-          style={{
-            width: "100%",
-            border: "none",
-            boxShadow: "none",
-          }}
-          minValue={shownMin}
-          maxValue={shownMax}
-          subSteps={1}
-          onInput={(e) => {
-            // The slider also reports the values it was given; only a real
-            // move switches to a manual range.
-            const tolerance = bounds.step / 2;
-            if (
-              Math.abs(e.minValue - shownMin) < tolerance &&
-              Math.abs(e.maxValue - shownMax) < tolerance
-            ) {
-              return;
-            }
-            inchlibSettingsChanged({
-              settingName: InchlibSettingsTypes.COLOR_PERCENTILE_MIN,
-              newValue: e.minValue,
-            });
-            inchlibSettingsChanged({
-              settingName: InchlibSettingsTypes.COLOR_PERCENTILE_MAX,
-              newValue: e.maxValue,
-            });
-            inchlibSettingsChanged({
-              settingName: InchlibSettingsTypes.COLOR_RANGE_AUTO,
-              newValue: false,
-            });
-          }}
-        />
+        <div ref={sliderWrapRef}>
+          <MultiRangeSlider
+            // The slider keeps its own state; a new range of values needs a new slider.
+            key={`${bounds.min}:${bounds.max}:${bounds.step}`}
+            min={bounds.min}
+            max={bounds.max}
+            step={bounds.step}
+            labels={sliderLabels}
+            style={{
+              width: "100%",
+              border: "none",
+              boxShadow: "none",
+            }}
+            minValue={shownMin}
+            maxValue={shownMax}
+            subSteps={1}
+            onInput={(e) => {
+              // The slider also reports the values it was given; only a real
+              // move switches to a manual range.
+              const tolerance = bounds.step / 2;
+              if (
+                Math.abs(e.minValue - shownMin) < tolerance &&
+                Math.abs(e.maxValue - shownMax) < tolerance
+              ) {
+                return;
+              }
+              inchlibSettingsChanged({
+                settingName: InchlibSettingsTypes.COLOR_PERCENTILE_MIN,
+                newValue: e.minValue,
+              });
+              inchlibSettingsChanged({
+                settingName: InchlibSettingsTypes.COLOR_PERCENTILE_MAX,
+                newValue: e.maxValue,
+              });
+              inchlibSettingsChanged({
+                settingName: InchlibSettingsTypes.COLOR_RANGE_AUTO,
+                newValue: false,
+              });
+            }}
+          />
+        </div>
       </Field>
 
       <Field labelLeft helpText="Display options for heatmap cells and labels.">

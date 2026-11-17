@@ -1,100 +1,30 @@
-﻿import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { connect } from 'react-redux';
 import { PathFinder } from '../../components/pathfinder';
 import { ModulePathNames } from '../../store/results/enums';
 import styles from './pathfinder-page.module.scss';
-import VideoHelpPage from '../../components/video-help';
-import helpVideo from '../../common/videos/5.webm';
-import { ModuleIntro, Notice } from '../../components/ui';
+import { DemoLink, ModuleIntro, Notice } from '../../components/ui';
+import { MODULE_INTROS } from '../../components/ui/intros';
 import { LoadingPage } from '../../components/loading-page';
-import { coreSettingsChanged } from '../../store/settings/core-settings';
-import { pathfinderDescription } from '../../components/pathfinder/description';
 
-const moduleDescription = pathfinderDescription;
-const PathFinderPage = ({ pathfinderResults, calcResults, coreSettingsChanged: setCoreSettings }) => {
-  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
+const intro = MODULE_INTROS.pathfinder;
 
-  // Check if pathfinder calculation is running
-  const isCalculationRunning = calcResults?.["pathFinderGraph"]?.running;
-
-  // Close description when calculation runs or results appear
-  useEffect(() => {
-    if (isCalculationRunning || pathfinderResults) {
-      setIsDescriptionExpanded(false);
-    }
-  }, [isCalculationRunning, pathfinderResults]);
-
-  // Effect to load pending gene list from localStorage (when opened from enrichment table)
-  useEffect(() => {
-    // Add a small delay to ensure page is fully loaded
-    const timer = setTimeout(() => {
-      const pendingDataKey = `pendingGeneList_/pathfinder`;
-      const pendingData = localStorage.getItem(pendingDataKey);
-      
-      if (pendingData) {
-        try {
-          const data = JSON.parse(pendingData);
-          // Check if data is recent (within last 30 seconds) to avoid stale data
-          if (Date.now() - data.timestamp < 30000) {
-            console.log('Loading gene list from localStorage:', data);
-            
-            // For Path Explorer, we're setting downregulated genes (perturbation list)
-            // Don't clear the upregulated genes list (target list) since both should be visible
-            // Set the gene list in Redux
-            setCoreSettings({
-              settingName: data.settingName,
-              newValue: data.value,
-            });
-            
-            // Remove from localStorage after using
-            localStorage.removeItem(pendingDataKey);
-          } else {
-            console.log('Pending gene list expired, removing from localStorage');
-            localStorage.removeItem(pendingDataKey);
-          }
-        } catch (error) {
-          console.error('Error loading pending gene list:', error);
-          localStorage.removeItem(pendingDataKey);
-        }
-      }
-    }, 100); // 100ms delay to ensure page is loaded
-
-    return () => clearTimeout(timer);
-  }, [setCoreSettings]);
-
-  const progressMessage = calcResults?.["pathFinderGraph"]?.progressMessage;
-  const progressPercentage = calcResults?.["pathFinderGraph"]?.progressPercentage;
+const PathFinderPage = ({ pathfinderResults, calcResults }) => {
+  const state = calcResults?.["pathFinderGraph"];
+  const isCalculationRunning = state?.running;
 
   return (
     <div className={styles.mainView}>
-      {isCalculationRunning && (
-        <LoadingPage 
-          progressMessage={progressMessage}
-          progressPercentage={progressPercentage}
-        />
-      )}
-
-      {!isCalculationRunning && (
-      <>
-      {pathfinderResults ? (
+      <ModuleIntro title={intro.title} description={intro.description} features={intro.features} />
+      {isCalculationRunning ? (
+        <LoadingPage progressMessage={state?.progressMessage} progressPercentage={state?.progressPercentage} />
+      ) : pathfinderResults ? (
         <PathFinder pathFinderGraph={pathfinderResults} />
       ) : (
-        <div>
-          <ModuleIntro
-            title={moduleDescription.title}
-            description={[moduleDescription.description, moduleDescription.description2]}
-            features={moduleDescription.features}
-            expanded={isDescriptionExpanded}
-            onChange={setIsDescriptionExpanded}
-          />
-          <Notice kind="info">
-            Select a dataset in the left sidebar. Enter the perturbed starting points (genes expected to go down) in the first list; genes expected to go up go in the second list, which is used only as targets.
-          </Notice>
-          <VideoHelpPage videoFile={helpVideo}/>
-        </div>
-
-      )}
-      </>
+        <Notice kind="info">
+          Tick a dataset in the sidebar, put the genes you expect to go down in the first list (the genes you expect
+          to go up, if any, in the second) and press "Find paths". <DemoLink topic="Path Explorer" />
+        </Notice>
       )}
     </div>
   );
@@ -105,9 +35,5 @@ const mapStateToProps = ({ calcResults }, { path }) => ({
   pathfinderResults: calcResults?.[ModulePathNames?.[path]]?.result ?? null,
 });
 
-const mapDispatchToProps = (dispatch) => ({
-  coreSettingsChanged: (payload) => dispatch(coreSettingsChanged(payload)),
-});
-
-const MainContainer = connect(mapStateToProps, mapDispatchToProps)(PathFinderPage);
+const MainContainer = connect(mapStateToProps)(PathFinderPage);
 export { MainContainer as PathFinderPage };

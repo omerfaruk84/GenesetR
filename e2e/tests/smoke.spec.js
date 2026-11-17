@@ -615,7 +615,7 @@ test("function atlas: pathways show the knock-downs that move a gene set, and th
   await expect(page).toHaveURL(/tab=pathways&by=gene&.*pert=SCAP/);
   const sets = page.getByTestId("atlas-perturbation-down");
   await expect(sets).toContainText("P26: Cholesterol Homeostasis");
-  await expect(sets).toContainText("Programmes");
+  await expect(sets).toContainText("Modules");
   await sets.getByRole("link", { name: "Cholesterol Homeostasis", exact: true }).click();
   await expect(page).toHaveURL(/\/atlas\?tab=pathways&lib=hallmark&set=Cholesterol%20Homeostasis/);
   await expect(page).not.toHaveURL(/by=gene/);
@@ -878,7 +878,7 @@ test("function atlas: every table export of the gene, module, prediction and pat
   // a co-regulation programme: its own file names and headings
   await page.goto("/atlas?tab=modules&axis=genes&module=26");
   await expect(module.getByTestId("atlas-module-terms")).toBeVisible();
-  const programme = await expectTableExports(page, module, "genesetr-atlas-programme-26-consequence", 2);
+  const programme = await expectTableExports(page, module, "genesetr-atlas-gene-module-26-consequence", 2);
   expect(programme[0]).toBe("Direction,Perturbed gene,Mean z,Share agreeing,Member of the module");
 
   // predicted functions: the rows of the page
@@ -976,7 +976,7 @@ test("function atlas: every Send to menu opens its genes in the chosen module", 
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "4 genes" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Function atlas (similarity)" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "DR & Clustering (needs 10+)" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menuitem", { name: "Dimensionality reduction (needs 10+)" })).toHaveAttribute("aria-disabled", "true");
   await page.getByRole("menuitem", { name: "Copy genes" }).click();
   await expect(page.locator("body")).toContainText("4 genes copied");
   // (the clipboard of Windows returns its own line ends)

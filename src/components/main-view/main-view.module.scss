@@ -37,3 +37,11 @@
     width: 100vw;
 
 }
+
+// Phones: less padding around the result (the sidebar is a drawer there)
+@media (max-width: 767px) {
+  .routeContent {
+    padding: 12px 12px 40px;
+    min-width: 0;
+  }
+}

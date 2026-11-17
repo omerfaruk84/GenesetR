@@ -6,7 +6,6 @@
 
 import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-import ForceGraph3D from "react-force-graph-3d";
 import { getGeneInfo } from "../../utils/geneFunctionUtils";
 import { escapeHtml } from "../../utils/escapeHtml";
 import { ErrorBoundary } from "../error-boundary";
@@ -29,6 +28,9 @@ import circular from "graphology-layout/circular";
 import randomLayout from "graphology-layout/random";
 import noverlap from "graphology-layout-noverlap";
 import SigmaLib from "sigma";
+
+// The 3-D renderer brings three.js (about 1 MB): loaded when it is picked.
+const ForceGraph3D = React.lazy(() => import("react-force-graph-3d"));
 
 // Renderer libraries. Grid and radial layouts of the Sigma view are computed
 // here (graphology-layout only has circular, random, circlepack and rotation).
@@ -60,7 +62,7 @@ function graphLook(p) {
     // the gene of interest: a colour no group uses, with a ring in the text colour
     seed: c.hub,
     seedBorder: c.label,
-    // expression links by sign (red raises, green lowers), correlations violet
+    // expression links by sign (red raises, blue lowers), correlations violet
     edges: { raise: c.raise, lower: c.lower, Exp: c.neutral, Corr: c.correlation },
     label: p.text,
     halo: p.bg,
@@ -72,29 +74,15 @@ function graphLook(p) {
   };
 }
 
-// Chrome drawn over the graphs (control panels, tooltips, cards): CSS tokens,
-// so it follows the theme without code.
-const floatPanelStyle = {
-  position: "absolute",
-  top: 12,
-  right: 12,
-  zIndex: 10,
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "flex-end",
-  gap: 10,
-  padding: "8px 12px",
-  border: "1px solid var(--gs-border)",
-  borderRadius: 8,
-  background: "var(--gs-surface)",
-  color: "var(--gs-text)",
-  boxShadow: "var(--gs-shadow)",
-};
+// Chrome of the graphs (controls, tooltips, cards): CSS tokens, so it follows
+// the theme without code. The controls of a renderer sit in a toolbar above the
+// graph (ControlBar), never over the nodes.
+const ControlBar = ({ children }) => <Toolbar style={{ marginBottom: 8 }}>{children}</Toolbar>;
 const controlLabelStyle = {
   display: "flex",
-  flexDirection: "column",
-  gap: 3,
-  fontSize: 11,
+  alignItems: "center",
+  gap: 6,
+  fontSize: 12,
   fontWeight: 600,
   color: "var(--gs-muted)",
 };
@@ -295,7 +283,8 @@ export default function NetworkGraphAlternatives({
           ]}
         />
       </div>
-      <div style={{ height }}>
+      {/* The graph is `height` tall; the renderer's controls come on top of that */}
+      <div style={{ minHeight: height }}>
         {/* A failing renderer must not blank the page: the user can pick another one. */}
         <ErrorBoundary label={`${renderer} network view`} resetKeys={[renderer, graph]}>
           {renderer === "Cytoscape" &&
@@ -313,7 +302,13 @@ export default function NetworkGraphAlternatives({
               <SigmaFallback {...common} />
             ))}
           {renderer === "ForceGraph2D" && <ForceGraph2DRenderer {...common} />}
-          {renderer === "ForceGraph3D" && <ForceGraph3DRenderer {...common} />}
+          {renderer === "ForceGraph3D" && (
+            <React.Suspense
+              fallback={<div style={{ padding: 16, color: "var(--gs-muted)" }}>Loading the 3-D view...</div>}
+            >
+              <ForceGraph3DRenderer {...common} />
+            </React.Suspense>
+          )}
         </ErrorBoundary>
       </div>
     </div>
@@ -736,8 +731,8 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
   }, []);
 
   return (
-    <div style={canvasFrame(look, height)}>
-      <div style={floatPanelStyle}>
+    <>
+      <ControlBar>
         <label style={controlLabelStyle}>
           Layout
           <select
@@ -772,17 +767,18 @@ function CytoscapeRenderer({ nodes, edges, deg, height, settings, nodeById, maxD
           />
           Labels
         </label>
+      </ControlBar>
+      <div style={canvasFrame(look, height)}>
+        <CytoscapeComponent
+          elements={elements}
+          stylesheet={stylesheet}
+          style={{ width: "100%", height: "100%" }}
+          layout={layoutOptions}
+          wheelSensitivity={0.2}
+          cy={(cy) => (cyRef.current = cy)}
+        />
       </div>
-
-      <CytoscapeComponent
-        elements={elements}
-        stylesheet={stylesheet}
-        style={{ width: "100%", height: "100%" }}
-        layout={layoutOptions}
-        wheelSensitivity={0.2}
-        cy={(cy) => (cyRef.current = cy)}
-      />
-    </div>
+    </>
   );
 }
 
@@ -980,9 +976,8 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
   };
 
   return (
-    <div style={canvasFrame(look, height)}>
-      {/* Control panel */}
-      <div style={{ ...floatPanelStyle, flexDirection: "column", alignItems: "stretch", minWidth: 180 }}>
+    <>
+      <ControlBar>
         <label style={controlLabelStyle}>
           Layout
           <select
@@ -1020,84 +1015,86 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
           />
           Show Labels
         </label>
-      </div>
+      </ControlBar>
+      <div style={canvasFrame(look, height)}>
 
-      {/* Enhanced Tooltip */}
-      {tooltip && (
-        <div style={{
-          position: "absolute",
-          left: "12px",
-          top: "12px",
-          background: "var(--gs-surface)",
-          color: "var(--gs-text)",
-          border: "1px solid var(--gs-border-strong)",
-          padding: "10px 12px",
-          borderRadius: 8,
-          fontSize: 12,
-          lineHeight: 1.45,
-          maxWidth: "300px",
-          zIndex: 15,
-          boxShadow: "var(--gs-shadow-pop)",
-        }}>
-          <div style={{ fontWeight: 600, marginBottom: 6, fontSize: 14 }}>
-            {tooltip.nodeId}
-            {tooltip.geneInfo?.name && (
-              <span style={{ fontWeight: 400, color: "var(--gs-muted)", marginLeft: 4 }}>
-                ({tooltip.geneInfo.name})
-              </span>
+        {/* Enhanced Tooltip */}
+        {tooltip && (
+          <div style={{
+            position: "absolute",
+            left: "12px",
+            top: "12px",
+            background: "var(--gs-surface)",
+            color: "var(--gs-text)",
+            border: "1px solid var(--gs-border-strong)",
+            padding: "10px 12px",
+            borderRadius: 8,
+            fontSize: 12,
+            lineHeight: 1.45,
+            maxWidth: "300px",
+            zIndex: 15,
+            boxShadow: "var(--gs-shadow-pop)",
+          }}>
+            <div style={{ fontWeight: 600, marginBottom: 6, fontSize: 14 }}>
+              {tooltip.nodeId}
+              {tooltip.geneInfo?.name && (
+                <span style={{ fontWeight: 400, color: "var(--gs-muted)", marginLeft: 4 }}>
+                  ({tooltip.geneInfo.name})
+                </span>
+              )}
+            </div>
+            {tooltip.role && <div>{tooltip.role}</div>}
+            <div>Neighbours: {tooltip.neighbourCount}</div>
+            {Number.isFinite(tooltip.kd) && <div>Own mRNA under its perturbation: z = {(+tooltip.kd).toFixed(2)}</div>}
+            {tooltip.geneInfo?.description && (
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--gs-border)", color: "var(--gs-muted)", fontSize: 11, lineHeight: 1.4 }}>
+                {tooltip.geneInfo.description}
+              </div>
             )}
           </div>
-          {tooltip.role && <div>{tooltip.role}</div>}
-          <div>Neighbours: {tooltip.neighbourCount}</div>
-          {Number.isFinite(tooltip.kd) && <div>Own mRNA under its perturbation: z = {(+tooltip.kd).toFixed(2)}</div>}
-          {tooltip.geneInfo?.description && (
-            <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--gs-border)", color: "var(--gs-muted)", fontSize: 11, lineHeight: 1.4 }}>
-              {tooltip.geneInfo.description}
-            </div>
-          )}
-        </div>
-      )}
+        )}
 
-      <SigmaContainer
-        // remounted on a theme switch: label and hover colours are settings
-        key={look.mode}
-        style={{ width: "100%", height: "100%", background: look.background }}
-        graph={graph}
-        settings={{
-          allowInvalidContainer: true,
-          enableEdgeEvents: true,
-          renderLabels: showLabels,
-          renderEdgeLabels: false,
-          labelRenderedSizeThreshold: 8,
-          labelSize: 12,
-          labelFont: 'Inter, "Segoe UI", Arial, sans-serif',
-          labelWeight: '600',
-          labelColor: { color: look.label },
-          defaultEdgeColor: look.edges.Exp,
-          labelDensity: 0.5,
-          labelGridCellSize: 100,
-          minCameraRatio: 0.1,
-          maxCameraRatio: 10,
-          // Enhanced interactivity
-          enableNodeDrag: true,
-          zIndex: true,
-          // Labels use sigma's default renderer; the hover box follows the theme
-          defaultDrawNodeHover: drawThemedHover,
-        }}
-      >
-        <SigmaAutoFit />
-        <SigmaInteractivity
-          onNodeHover={handleNodeHover}
-          onNodeClick={handleNodeClick}
-          selectedNode={selectedNode}
-          hoveredNode={hoveredNode}
-        />
-        <ControlsContainer position="bottom-right">
-          <ZoomControl />
-          <FullScreenControl />
-        </ControlsContainer>
-      </SigmaContainer>
-    </div>
+        <SigmaContainer
+          // remounted on a theme switch: label and hover colours are settings
+          key={look.mode}
+          style={{ width: "100%", height: "100%", background: look.background }}
+          graph={graph}
+          settings={{
+            allowInvalidContainer: true,
+            enableEdgeEvents: true,
+            renderLabels: showLabels,
+            renderEdgeLabels: false,
+            labelRenderedSizeThreshold: 8,
+            labelSize: 12,
+            labelFont: 'Inter, "Segoe UI", Arial, sans-serif',
+            labelWeight: '600',
+            labelColor: { color: look.label },
+            defaultEdgeColor: look.edges.Exp,
+            labelDensity: 0.5,
+            labelGridCellSize: 100,
+            minCameraRatio: 0.1,
+            maxCameraRatio: 10,
+            // Enhanced interactivity
+            enableNodeDrag: true,
+            zIndex: true,
+            // Labels use sigma's default renderer; the hover box follows the theme
+            defaultDrawNodeHover: drawThemedHover,
+          }}
+        >
+          <SigmaAutoFit />
+          <SigmaInteractivity
+            onNodeHover={handleNodeHover}
+            onNodeClick={handleNodeClick}
+            selectedNode={selectedNode}
+            hoveredNode={hoveredNode}
+          />
+          <ControlsContainer position="bottom-right">
+            <ZoomControl />
+            <FullScreenControl />
+          </ControlsContainer>
+        </SigmaContainer>
+      </div>
+    </>
   );
 }
 
@@ -1302,8 +1299,8 @@ function ForceGraph2DRenderer({ nodes, edges, deg, height, settings, nodeById, m
   );
 
   return (
-    <div style={canvasFrame(look, height)}>
-      <div style={{ ...floatPanelStyle, zIndex: 5 }}>
+    <>
+      <ControlBar>
         <label style={controlLabelStyle}>
           Layout
           <select value={layout} onChange={(e) => setLayout(e.target.value)} style={selectStyle}>
@@ -1314,80 +1311,82 @@ function ForceGraph2DRenderer({ nodes, edges, deg, height, settings, nodeById, m
             <option value="layersByDegree">Layers by Degree</option>
           </select>
         </label>
-      </div>
+      </ControlBar>
+      <div style={canvasFrame(look, height)}>
 
-      <ForceGraph2D
-        ref={fgRef}
-        graphData={data}
-        height={height}
-        backgroundColor={look.background}
-        cooldownTicks={layout === "force" ? 100 : 0}
-        nodeRelSize={1}
-        // The library's hit area and arrow offset follow nodeVal (area), not the
-        // custom drawing below; without it only a ~2 px centre reacted and the
-        // arrowheads were hidden under the node.
-        nodeVal={(node) => nodeSize(getNode(node.id) || {}, deg, settings, maxDegree) ** 2}
-        enableNodeDrag={true}
-        onNodeDrag={handleNodeDrag}
-        onNodeDragEnd={handleNodeDragEnd}
-        onNodeHover={setHoverNode}
-        onLinkHover={setHoverLink}
-        onNodeClick={(n) => setSelNode(n)}
-        nodeLabel={(n) => getNodeLabel(n)}
-        linkLabel={(l) =>
-          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
-            l.label ? `<br/>${escapeHtml(l.label)}` : ""
-          }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
-        }
-        linkDirectionalArrowLength={6}
-        linkDirectionalArrowRelPos={1}
-        linkWidth={(l) => (l === hoverLink ? 3 : l.t2 === "Corr" ? EDGE_WIDTHS.Corr : EDGE_WIDTHS.Exp)}
-        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
-        linkLineDash={(l) => (l.t2 === "Corr" ? [4, 2] : null)}
-        linkDirectionalParticles={(l) => (l === hoverLink ? 4 : 0)}
-        linkDirectionalParticleSpeed={0.006}
-        nodeCanvasObject={(node, ctx, globalScale) => {
-          const ndata = getNode(node.id) || {};
-          const size = nodeSize(ndata, deg, settings, maxDegree);
-          const color = nodeColor(ndata, look);
-
-          if (hoverNode?.id === node.id || selNode?.id === node.id) {
-            ctx.beginPath();
-            ctx.arc(node.x, node.y, size + 6, 0, 2 * Math.PI, false);
-            ctx.fillStyle = look.hoverSoft;
-            ctx.fill();
+        <ForceGraph2D
+          ref={fgRef}
+          graphData={data}
+          height={height}
+          backgroundColor={look.background}
+          cooldownTicks={layout === "force" ? 100 : 0}
+          nodeRelSize={1}
+          // The library's hit area and arrow offset follow nodeVal (area), not the
+          // custom drawing below; without it only a ~2 px centre reacted and the
+          // arrowheads were hidden under the node.
+          nodeVal={(node) => nodeSize(getNode(node.id) || {}, deg, settings, maxDegree) ** 2}
+          enableNodeDrag={true}
+          onNodeDrag={handleNodeDrag}
+          onNodeDragEnd={handleNodeDragEnd}
+          onNodeHover={setHoverNode}
+          onLinkHover={setHoverLink}
+          onNodeClick={(n) => setSelNode(n)}
+          nodeLabel={(n) => getNodeLabel(n)}
+          linkLabel={(l) =>
+            `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
+              l.label ? `<br/>${escapeHtml(l.label)}` : ""
+            }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
           }
+          linkDirectionalArrowLength={6}
+          linkDirectionalArrowRelPos={1}
+          linkWidth={(l) => (l === hoverLink ? 3 : l.t2 === "Corr" ? EDGE_WIDTHS.Corr : EDGE_WIDTHS.Exp)}
+          linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
+          linkLineDash={(l) => (l.t2 === "Corr" ? [4, 2] : null)}
+          linkDirectionalParticles={(l) => (l === hoverLink ? 4 : 0)}
+          linkDirectionalParticleSpeed={0.006}
+          nodeCanvasObject={(node, ctx, globalScale) => {
+            const ndata = getNode(node.id) || {};
+            const size = nodeSize(ndata, deg, settings, maxDegree);
+            const color = nodeColor(ndata, look);
 
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, size, 0, 2 * Math.PI, false);
-          ctx.fillStyle = color;
-          ctx.fill();
-          ctx.strokeStyle = look.halo;
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
+            if (hoverNode?.id === node.id || selNode?.id === node.id) {
+              ctx.beginPath();
+              ctx.arc(node.x, node.y, size + 6, 0, 2 * Math.PI, false);
+              ctx.fillStyle = look.hoverSoft;
+              ctx.fill();
+            }
 
-          // label with a halo in the background colour
-          const fontSize = Math.max(8, 10 / Math.sqrt(globalScale));
-          ctx.font = `600 ${fontSize}px Inter, "Segoe UI", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.lineJoin = "round";
-          ctx.lineWidth = Math.max(2, fontSize / 4);
-          ctx.strokeStyle = look.halo;
-          ctx.strokeText(node.id, node.x, node.y + size + 3);
-          ctx.fillStyle = look.label;
-          ctx.fillText(node.id, node.x, node.y + size + 3);
-        }}
-      />
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, size, 0, 2 * Math.PI, false);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = look.halo;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
 
-      {selNode && (
-        <DetailsCard
-          node={selNode}
-          info={nodeTooltips[selNode.id]}
-          onClose={() => setSelNode(null)}
+            // label with a halo in the background colour
+            const fontSize = Math.max(8, 10 / Math.sqrt(globalScale));
+            ctx.font = `600 ${fontSize}px Inter, "Segoe UI", sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.lineJoin = "round";
+            ctx.lineWidth = Math.max(2, fontSize / 4);
+            ctx.strokeStyle = look.halo;
+            ctx.strokeText(node.id, node.x, node.y + size + 3);
+            ctx.fillStyle = look.label;
+            ctx.fillText(node.id, node.x, node.y + size + 3);
+          }}
         />
-      )}
-    </div>
+
+        {selNode && (
+          <DetailsCard
+            node={selNode}
+            info={nodeTooltips[selNode.id]}
+            onClose={() => setSelNode(null)}
+          />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -1518,8 +1517,8 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
   );
 
   return (
-    <div style={canvasFrame(look, height)}>
-      <div style={{ ...floatPanelStyle, zIndex: 5 }}>
+    <>
+      <ControlBar>
         <label style={controlLabelStyle}>
           Layout
           <select value={layout} onChange={(e) => setLayout(e.target.value)} style={selectStyle}>
@@ -1530,47 +1529,49 @@ function ForceGraph3DRenderer({ nodes, edges, deg, height, settings, look }) {
             <option value="layersByDegree">Layers by Degree</option>
           </select>
         </label>
-      </div>
+      </ControlBar>
+      <div style={canvasFrame(look, height)}>
 
-      <ForceGraph3D
-        ref={fgRef}
-        graphData={data}
-        height={height}
-        backgroundColor={look.background}
-        cooldownTicks={layout === "force" ? 100 : 0}
-        nodeRelSize={4}
-        enableNodeDrag={true}
-        onNodeDrag={handleNodeDrag}
-        onNodeDragEnd={handleNodeDragEnd}
-        onNodeHover={setHoverNode}
-        onLinkHover={setHoverLink}
-        onNodeClick={(n) => setSelNode(n)}
-        nodeLabel={(n) => getNodeLabel(n)}
-        linkLabel={(l) =>
-          `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
-            l.label ? `<br/>${escapeHtml(l.label)}` : ""
-          }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
-        }
-        linkDirectionalArrowLength={4}
-        linkDirectionalArrowRelPos={1}
-        linkWidth={(l) => (l === hoverLink ? 2.5 : l.t2 === "Corr" ? 1 : 1.4)}
-        linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
-        linkOpacity={0.6}
-        linkDirectionalParticles={(l) => (l === hoverLink ? 6 : 0)}
-        linkDirectionalParticleSpeed={0.01}
-        // Default 3D node (sphere) color:
-        nodeColor={(n) => nodeColor(n, look)}
-        nodeOpacity={0.95}
-      />
-
-      {selNode && (
-        <DetailsCard
-          node={selNode}
-          info={nodeTooltips[selNode.id]}
-          onClose={() => setSelNode(null)}
+        <ForceGraph3D
+          ref={fgRef}
+          graphData={data}
+          height={height}
+          backgroundColor={look.background}
+          cooldownTicks={layout === "force" ? 100 : 0}
+          nodeRelSize={4}
+          enableNodeDrag={true}
+          onNodeDrag={handleNodeDrag}
+          onNodeDragEnd={handleNodeDragEnd}
+          onNodeHover={setHoverNode}
+          onLinkHover={setHoverLink}
+          onNodeClick={(n) => setSelNode(n)}
+          nodeLabel={(n) => getNodeLabel(n)}
+          linkLabel={(l) =>
+            `${escapeHtml(l.source?.id || l.source)} → ${escapeHtml(l.target?.id || l.target)}${
+              l.label ? `<br/>${escapeHtml(l.label)}` : ""
+            }${Number.isFinite(l.value) ? `<br/>${l.t2 === "Corr" ? "r" : "z"} = ${(+l.value).toFixed(2)}` : ""}`
+          }
+          linkDirectionalArrowLength={4}
+          linkDirectionalArrowRelPos={1}
+          linkWidth={(l) => (l === hoverLink ? 2.5 : l.t2 === "Corr" ? 1 : 1.4)}
+          linkColor={(l) => (l === hoverLink ? look.hover : edgeColor({ Type2: l.t2, value: l.value }, look))}
+          linkOpacity={0.6}
+          linkDirectionalParticles={(l) => (l === hoverLink ? 6 : 0)}
+          linkDirectionalParticleSpeed={0.01}
+          // Default 3D node (sphere) color:
+          nodeColor={(n) => nodeColor(n, look)}
+          nodeOpacity={0.95}
         />
-      )}
-    </div>
+
+        {selNode && (
+          <DetailsCard
+            node={selNode}
+            info={nodeTooltips[selNode.id]}
+            onClose={() => setSelNode(null)}
+          />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -1581,7 +1582,7 @@ function DetailsCard({ node, info, onClose }) {
       style={{
         position: "absolute",
         right: 12,
-        top: 70,
+        top: 12,
         zIndex: 6,
         background: "var(--gs-surface)",
         color: "var(--gs-text)",

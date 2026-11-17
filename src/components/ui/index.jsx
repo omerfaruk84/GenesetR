@@ -1,12 +1,14 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   FaCheckCircle,
-  FaChevronDown,
   FaExclamationCircle,
   FaExclamationTriangle,
   FaInfoCircle,
 } from "react-icons/fa";
+import { Link } from "react-router-dom";
 import styles from "./ui.module.scss";
+import { divergingStyle } from "../../utils/palette";
+import { usePalette } from "../../utils/theme";
 
 const cx = (...names) => names.filter(Boolean).join(" ");
 
@@ -137,59 +139,62 @@ export const Panel = ({ title, subtitle, actions, flush = false, className, body
 );
 
 /**
- * Introduction of an analysis module: what it does, shown above the result
- * area until the first result arrives. Collapsible.
- *   description  text, or an array of paragraphs
- *   features     array of short lines ("Key features")
- *   expanded / onChange   optional: controlled by the page
+ * Header of a page: an H1 and one short paragraph in plain words, as on the
+ * pages without the sidebar.
+ *   description  text, or an array: the first entry is the lead paragraph,
+ *                the others go into the folded "More about this page" block
+ *   features     short lines, also in the folded block
+ *   children     shown under the lead (a notice, a mode switch, ...)
+ * `expanded`, `onChange` and `defaultExpanded` are accepted for older callers
+ * and ignored: the header no longer folds.
  */
-export const ModuleIntro = ({
-  title,
-  description,
-  features = [],
-  expanded,
-  onChange,
-  defaultExpanded = true,
-  children,
-}) => {
-  const [own, setOwn] = useState(defaultExpanded);
-  const open = expanded === undefined ? own : expanded;
-  const toggle = () => {
-    if (expanded === undefined) setOwn(!open);
-    if (onChange) onChange(!open);
-  };
-  const paragraphs = [].concat(description || []).filter(Boolean);
+// eslint-disable-next-line no-unused-vars
+export const ModuleIntro = ({ title, description, features = [], expanded, onChange, defaultExpanded, children }) => {
+  const [lead, ...more] = [].concat(description || []).filter(Boolean);
+  const hasMore = more.length > 0 || features.length > 0;
   return (
-    <section className={styles.intro}>
-      <button type="button" className={styles.introHeader} aria-expanded={open} onClick={toggle}>
-        <h2 className={styles.introTitle}>{title}</h2>
-        <FaChevronDown
-          className={cx(styles.introChevron, open && styles.introChevronOpen)}
-          size={12}
-          aria-hidden="true"
-        />
-      </button>
-      {open && (
-        <div className={styles.introBody}>
-          {paragraphs.map((text, index) => (
+    <header className={styles.intro}>
+      <h1 className={styles.introTitle}>{title}</h1>
+      {lead && <p className={styles.introLead}>{lead}</p>}
+      {hasMore && (
+        <details className={styles.introMore}>
+          <summary>More about this page</summary>
+          {more.map((text, index) => (
             <p key={index}>{text}</p>
           ))}
           {features.length > 0 && (
-            <>
-              <div className={styles.introFeaturesTitle}>Key features</div>
-              <ul className={styles.introFeatures}>
-                {features.map((feature, index) => (
-                  <li key={index}>{feature}</li>
-                ))}
-              </ul>
-            </>
+            <ul>
+              {features.map((feature, index) => (
+                <li key={index}>{feature}</li>
+              ))}
+            </ul>
           )}
-          {children}
-        </div>
+        </details>
       )}
-    </section>
+      {children}
+    </header>
   );
 };
+
+/**
+ * A number on the red (up) / blue (down) scale of the tables, with a text
+ * colour that stays readable on the fill. `as` is the element ("span", "td").
+ */
+export const DivergingValue = ({ value, limit, as: Tag = "span", className, style, children, ...rest }) => {
+  const p = usePalette();
+  return (
+    <Tag className={className} style={{ ...divergingStyle(value, limit, p), ...style }} {...rest}>
+      {children}
+    </Tag>
+  );
+};
+
+/** Link to the demonstration video of a module on the Help page. */
+export const DemoLink = ({ topic, children = "Watch a demo" }) => (
+  <Link className={styles.demoLink} to={`/about?demo=${encodeURIComponent(topic)}`}>
+    {children}
+  </Link>
+);
 
 /** Small rounded label. tone: "default" | "accent" | "up" | "down"; `label` is a muted prefix. */
 export const Badge = ({ tone = "default", label, title, children }) => (

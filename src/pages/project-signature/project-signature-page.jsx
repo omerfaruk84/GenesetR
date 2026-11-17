@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import { saveAs } from "file-saver";
 import { SendToMenu } from "../../components/send-to";
+import { TableExportButtons } from "../../components/export-buttons";
+import { divergingStyle } from "../../utils/palette";
+import { usePalette } from "../../utils/theme";
 import { runSignatureProjection } from "../../store/api";
 import { parseDeText } from "../../utils/deTable";
 import { EXAMPLE_SIGNATURES } from "../../utils/examples";
@@ -20,17 +22,6 @@ const METHODS = [
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 const fmt = (value, digits = 3) => (value === null || value === undefined ? "–" : Number(value).toFixed(digits));
-
-const scoreColor = (value) => {
-  const t = Math.max(-1, Math.min(1, value));
-  const alpha = Math.abs(t) * 0.8;
-  return t >= 0 ? `rgba(200, 55, 60, ${alpha})` : `rgba(45, 105, 190, ${alpha})`;
-};
-
-const csvCell = (value) => {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 // A match from a drug dataset shows the drug's name and opens the drug page
 const GeneLink = ({ label, drug }) =>
@@ -56,6 +47,7 @@ const GeneLink = ({ label, drug }) =>
  * datasets), or null for a gene.
  */
 const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf = () => null, datasetId }) => {
+  const palette = usePalette();
   const drugs = rows.map((row) => drugOf(row.perturbation));
   const allDrugs = rows.length > 0 && drugs.every(Boolean);
   return (
@@ -92,7 +84,7 @@ const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf =
                 <GeneLink label={row.perturbation} drug={drugs[index]} />
               </td>
               <td className={styles.num}>
-                <span className={styles.value} style={{ background: scoreColor(row[scoreKey]) }}>
+                <span className={styles.value} style={divergingStyle(row[scoreKey], 1, palette)}>
                   {fmt(row[scoreKey])}
                 </span>
               </td>
@@ -108,9 +100,9 @@ const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf =
 };
 
 const ProjectSignaturePage = () => {
-  const datasetList = useSelector((state) => state.settings?.core?.datasetList) || [];
+  const datasetList = useSelector((state) => state.settings?.core?.datasetList);
   const datasets = useMemo(
-    () => datasetList.filter((d) => d.isDrResult !== true && d.isUserUploaded !== true && d.derived !== true),
+    () => (datasetList || []).filter((d) => d.isDrResult !== true && d.isUserUploaded !== true && d.derived !== true),
     [datasetList]
   );
 
@@ -213,23 +205,24 @@ const ProjectSignaturePage = () => {
     }
   };
 
-  const download = () => {
-    const lines = ["dataset,direction,rank,perturbation,score,z,datasets"];
+  // One row per match, for the CSV, TSV and Excel exports
+  const exportRows = () => {
+    const rows = [];
     if (result.combined) {
       ["mimic", "reverse"].forEach((direction) =>
         result.combined[direction].forEach((row, i) =>
-          lines.push(["combined", direction, i + 1, csvCell(row.perturbation), row.mean_score, "", row.datasets].join(","))
+          rows.push({ dataset: "combined", direction, rank: i + 1, perturbation: row.perturbation, score: row.mean_score, z: "", datasets: row.datasets })
         )
       );
     }
     result.datasets.filter((d) => !d.error).forEach((d) =>
       ["mimic", "reverse"].forEach((direction) =>
         d[direction].forEach((row, i) =>
-          lines.push([csvCell(d.dataset), direction, i + 1, csvCell(row.perturbation), row.score, row.z, ""].join(","))
+          rows.push({ dataset: d.dataset, direction, rank: i + 1, perturbation: row.perturbation, score: row.score, z: row.z, datasets: "" })
         )
       )
     );
-    saveAs(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }), "genesetr-signature-projection.csv");
+    return rows;
   };
 
   const current = result && tab !== "combined" ? result.datasets.find((d) => d.dataset === tab) : null;
@@ -386,9 +379,7 @@ const ProjectSignaturePage = () => {
                     {result.signature_genes} signature genes ({result.signature_up} up, {result.signature_down} down) ·{" "}
                     {METHODS.find((m) => m.id === result.method)?.label} · z-scores clipped at ±{result.z_clip}
                   </div>
-                  <button type="button" className={styles.action} onClick={download}>
-                    Download CSV
-                  </button>
+                  <TableExportButtons rows={exportRows} filename="genesetr-signature-projection" />
                 </div>
                 <div className={styles.tabs} role="tablist">
                   {result.combined && (

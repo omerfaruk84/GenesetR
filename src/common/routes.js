@@ -12,10 +12,6 @@ const ROUTES = Object.freeze({
   PERMALINK: "/r",
   CORRELATION: "/correlation",
   DR: "/dr",
-  PCA: "/pca",
-  MDE: "/mde",
-  UMAP: "/umap",
-  TSNE: "/tsne",
   GENE_REGULATION: "/gene-regulation",
   GENE_REGULATION_ENHANCED: "/gene-regulation-enhanced",
   HEATMAP: "/heatmap",
@@ -29,6 +25,23 @@ const ROUTES = Object.freeze({
   UPLOAD_DATASET: "/upload-dataset",
   ABOUTUS: "/about",
 });
+
+/**
+ * The methods of the dimensionality reduction page (ROUTES.DR, method in
+ * `settings.core.currentModule`) are not routes. Their settings and results
+ * are looked up by these keys ("/" + method, kept from the time they were
+ * pages of their own): settings-selector, store/results ModulePathNames.
+ */
+const DR_METHOD_KEYS = Object.freeze({
+  PCA: "/pca",
+  MDE: "/mde",
+  UMAP: "/umap",
+  TSNE: "/tsne",
+  PRECOMPUTED: "/precomputed",
+});
+
+/** Key of a DR method ("pca", "umap", ...) in DR_METHOD_KEYS. */
+const drMethodKey = (method) => "/" + (method || "pca");
 
 const normalizePath = (path) => {
   if (!path) {
@@ -61,4 +74,4 @@ export const isActiveTab = (currentPath, navPath) => {
   );
 };
 
-export { ROUTES };
+export { ROUTES, DR_METHOD_KEYS, drMethodKey };

@@ -10,6 +10,8 @@
  * the tables follow the light/dark theme.
  */
 export const mrtLook = ({ pageSize = 15, maxHeight = "60vh", initialState = {} } = {}) => ({
+  // no "⋮" menu in every column header: sorting is on the header itself
+  enableColumnActions: false,
   enableDensityToggle: false,
   enableFullScreenToggle: true,
   enableColumnResizing: false,

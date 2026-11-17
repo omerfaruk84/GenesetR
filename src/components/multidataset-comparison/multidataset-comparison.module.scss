@@ -120,3 +120,33 @@
     color: var(--gs-faint);
   }
 }
+
+/* Gene tooltip of the first column (drawn by React, fixed to the viewport) */
+.geneTip {
+  position: fixed;
+  z-index: 10000;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--gs-border-strong);
+  border-radius: 6px;
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  box-shadow: var(--gs-shadow-pop);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.geneTipTitle {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--gs-link);
+}
+
+.geneTipText {
+  color: var(--gs-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

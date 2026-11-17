@@ -240,7 +240,7 @@ const MapTab = ({ query, summary }) => {
           </div>
           <aside className={styles.moduleList} aria-label={`${words.module}s of the map`}>
             <h3>
-              {words.module === "module" ? "Modules" : "Programmes"} <span className={styles.count}>{map.modules.length}</span>
+              Modules <span className={styles.count}>{map.modules.length}</span>
             </h3>
             <input
               className={styles.input}

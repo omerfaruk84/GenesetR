@@ -1,0 +1,18 @@
+// Narrow screens: the sidebar is a drawer over the page (see index.jsx).
+
+.overlayHost {
+  // the drawer itself is position: fixed; this keeps a 10 px strip with the
+  // toggle in the flow, so the page does not slide under it
+  flex: none;
+  width: 10px;
+}
+
+.scrim {
+  position: fixed;
+  inset: 60px 0 0 0;
+  z-index: 98; // under the drawer (--zindex-drawer: 99)
+  padding: 0;
+  border: 0;
+  background: rgba(16, 24, 40, 0.45);
+  cursor: pointer;
+}
