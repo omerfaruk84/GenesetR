@@ -65,6 +65,9 @@ const SendToMenu = ({ genes, datasetId, label = "Send to…", exclude = [], styl
   const send = (target) => {
     close();
     const path = dispatch(sendGenesTo(target.id, list, { datasetId }));
+    if (path && target.max && list.length > target.max) {
+      notify("Warning", `Only the first ${target.max} of ${list.length} ${noun}s were sent`, `${target.label} takes at most ${target.max}.`);
+    }
     if (path) navigate(path);
   };
 
@@ -115,6 +118,7 @@ const SendToMenu = ({ genes, datasetId, label = "Send to…", exclude = [], styl
               {target.label}
               {tooFew && ` (needs ${target.min}+)`}
               {single && list.length > 1 && ` (${list[0]} only)`}
+              {target.max && list.length > target.max && ` (first ${target.max} only)`}
             </MenuItem>
           );
         })}

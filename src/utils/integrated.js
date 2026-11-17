@@ -14,6 +14,8 @@ export const GENE_VIEWS = ["perturbation", "measured"];
 
 /** Smallest list of perturbed genes the "common effects" mode accepts. */
 export const MIN_SET_GENES = 2;
+/** Largest perturbation set the API accepts (API routers/integrated.py). */
+export const MAX_SET_GENES = 500;
 
 export const MIN_CONTEXT_CHOICES = [1, 2, 3];
 export const DEFAULT_MIN_CONTEXTS = 2;

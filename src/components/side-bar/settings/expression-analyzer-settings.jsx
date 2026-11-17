@@ -35,42 +35,49 @@ const ExpressionAnalyzerSettings = ({
   const location = useLocation();
   const { pathname } = location;
   useEffect(() => {
+    // A quick dataset switch must not let the options of the earlier dataset arrive last
+    let cancelled = false;
     async function fetchDataAndPopulate() {
       let check = new Set();
       let cellline = coreSettings.cellLine.id;
 
       try {
         await updateGeneLists(cellline);
+        if (cancelled) return;
 
         const perturbVal = await get("geneList_" + cellline + "_perturb");
         addToCheckSet(perturbVal, check);
 
         const genesVal = await get("geneList_" + cellline + "_genes");
+        if (cancelled) return;
         addToCheckSet(genesVal, check);
 
         check.delete(""); // Remove any empty values
 
         // Convert the set to array, filter, and map.
         let temp = Array.from(check)
-          .filter((val) => !val.startsWith("non-"))
+          .filter((val) => typeof val === "string" && !val.startsWith("non-"))
           .map((val) => ({ label: val, value: val }));
 
         // Now that all asynchronous operations are done, sort and set gene options.
         setGeneOptions(temp.sort((a, b) => a.label.localeCompare(b.label)));
       } catch (error) {
-        console.error("Error populating gene options:", error);
+        if (!cancelled) console.error("Error populating gene options:", error);
       }
     }
 
     const addToCheckSet = (val, checkSet) => {
       if (val && val.size > 0) {
         for (let item of val) {
-          checkSet.add(item.split("_")[0]);
+          if (item !== null && item !== undefined) checkSet.add(String(item).split("_")[0]);
         }
       }
     };
 
     fetchDataAndPopulate();
+    return () => {
+      cancelled = true;
+    };
   }, [coreSettings.cellLine.id]);
   return (
     <>

@@ -19,6 +19,10 @@ const GeneSearch = ({
   const navigate = useNavigate();
   const [text, setText] = useState(initialValue);
   const [results, setResults] = useState([]);
+  // The query the suggestions belong to: they arrive after a debounce and a
+  // request, so they can describe an earlier text than the one in the box
+  const [resultsFor, setResultsFor] = useState("");
+  const requestId = useRef(0);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const boxRef = useRef(null);
@@ -28,15 +32,20 @@ const GeneSearch = ({
   // Fetch suggestions shortly after the user stops typing
   useEffect(() => {
     const query = text.trim();
+    requestId.current += 1;
+    const id = requestId.current;
     if (!query || !open) {
       setResults([]);
+      setResultsFor("");
       return undefined;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       searchGenes(query, { signal: controller.signal })
         .then((rows) => {
-          setResults(rows);
+          if (id !== requestId.current) return; // an answer to an earlier query
+          setResults(Array.isArray(rows) ? rows : []);
+          setResultsFor(query);
           setActive(0);
         })
         .catch(() => {});
@@ -74,7 +83,14 @@ const GeneSearch = ({
       setActive((i) => Math.max(i - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      choose(open && results[active] ? results[active].symbol : text);
+      const query = text.trim();
+      if (open && resultsFor === query && results[active]) {
+        choose(results[active].symbol);
+      } else {
+        // Suggestions of an earlier text: take an exact match, else the typed symbol
+        const exact = results.find((row) => String(row.symbol || "").toUpperCase() === query.toUpperCase());
+        choose(exact ? exact.symbol : query);
+      }
     } else if (event.key === "Escape") {
       setOpen(false);
     }

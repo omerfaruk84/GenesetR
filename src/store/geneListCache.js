@@ -14,7 +14,8 @@
  * the meaning of the sets changes.
  */
 
-export const GENE_CACHE_VERSION = 2;
+// 3: allHugoGenes is stored in upper case
+export const GENE_CACHE_VERSION = 3;
 export const GENE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** IndexedDB key of the stamp that belongs to a cached set. */

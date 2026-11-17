@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchIntegratedPerturbationSet } from "../../store/api/integrated";
 import { copyText } from "../../utils/apiSnippets";
 import { EXAMPLE_PERTURBATION_SETS } from "../../utils/examples";
-import { MIN_SET_GENES, integratedPath } from "../../utils/integrated";
+import { MAX_SET_GENES, MIN_SET_GENES, integratedPath } from "../../utils/integrated";
 import { MAX_GENES_IN_ADDRESS, fitsInAddress, parseSymbols, splitSavedList } from "../../utils/regulators";
 import { Controls, ListBox, ResultCard, geneModeLink, plural, useSavedLists } from "./parts";
 import styles from "./integrated-page.module.scss";
@@ -28,7 +28,7 @@ const SetMode = ({ query }) => {
   const savedLists = useSavedLists();
 
   const genes = useMemo(() => parseSymbols(text), [text]);
-  const canRun = genes.length >= MIN_SET_GENES && state !== "running";
+  const canRun = genes.length >= MIN_SET_GENES && genes.length <= MAX_SET_GENES && state !== "running";
 
   // The address holds the list: a shared link, or a link from another page
   const genesKey = query.genes.join(",");
@@ -138,7 +138,12 @@ const SetMode = ({ query }) => {
             {state === "running" ? "Combining the perturbations…" : "Find common effects"}
           </button>
           {genes.length < MIN_SET_GENES && <div className={styles.muted}>Enter at least {MIN_SET_GENES} genes.</div>}
-          {genes.length > MAX_GENES_IN_ADDRESS && (
+          {genes.length > MAX_SET_GENES && (
+            <div className={styles.muted}>
+              At most {MAX_SET_GENES} perturbed genes can be combined; this list has {genes.length}.
+            </div>
+          )}
+          {genes.length > MAX_GENES_IN_ADDRESS && genes.length <= MAX_SET_GENES && (
             <div className={styles.muted}>
               Lists of more than {MAX_GENES_IN_ADDRESS} genes run as usual, but the result cannot be shared as a link.
             </div>

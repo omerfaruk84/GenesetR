@@ -48,6 +48,35 @@ const uniqueName = (name, taken) => {
   return candidate;
 };
 
+const HEADER_TOKENS = /^(GENE|GENES|SYMBOL|SYMBOLS|GENE_SYMBOL|GENE_NAME|GENENAME|HGNC_SYMBOL|NAME|NAMES|ID|GENE_ID|FEATURE|X)$/; // "x": R write.csv of a vector
+const isNumeric = (cell) => cell !== "" && Number.isFinite(Number(cell));
+
+/**
+ * Gene symbols of a plain-text, CSV or TSV file (one list). Quotes are
+ * stripped and every cell of every line is read, whatever separates them
+ * (new lines, commas, tabs, semicolons, spaces), except in a table with values
+ * (a cell after the first is numeric on every data line, e.g. "gene,logFC"):
+ * then only the first column holds genes. Header cells ("gene", "symbol", ...)
+ * of the first line and numbers are dropped; listGenes upper-cases and removes
+ * duplicates.
+ */
+export const parseImportedList = (text) => {
+  const lines = String(text || "")
+    .replace(/["']/g, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "");
+  const rows = lines.map((line) => line.split(/[\t,;]|\s+/).map((cell) => cell.trim()).filter(Boolean));
+  const dataRows = rows.slice(1);
+  const valueTable =
+    dataRows.length > 0 && dataRows.every((cells) => cells.length >= 2 && cells.slice(1).some(isNumeric));
+  const cells = rows.flatMap((cellsOfLine, index) =>
+    (valueTable ? cellsOfLine.slice(0, 1) : cellsOfLine).filter(
+      (cell) => !isNumeric(cell) && !(index === 0 && HEADER_TOKENS.test(cell.toUpperCase()))
+    )
+  );
+  return listGenes(cells);
+};
+
 const GenelistCompare = ({ settings, settingChanged }) => {
   const version = useWorkspaceVersion();
   const [library, setLibrary] = useState(null); // null while loading
@@ -70,7 +99,13 @@ const GenelistCompare = ({ settings, settingChanged }) => {
   const reload = useCallback(async () => {
     try {
       const rows = (await listGeneLists())
-        .map((row) => ({ ...row, genes: listGenes(row.genes) }))
+        // `raw` keeps the stored text for the editor (the signs of a signature);
+        // `genes` (unsigned) is what the overlaps and plots compare
+        .map((row) => ({
+          ...row,
+          raw: Array.isArray(row.genes) ? row.genes.join("\n") : String(row.genes || ""),
+          genes: listGenes(row.genes),
+        }))
         .filter((row) => row.genes.length > 0);
       // Keep the same array when nothing changed, so a re-read does not reset the page
       setLibrary((prev) => (prev && JSON.stringify(prev) === JSON.stringify(rows) ? prev : rows));
@@ -192,7 +227,7 @@ const GenelistCompare = ({ settings, settingChanged }) => {
     else if (selectedIds.length < MAX_COMPARED) set("selectedlists", [...selectedIds, id]);
   };
 
-  const saveList = async ({ name, genes, description, previousName }) => {
+  const saveList = async ({ name, genes, count, description, previousName }) => {
     const id = await saveGeneList(name, genes, description);
     if (previousName && previousName !== name) await deleteGeneList(previousName);
     // Read the lists first: the selection only keeps ids the library has
@@ -202,7 +237,7 @@ const GenelistCompare = ({ settings, settingChanged }) => {
     } else if (!previousName && !selectedIds.includes(id) && selectedIds.length < MAX_COMPARED) {
       set("selectedlists", [...selectedIds, id]);
     }
-    notify("Success", previousName ? `“${name}” updated` : `“${name}” saved`, `${genes.length} genes`);
+    notify("Success", previousName ? `“${name}” updated` : `“${name}” saved`, `${count ?? listGenes(genes).length} genes`);
   };
 
   const removeList = async (list) => {
@@ -237,14 +272,8 @@ const GenelistCompare = ({ settings, settingChanged }) => {
           imported.push(await saveGeneList(unique, symbols, description && !/^https?:/.test(description) ? description : ""));
         }
       } else {
-        // .txt / .csv / .tsv: one list; the first column of each line when the file has columns
-        const firstColumn = text
-          .split(/\r?\n/)
-          .map((line) => line.split(/[\t,;]/)[0])
-          .join("\n");
-        const symbols = listGenes(/[\t,;]/.test(text) && text.includes("\n") ? firstColumn : text).filter(
-          (g, i) => !(i === 0 && /^(GENE|SYMBOL|GENES|GENE_SYMBOL|NAME)$/.test(g))
-        );
+        // .txt / .csv / .tsv: one list
+        const symbols = parseImportedList(text);
         if (symbols.length === 0) throw new Error("No gene symbols found in the file");
         const unique = uniqueName(baseName(file.name), taken);
         imported.push(await saveGeneList(unique, symbols, `Imported from ${file.name}`));

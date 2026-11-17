@@ -2,13 +2,26 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { ToolbarButton } from "../ui";
 import { listGenes } from "../../utils/geneSetOverlap";
+import { parseGeneFormula } from "../../utils/geneFormula";
 import styles from "./genelist-compare-page.module.scss";
 
 /**
  * Dialog to create a gene list or edit a saved one.
- *   initial  { name, genes, description } of the list being edited, or null for a new list
- *   onSave   async ({ name, genes, description, previousName }) => void; throws to show an error
+ *   initial  { name, genes, raw, description } of the list being edited, or null for a new list;
+ *            `raw` is the stored text (a signature such as "ATF4+DDIT3-TUBB" keeps its signs)
+ *   onSave   async ({ name, genes, count, description, previousName }) => void; throws to show an error.
+ *            `genes` is the text as typed when it carries signs ("+"/"-"), otherwise the
+ *            normalised unsigned symbols; `count` is the number of unique genes
  */
+
+const rawText = (list) => {
+  if (!list) return "";
+  if (typeof list.raw === "string" && list.raw.trim()) return list.raw.trim();
+  return listGenes(list.genes).join("\n");
+};
+
+// A signature (up/down genes) is stored as typed, or its down genes would become up genes
+const hasSigns = (text) => parseGeneFormula(text).some((term) => term.op !== null);
 const ListEditor = ({ open, initial = null, existingNames = [], onSave, onClose }) => {
   const [name, setName] = useState("");
   const [genes, setGenes] = useState("");
@@ -19,7 +32,7 @@ const ListEditor = ({ open, initial = null, existingNames = [], onSave, onClose 
   useEffect(() => {
     if (!open) return;
     setName(initial?.name || "");
-    setGenes(initial ? listGenes(initial.genes).join("\n") : "");
+    setGenes(rawText(initial));
     setDescription(initial?.description || "");
     setError("");
     setSaving(false);
@@ -36,7 +49,8 @@ const ListEditor = ({ open, initial = null, existingNames = [], onSave, onClose 
     setSaving(true);
     setError("");
     try {
-      await onSave({ name: trimmed, genes: parsed, description: description.trim(), previousName: initial?.name || null });
+      const stored = hasSigns(genes) ? genes.trim() : parsed;
+      await onSave({ name: trimmed, genes: stored, count: parsed.length, description: description.trim(), previousName: initial?.name || null });
       onClose();
     } catch (e) {
       setError(e?.message || "The list could not be saved");

@@ -403,18 +403,6 @@ const DatasetSelector = forwardRef(
             );
           }
         }
-        if (geneticOnly && isPathFinderModule) {
-          // A ticked drug dataset must not stay selected behind the list
-          const ticked = pathfinderSettings?.selectedDatasets || [];
-          const drugIds = new Set(transformedDatasets.filter(isDrugDataset).map((dataset) => dataset.id));
-          if (ticked.some((id) => drugIds.has(id))) {
-            pathfinderSettingsChanged({
-              settingName: PathFinderSettingsTypes.SELECTED_DATASETS,
-              newValue: ticked.filter((id) => !drugIds.has(id)),
-            });
-            setSwitchNote("This module needs gene perturbations, so the drug datasets were removed from the selection.");
-          }
-        }
         setDatasetList(filteredDatasets);
       } else {
         setDatasetList(transformedDatasets);
@@ -424,6 +412,45 @@ const DatasetSelector = forwardRef(
       // The selected dataset is a dependency too: a dataset that arrives later
       // (from the address, "Send to", a permalink) is checked like any other.
     }, [reduxDatasets, datasetsLoading, wholeGenomeOnly, geneticOnly, transformDataset, isCorrelationModule, coreSettings.cellLine?.id]);
+
+    // Multi-dataset pages: a ticked dataset the page does not offer (not whole
+    // genome, a drug dataset on a gene-only page, deleted, or from an old link)
+    // would be used without being visible. Untick it and say so.
+    const tickedOnPage = isCorrelationModule
+      ? correlationSettings?.selectedDatasets
+      : isPathFinderModule
+        ? pathfinderSettings?.selectedDatasets
+        : isDeregulatedModule
+          ? deregulatedGenesSettings?.selectedDatasets
+          : isGeneSignatureModule
+            ? genesignatureSettings?.selectedDatasets
+            : undefined;
+    useEffect(() => {
+      if (!isMultiSelectMode || !Array.isArray(tickedOnPage) || tickedOnPage.length === 0) return;
+      if (!reduxDatasets || reduxDatasets.length === 0 || datasetList.length === 0) return;
+      const offered = new Set(datasetList.map((dataset) => dataset.id));
+      const hidden = tickedOnPage.filter((id) => !offered.has(id));
+      if (hidden.length === 0) return;
+      const change = isCorrelationModule
+        ? [correlationSettingsChanged, CorrelationSettingsTypes.SELECTED_DATASETS]
+        : isPathFinderModule
+          ? [pathfinderSettingsChanged, PathFinderSettingsTypes.SELECTED_DATASETS]
+          : isDeregulatedModule
+            ? [deregulatedGenesSettingsChanged, DeregulatedGenesSettingsTypes.SELECTED_DATASETS]
+            : [genesignatureSettingsChanged, GeneSignatureSettingsTypes.SELECTED_DATASETS];
+      change[0]({ settingName: change[1], newValue: tickedOnPage.filter((id) => offered.has(id)) });
+      const names = hidden.map((id) => reduxDatasets.find((d) => d.id === id)?.name || id);
+      const drugs = geneticOnly && hidden.some((id) => isDrugDataset(reduxDatasets.find((d) => d.id === id)));
+      setSwitchNote(
+        `${names.join(", ")} ${hidden.length === 1 ? "was" : "were"} unticked: ` +
+          (drugs
+            ? "this module needs gene perturbations."
+            : wholeGenomeOnly
+              ? "this module offers only whole-genome datasets."
+              : "the dataset is not available.")
+      );
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isMultiSelectMode, tickedOnPage, reduxDatasets, datasetList, wholeGenomeOnly, geneticOnly]);
 
     useImperativeHandle(ref, () => ({
       // Adds a dimensionality-reduction result as a dataset (DR chaining). The
@@ -467,7 +494,7 @@ const DatasetSelector = forwardRef(
     useEffect(() => {
       //console.log(coreSettings.cellLine
       if (!isMultiSelectMode) {
-        updateGeneLists(coreSettings.cellLine.id);
+        updateGeneLists(coreSettings.cellLine?.id);
       } else {
         // For multi-select modules, use the first selected dataset for gene lists
         let selectedDatasets = [];
@@ -489,7 +516,7 @@ const DatasetSelector = forwardRef(
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
-      coreSettings.cellLine.id,
+      coreSettings.cellLine?.id,
       isMultiSelectMode,
       isCorrelationModule,
       isPathFinderModule,
@@ -548,16 +575,11 @@ const DatasetSelector = forwardRef(
           datasetList.find((d) => d.id === "K562gwps") ||
           firstGeneticDataset(datasetList) ||
           datasetList.find((d) => d.isDrResult !== true && d.isUserUploaded !== true);
-        if (fallback) {
-          selectDataset(fallback);
-        } else {
-          updateActivityById("K562gwps", 11258, 8248, false, {
-            name: "K562 Whole Genome",
-            isWholeGenome: true,
-          });
-        }
+        // Without a loaded list the registry check (core-settings reducer) picks one later
+        if (fallback) selectDataset(fallback);
       }
-    }, [location.pathname]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.pathname, datasetList.length > 0]);
 
     // DR results (kept in Redux) are offered on the DR page only
     const drResultItems = useMemo(

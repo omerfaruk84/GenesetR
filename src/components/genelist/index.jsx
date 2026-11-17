@@ -1,5 +1,5 @@
 import React from "react";
-import { connect } from "react-redux";
+import { connect, useSelector } from "react-redux";
 //import { connect } from 'react-redux';
 
 import {
@@ -21,7 +21,7 @@ import {
 } from "@oliasoft-open-source/react-ui-library";
 import styles from "./main-view.module.scss";
 import { FaTrash, FaSave, FaTimesCircle, FaPlusSquare } from "react-icons/fa";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { get, set, del } from "../../store/safeIdb";
 import GeneSymbolValidatorMessage from "../GeneSelectionBox/GeneSymbolValidatorMessage";
@@ -29,6 +29,13 @@ import { debounce } from "lodash";
 import { coreSettingsChanged } from "../../store/settings/core-settings";
 import GeneSignatureSearchPopup from "../genesigndb/genesignaturedb";
 import { checkGenes } from "./helper";
+import {
+  normalizeListText,
+  normalizeSignatureText,
+  pickRandom,
+  replaceEntries,
+  toModeText,
+} from "./text";
 import { notifyWorkspaceChanged } from "../../utils/workspace";
 import { fetchHugoGenes, updateGeneLists } from "../../store/api";
 import { runCalculation } from "../../store/results/index";
@@ -44,70 +51,16 @@ var db;
 const dbPromise = window.indexedDB.open("GeneListDB", 1);
 */
 
-// ---------------------------------------------------------------------------
-// Text normalisation
-// ---------------------------------------------------------------------------
-
-/**
- * Gene signature ("A+B-C"). White space, commas, semicolons and new lines act
- * as "+", but never next to a minus sign: "A - B" stays "A-B" (B is
- * subtracted) instead of becoming "A+-+B", which the backend reads as "+B".
- */
-const normalizeSignatureText = (value) =>
-  (value || "")
-    .toString()
-    .toUpperCase()
-    .replaceAll(/NON-TARGETING_\d+/g, "")
-    .replace(/[\s,;]+/g, "+")
-    .replace(/\++/g, "+")
-    .replace(/-+/g, "-")
-    .replace(/\+?-\+?/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^\+/, "");
-
-/**
- * Plain gene list: one symbol per line. Separators are white space, commas,
- * semicolons and "+". A hyphen is part of the symbol (HLA-A, MT-CO1, NKX2-1)
- * unless the text is known to be a signature (`fromSignature`).
- * Duplicates are only removed when `dedupe` is set (paste / blur / load), never
- * while typing - otherwise "RPS3A" could not be typed after "RPS3".
- */
-const normalizeListText = (value, { dedupe = false, fromSignature = false } = {}) => {
-  const separators = fromSignature ? /[\s,;+-]+/g : /[\s,;+]+/g;
-  let lines = (value || "")
-    .toString()
-    .toUpperCase()
-    .replaceAll(/NON-TARGETING_\d+/g, "")
-    .replace(separators, "\n")
-    .replace(/^\n+/, "")
-    .split("\n")
-    .map((v) => v.replace(/_.+/g, ""));
-
-  if (dedupe) {
-    const seen = new Set();
-    const lastIndex = lines.length - 1;
-    lines = lines.filter((v, i) => {
-      if (v === "") return i === lastIndex; // keep a trailing new line only
-      if (seen.has(v)) return false;
-      seen.add(v);
-      return true;
-    });
-  }
-  return lines.join("\n");
-};
-
-/**
- * Bring a value that comes from outside (Redux, saved list) into the form of the current mode.
- * `keepHyphens`: the list holds drug ids ("5-FLUOROURACIL"), a hyphen is never an operator.
- */
-const toModeText = (value, isGeneSignature, keepHyphens = false) => {
-  const text = (value || "").toString();
-  if (isGeneSignature) return normalizeSignatureText(text);
-  // A "+" can only come from a gene signature: split its operators as well
-  return normalizeListText(text, { dedupe: true, fromSignature: !keepHyphens && text.includes("+") });
-};
-
 const comparableText = (value) => (value || "").trim().replace(/\s+/g, "\n");
+
+// Pages whose sidebar ticks several datasets (components/dataset-selector): the
+// lists are checked against all ticked datasets, not only the first one.
+const MULTI_SELECT_SLICES = {
+  [ROUTES.CORRELATION]: "correlation",
+  [ROUTES.PATHFINDER]: "pathfinder",
+  [ROUTES.DEREGULATED_GENES]: "deregulatedGenes",
+  [ROUTES.GENESIGNATURE]: "genesignature",
+};
 
 const Genelist = ({
   setPerturbationList,
@@ -197,72 +150,15 @@ const Genelist = ({
     return get("geneListNames");
   };
 
+  // Replace or remove whole entries (bubbles of the validator). Drug ids hold
+  // hyphens and dots, so the list is always handled entry by entry.
   const replaceGene = useCallback(
     (oldSymbols, newSymbols) => {
-      if (drugModeRef.current) {
-        // Drug ids hold hyphens and dots: whole lines are removed, never parts of a word
-        const remove = new Set([].concat(oldSymbols || []).map((s) => String(s).toUpperCase()));
-        setGenes((current) =>
-          current
-            .split("\n")
-            .filter((line) => !remove.has(line.trim().toUpperCase()))
-            .join("\n")
-        );
-        return;
-      }
-      setGenes((currentGene) => {
-        let result = currentGene.toUpperCase();
-        if (
-          Array.isArray(oldSymbols) &&
-          Array.isArray(newSymbols) &&
-          oldSymbols.length === newSymbols.length
-        ) {
-          oldSymbols.forEach((oldSymbol, index) => {
-            const newSymbol = newSymbols[index];
-            result = result.replace(
-              new RegExp(`\\b${oldSymbol.toUpperCase()}\\b`, "g"),
-              () =>
-                newSymbol
-                  .trim()
-                  .replace(/^\s+|\s+$/g, "")
-                  .replace(/[ +]+/g, " ")
-                  .toUpperCase()
-            );
-          });
-        } else {
-          const geneSymbols = Array.isArray(oldSymbols)
-            ? oldSymbols
-            : [oldSymbols];
-          geneSymbols.forEach((oldSymbol) => {
-            const newSymbol =
-              typeof newSymbols === "string" ? newSymbols : newSymbols[0];
-            result = result.replace(
-              new RegExp(`\\b${oldSymbol.toUpperCase()}\\b`, "g"),
-              () =>
-                newSymbol
-                  .trim()
-                  .replace(/^\s+|\s+$/g, "")
-                  .replace(/[ +]+/g, " ")
-                  .toUpperCase()
-            );
-          });
-        }
-
-        result = result.replace(/[ \t]+/g, "");
-        if (!isGeneSignature)
-          result = result.replace(/[\n]{2,}/g, "\n").trim("\n");
-        else {
-          while (/[+-]{2,}/.test(result)) {
-            result = result.replace(
-              /[+-]{2,}/g,
-              (match) => match[match.length - 1]
-            );
-          }
-          result = result.replace(/^[+-]|[+-]$/g, "");
-        }
-
-        return result;
-      });
+      setGenes((current) =>
+        replaceEntries(current, oldSymbols, newSymbols, {
+          isGeneSignature: isGeneSignature && !drugModeRef.current,
+        })
+      );
     },
     [isGeneSignature]
   );
@@ -323,29 +219,38 @@ const Genelist = ({
     return get("genelist_" + id);
   };
 
-  const debouncedChangeHandler = useCallback(
-    debounce((genes) => {
-      if (genes.length > 0)
-        checkGenes(
-          genes,
-          isPerturbationList,
-          coreSettings?.cellLine.id,
-          isGeneSignature,
-          { drugMode }
-        ).then((prop) => {
-          prop["replaceGene"] = replaceGene;
-          prop["drugMode"] = drugMode;
-          setProps(prop);
-        });
-    }, 1000),
-    [
-      checkGenes,
-      isPerturbationList,
-      coreSettings?.cellLine.id,
-      isGeneSignature,
-      replaceGene,
-      drugMode,
-    ]
+  // Datasets the entries are checked against: the ticked ones on multi-dataset
+  // pages, otherwise the selected dataset.
+  const multiSlice = MULTI_SELECT_SLICES[pathname];
+  const ticked = useSelector((state) =>
+    multiSlice ? state?.settings?.[multiSlice]?.selectedDatasets : undefined
+  );
+  const cellLineId = coreSettings?.cellLine?.id;
+  const validationKey = useMemo(() => {
+    const ids = (Array.isArray(ticked) ? ticked : []).filter(Boolean);
+    return (ids.length > 0 ? ids : [cellLineId].filter(Boolean)).join("|");
+  }, [ticked, cellLineId]);
+
+  // Each check gets a number; an answer that arrives after a newer check
+  // started (more typing, another dataset) is dropped.
+  const checkIdRef = useRef(0);
+  const debouncedChangeHandler = useMemo(
+    () =>
+      debounce((genes) => {
+        const checkId = ++checkIdRef.current;
+        if (!genes || genes.trim().length === 0) return;
+        const datasetIds = validationKey ? validationKey.split("|") : [];
+        checkGenes(genes, isPerturbationList, datasetIds, isGeneSignature, { drugMode })
+          .then((prop) => {
+            if (checkId !== checkIdRef.current) return;
+            setProps({ ...prop, replaceGene, drugMode });
+          })
+          .catch(() => {
+            if (checkId !== checkIdRef.current) return;
+            setProps({ validatingGenes: false, isEmpty: false, suggestions: Error(), drugMode });
+          });
+      }, 1000),
+    [isPerturbationList, validationKey, isGeneSignature, replaceGene, drugMode]
   );
 
   const reduxValue = boundField ? coreSettings?.[boundField] ?? "" : null;
@@ -403,12 +308,16 @@ const Genelist = ({
 
   // Validate the symbols (debounced) when the text or the dataset changes
   useEffect(() => {
+    // Until the new check answers, say so instead of showing the last result
+    checkIdRef.current += 1;
+    setProps((previous) => ({ ...previous, validatingGenes: true, isEmpty: false, drugMode }));
     debouncedChangeHandler(currentGenes);
     return () => {
       if (typeof debouncedChangeHandler.cancel === "function") {
         debouncedChangeHandler.cancel();
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentGenes, debouncedChangeHandler]);
 
   useEffect(() => {
@@ -419,8 +328,8 @@ const Genelist = ({
     fetchHugoGenes();
 
     //if gene and perturbation list was not downloaded before, download it.
-    updateGeneLists(coreSettings?.cellLine.id);
-  }, [coreSettings?.cellLine.id, refreshList]);
+    updateGeneLists(cellLineId);
+  }, [cellLineId, refreshList]);
 
   // Genes handed in by the parent (e.g. "add list" dialog). Applied only when
   // the prop itself changes, so typing a name does not undo edits to the text.
@@ -494,21 +403,11 @@ const Genelist = ({
           autoClose: 2000,
         });
 
-        // Continue with the lists that are left after the deletion
-        const remaining = await refreshList();
-        if (remaining.length > 0) {
-          const next = remaining[0];
-          setSelectedGeneList(next);
-          const result = await getGenelistById(next);
-          setNewGeneListName(result?.name ?? result?.value ?? next);
-          setGenes(result?.genes || "");
-          setNewGeneListDescription(result?.description);
-        } else {
-          setSelectedGeneList(undefined);
-          setGenes("");
-          setNewGeneListDescription(undefined);
-          setNewGeneListName(undefined);
-        }
+        // The text in the box stays; only the selection of the deleted list ends
+        await refreshList();
+        setSelectedGeneList(undefined);
+        setNewGeneListName(undefined);
+        setNewGeneListDescription(undefined);
       })
       .catch((error) => {
         console.error(error);
@@ -532,9 +431,7 @@ const Genelist = ({
                       else {
                         let extension = "_perturb";
                         if (!isPerturbationList) extension = "_genes";
-                        let genes = await get(
-                          "geneList_" + coreSettings?.cellLine.id + extension
-                        );
+                        let genes = await get("geneList_" + cellLineId + extension);
 
                         if (!genes || genes.size === 0) {
                           toast({
@@ -564,22 +461,12 @@ const Genelist = ({
                         ) {
                           exampleGeneCount =
                             Math.floor(Math.random() * 151) + 100;
-                        } else if (pathname === "/pathfinder") {
+                        } else if (pathname === ROUTES.PATHFINDER) {
                           exampleGeneCount =
                             Math.floor(Math.random() * 61) + 40;
                         }
 
-                        var genelist = "";
-                        if (exampleGeneCount >= genes.length) {
-                          genelist = genes.join(",");
-                        } else {
-                          for (let i = 0; i < exampleGeneCount; i++) {
-                            let randomIndex = Math.floor(
-                              Math.random() * (genes.length - 1)
-                            );
-                            genelist += genes[randomIndex] + ",";
-                          }
-                        }
+                        const genelist = pickRandom(genes, exampleGeneCount).join(",");
                         genesChanged(genelist, { dedupe: true });
                       }
                     };
@@ -657,7 +544,7 @@ const Genelist = ({
 
                       getGenelistById(value)
                         .then((result) => {
-                          setGenes(result.genes);
+                          setGenes(toModeText(result?.genes, isGeneSignature, drugMode));
                           setNewGeneListDescription(result?.description);
                         })
                         .catch((error) => {
@@ -808,8 +695,8 @@ const Genelist = ({
                     icon={<FaPlusSquare />}
                     disabled={
                       numberOfGenesEntered === 0 ||
-                      newGeneListName?.length < 5 ||
-                      !newGeneListName
+                      !newGeneListName ||
+                      newGeneListName.trim().length < 3
                     }
                     onClick={() => {
                       if (saveListChecked) {

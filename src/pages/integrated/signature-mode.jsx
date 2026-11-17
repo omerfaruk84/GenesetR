@@ -221,6 +221,13 @@ const SignatureMode = ({ query, summary, names, contextOf }) => {
                   {plural(result.genesUp ?? 0, "gene")} up and {plural(result.genesDown ?? 0, "gene")} down found;{" "}
                   {plural((result.datasetsUsed || []).length, "dataset")} used;{" "}
                   {(result.tested ?? 0).toLocaleString("en-US")} perturbed genes scored.
+                  {(result.notMeasured || []).length > 0 && (
+                    <>
+                      {" "}Not measured in any dataset (left out):{" "}
+                      {result.notMeasured.slice(0, 20).join(", ")}
+                      {result.notMeasured.length > 20 ? ` and ${result.notMeasured.length - 20} more` : ""}.
+                    </>
+                  )}
                 </div>
                 <div className={styles.headActions}>
                   {shareable && (

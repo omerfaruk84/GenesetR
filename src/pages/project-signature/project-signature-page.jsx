@@ -23,17 +23,22 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 const fmt = (value, digits = 3) => (value === null || value === undefined ? "–" : Number(value).toFixed(digits));
 
-// A match from a drug dataset shows the drug's name and opens the drug page
-const GeneLink = ({ label, drug }) =>
-  drug ? (
+// A match from a drug dataset opens the drug page; its name and targets come
+// from the label tables once they are loaded (the drug id is shown until then)
+const GeneLink = ({ label, isDrug, drug }) =>
+  isDrug ? (
     <Link
       className={styles.geneLink}
       to={drugPagePath(label)}
-      title={[drug.moaFine || drug.moaBroad, drug.targets.length > 0 ? `targets ${drug.targets.join(", ")}` : ""]
-        .filter(Boolean)
-        .join(" · ") || undefined}
+      title={
+        drug
+          ? [drug.moaFine || drug.moaBroad, drug.targets.length > 0 ? `targets ${drug.targets.join(", ")}` : ""]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          : undefined
+      }
     >
-      {drug.display}
+      {drug ? drug.display : label}
     </Link>
   ) : (
     <Link className={styles.geneLink} to={genePagePath(label)}>
@@ -43,13 +48,20 @@ const GeneLink = ({ label, drug }) =>
 
 /**
  * Ranked table of perturbations with their score.
- * `drugOf(label)` returns the drug a label stands for (matches from drug
- * datasets), or null for a gene.
+ * `isDrugRow(row)` says whether a row comes from a drug dataset (decided by its
+ * dataset, never by whether the label tables have loaded); `drugOf(label)`
+ * returns the drug's description for display, or null.
  */
-const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf = () => null, datasetId }) => {
+const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, isDrugRow = () => false, drugOf = () => null, datasetId }) => {
   const palette = usePalette();
-  const drugs = rows.map((row) => drugOf(row.perturbation));
-  const allDrugs = rows.length > 0 && drugs.every(Boolean);
+  const drugRows = rows.map((row) => isDrugRow(row));
+  const drugs = rows.map((row, index) => (drugRows[index] ? drugOf(row.perturbation) : null));
+  const allDrugs = rows.length > 0 && drugRows.every(Boolean);
+  // Drug ids must never reach modules for genes: a mixed table sends its gene rows only
+  const sendList = allDrugs
+    ? rows.map((row) => row.perturbation)
+    : rows.filter((row, index) => !drugRows[index]).map((row) => baseSymbol(row.perturbation));
+  const mixed = !allDrugs && drugRows.some(Boolean);
   return (
   <div className={styles.tableCard}>
     <div className={styles.tableHead}>
@@ -58,8 +70,8 @@ const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf =
         <div className={styles.muted}>{hint}</div>
       </div>
       <SendToMenu
-        genes={rows.map((row, index) => (drugs[index] ? row.perturbation : baseSymbol(row.perturbation)))}
-        label="Send to…"
+        genes={sendList}
+        label={mixed ? "Send genes to…" : "Send to…"}
         defaultName={title}
         drugs={allDrugs}
         datasetId={allDrugs ? datasetId : undefined}
@@ -81,7 +93,7 @@ const ScoreTable = ({ title, hint, rows, scoreKey, showZ, showDatasets, drugOf =
             <tr key={row.perturbation}>
               <td className={styles.rank}>{index + 1}</td>
               <td>
-                <GeneLink label={row.perturbation} drug={drugs[index]} />
+                <GeneLink label={row.perturbation} isDrug={drugRows[index]} drug={drugs[index]} />
               </td>
               <td className={styles.num}>
                 <span className={styles.value} style={divergingStyle(row[scoreKey], 1, palette)}>
@@ -138,10 +150,17 @@ const ProjectSignaturePage = () => {
     }
   }, [text, maxPadj]);
 
-  const up = parsed.signature ? parsed.signature.filter((row) => row[1] > 0).length : 0;
-  const down = parsed.signature ? parsed.signature.length - up : 0;
+  // Counted per distinct gene (a table can repeat a gene; the first row counts)
+  const uniqueRows = useMemo(() => {
+    if (!parsed.signature) return [];
+    const seen = new Set();
+    return parsed.signature.filter(([gene]) => (seen.has(gene) ? false : (seen.add(gene), true)));
+  }, [parsed]);
+  const geneCount = uniqueRows.length;
+  const up = uniqueRows.filter((row) => row[1] > 0).length;
+  const down = geneCount - up;
   const chosen = selected || [];
-  const canRun = !!parsed.signature && parsed.signature.length >= 10 && chosen.length > 0 && state !== "running";
+  const canRun = !!parsed.signature && geneCount >= 10 && chosen.length > 0 && state !== "running";
 
   const names = useMemo(() => Object.fromEntries(datasets.map((d) => [d.id, d.name || d.id])), [datasets]);
 
@@ -166,6 +185,8 @@ const ProjectSignaturePage = () => {
     }
     return null;
   };
+  // Combined rows list the datasets they come from in `scores`
+  const combinedIsDrug = (row) => Object.keys(row?.scores || {}).some((id) => drugDatasetIds.has(id));
 
   const loadFile = async (event) => {
     const file = event.target.files?.[0];
@@ -226,6 +247,7 @@ const ProjectSignaturePage = () => {
   };
 
   const current = result && tab !== "combined" ? result.datasets.find((d) => d.dataset === tab) : null;
+  const currentIsDrug = !!current && drugDatasetIds.has(current.dataset);
 
   return (
     <div className={styles.page}>
@@ -275,7 +297,7 @@ const ProjectSignaturePage = () => {
               {parsed.error && <span className={styles.errorText}>{parsed.error}</span>}
               {parsed.signature && (
                 <>
-                  <strong>{parsed.signature.length}</strong> genes read ({up} up, {down} down)
+                  <strong>{geneCount}</strong> genes read ({up} up, {down} down)
                   {parsed.valueColumn && (
                     <>
                       {" "}
@@ -283,7 +305,7 @@ const ProjectSignaturePage = () => {
                     </>
                   )}
                   {parsed.skipped > 0 && <>; {parsed.skipped} rows skipped</>}.
-                  {parsed.signature.length < 10 && <span className={styles.errorText}> At least 10 genes are needed.</span>}
+                  {geneCount < 10 && <span className={styles.errorText}> At least 10 genes are needed.</span>}
                 </>
               )}
             </div>
@@ -411,8 +433,8 @@ const ProjectSignaturePage = () => {
 
                 {tab === "combined" && result.combined && (
                   <div className={styles.pair}>
-                    <ScoreTable title="Mimic your signature" hint="Mean score over the datasets that perturb the gene" rows={result.combined.mimic} scoreKey="mean_score" showDatasets drugOf={drugIn(resultDrugIds)} />
-                    <ScoreTable title="Reverse your signature" hint="Mean score over the datasets that perturb the gene" rows={result.combined.reverse} scoreKey="mean_score" showDatasets drugOf={drugIn(resultDrugIds)} />
+                    <ScoreTable title="Mimic your signature" hint="Mean score over the datasets that perturb the gene" rows={result.combined.mimic} scoreKey="mean_score" showDatasets isDrugRow={combinedIsDrug} drugOf={drugIn(resultDrugIds)} />
+                    <ScoreTable title="Reverse your signature" hint="Mean score over the datasets that perturb the gene" rows={result.combined.reverse} scoreKey="mean_score" showDatasets isDrugRow={combinedIsDrug} drugOf={drugIn(resultDrugIds)} />
                   </div>
                 )}
                 {current && !current.error && (
@@ -422,8 +444,8 @@ const ProjectSignaturePage = () => {
                       {drugDatasetIds.has(current.dataset) ? "drug treatments" : "perturbations"}.
                     </div>
                     <div className={styles.pair}>
-                      <ScoreTable title="Mimic your signature" hint={names[current.dataset] || current.dataset} rows={current.mimic} scoreKey="score" showZ drugOf={drugIn(drugDatasetIds.has(current.dataset) ? [current.dataset] : [])} datasetId={current.dataset} />
-                      <ScoreTable title="Reverse your signature" hint={names[current.dataset] || current.dataset} rows={current.reverse} scoreKey="score" showZ drugOf={drugIn(drugDatasetIds.has(current.dataset) ? [current.dataset] : [])} datasetId={current.dataset} />
+                      <ScoreTable title="Mimic your signature" hint={names[current.dataset] || current.dataset} rows={current.mimic} scoreKey="score" showZ isDrugRow={() => currentIsDrug} drugOf={drugIn(currentIsDrug ? [current.dataset] : [])} datasetId={current.dataset} />
+                      <ScoreTable title="Reverse your signature" hint={names[current.dataset] || current.dataset} rows={current.reverse} scoreKey="score" showZ isDrugRow={() => currentIsDrug} drugOf={drugIn(currentIsDrug ? [current.dataset] : [])} datasetId={current.dataset} />
                     </div>
                   </>
                 )}

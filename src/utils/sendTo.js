@@ -6,7 +6,7 @@ import { multidatasetComparisonSettingsChanged } from "../store/settings/multida
 import { baseSymbol, genePagePath } from "./geneLinks";
 import { drugPagePath } from "./perturbationKind";
 import { integratedPath } from "./integrated";
-import { tfRegulatorsPath } from "./regulators";
+import { MAX_GENES_IN_ADDRESS, tfRegulatorsPath } from "./regulators";
 import { atlasPath } from "./atlas";
 
 /**
@@ -16,7 +16,8 @@ import { atlasPath } from "./atlas";
  *   kind "gene":   the module works on a single gene (the first one is used)
  *   kind "drug":   the drug page (the first drug is used); only for drug lists
  *   kind "page":   a page that takes the whole list in its address
- * `min` is the smallest list the module accepts.
+ * `min` is the smallest list the module accepts; `max` (pages that take the list in
+ * their address) the largest: longer lists are cut and the menu says so.
  * `geneOnly` targets work on genes: they are not offered for a list of drugs.
  */
 export const SEND_TARGETS = [
@@ -29,13 +30,21 @@ export const SEND_TARGETS = [
   { id: "geneRegulation", label: "Gene Regulation", route: ROUTES.GENE_REGULATION, kind: "gene", min: 1, geneOnly: true },
   { id: "expressionAnalyzer", label: "Expression Analyzer", route: ROUTES.EXPRESSIONANALYZER, kind: "gene", min: 1, geneOnly: true },
   { id: "multidataset", label: "Multi-Dataset Comparison", route: ROUTES.MULTIDATASET_COMPARISON, kind: "gene", min: 1, geneOnly: true },
-  { id: "tfRegulators", label: "TF regulators", route: ROUTES.TF_REGULATORS, kind: "page", min: 3, geneOnly: true },
-  { id: "integratedSet", label: "Common effects (integrated)", route: ROUTES.INTEGRATED, kind: "page", min: 2, geneOnly: true },
-  { id: "integratedSignature", label: "Integrated signature", route: ROUTES.INTEGRATED, kind: "page", min: 3, geneOnly: true },
-  { id: "atlasList", label: "Function atlas (similarity)", route: ROUTES.ATLAS, kind: "page", min: 2, geneOnly: true },
+  { id: "tfRegulators", label: "TF regulators", route: ROUTES.TF_REGULATORS, kind: "page", min: 3, geneOnly: true, max: MAX_GENES_IN_ADDRESS },
+  { id: "integratedSet", label: "Common effects (integrated)", route: ROUTES.INTEGRATED, kind: "page", min: 2, geneOnly: true, max: MAX_GENES_IN_ADDRESS },
+  { id: "integratedSignature", label: "Integrated signature", route: ROUTES.INTEGRATED, kind: "page", min: 3, geneOnly: true, max: MAX_GENES_IN_ADDRESS },
+  { id: "atlasList", label: "Function atlas (similarity)", route: ROUTES.ATLAS, kind: "page", min: 2, geneOnly: true, max: MAX_GENES_IN_ADDRESS },
   { id: "genePage", label: "Gene page", route: ROUTES.GENE, kind: "gene", min: 1, geneOnly: true },
   { id: "drugPage", label: "Drug page", route: ROUTES.DRUG, kind: "drug", min: 1, drugOnly: true },
 ];
+
+// Send targets whose sidebar ticks datasets -> their settings slice
+const TICKING_SLICES = {
+  correlation: "correlation",
+  pathfinder: "pathfinder",
+  deregulated: "deregulatedGenes",
+  genesignature: "genesignature",
+};
 
 /** Targets a list can be sent to; `drugs` says the list holds drugs, not genes. */
 export const sendTargetsFor = ({ drugs = false } = {}) =>
@@ -75,14 +84,16 @@ export const sendGenesTo = (targetId, genes, { datasetId } = {}) => (dispatch, g
     if (dataset) dispatch(coreSettingsChanged({ settingName: "cellLine", newValue: dataset }));
   }
 
-  // Correlation needs at least one ticked dataset before it can run
-  if (target.id === "correlation") {
+  // Pages that tick datasets: the list lands with its dataset ticked (the one
+  // named, or the selected one when nothing is ticked yet)
+  const slice = TICKING_SLICES[target.id];
+  if (slice) {
     const state = getState()?.settings;
-    const ticked = state?.correlation?.selectedDatasets || [];
+    const ticked = state?.[slice]?.selectedDatasets || [];
     const dataset = datasetId || state?.core?.cellLine?.id;
     if (dataset && (datasetId ? !ticked.includes(dataset) || ticked.length !== 1 : ticked.length === 0)) {
       dispatch({
-        type: "correlation/correlationSettingsChanged",
+        type: `${slice}/${slice}SettingsChanged`,
         payload: { settingName: "selectedDatasets", newValue: [dataset] },
       });
     }

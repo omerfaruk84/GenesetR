@@ -10,6 +10,8 @@
  *  - a plain gene list or a formula "A+B-C": every gene gets +1 ("-" gives -1)
  */
 
+import { parseGeneFormula } from "./geneFormula";
+
 // Preferred value columns, best first: test statistics, then fold changes
 const VALUE_COLUMNS = [
   "stat", "t", "wald", "z", "zscore", "z_score", "score",
@@ -31,6 +33,31 @@ const detectDelimiter = (line) => {
   return null; // whitespace
 };
 
+const HEADER_TOKENS = new Set(GENE_COLUMNS.concat(["gene_id", "symbols", "hgnc", "name"]));
+
+/**
+ * A gene list or a signature formula. One gene per token; a sign only from a
+ * leading "+"/"-" or a formula operator (parseGeneFormula keeps hyphenated
+ * symbols such as HLA-A, MT-CO1 or NKX2-1 whole). A header token ("gene",
+ * "symbol", ...) at the start is dropped, purely numeric tokens are ignored and
+ * a repeated gene keeps its first occurrence.
+ */
+const parseGeneList = (text) => {
+  const terms = parseGeneFormula(String(text).replace(/["']/g, " "));
+  let start = 0;
+  while (start < terms.length && terms[start].op === null && HEADER_TOKENS.has(terms[start].gene.toLowerCase())) start += 1;
+  const seen = new Set();
+  const signature = [];
+  terms.slice(start).forEach(({ gene, sign }) => {
+    const symbol = gene.trim().toUpperCase();
+    if (!symbol || isNumber(symbol) || seen.has(symbol)) return;
+    seen.add(symbol);
+    signature.push([symbol, sign]);
+  });
+  if (signature.length === 0) throw new Error("No gene symbols were found.");
+  return { signature, format: "list", geneColumn: null, valueColumn: null, padjColumn: null, skipped: 0 };
+};
+
 /**
  * Parse pasted text or a file's content.
  * Returns { signature, geneColumn, valueColumn, padjColumn, format, skipped }
@@ -47,18 +74,18 @@ export const parseDeText = (text, { maxPadj = null } = {}) => {
   const first = splitLine(lines[0], delimiter).map(clean);
   const second = lines[1] ? splitLine(lines[1], delimiter).map(clean) : [];
 
-  // A gene list or a signature formula: one cell per line or "+"/"-" joined
+  // A gene list or a signature formula: one cell per line, or no numeric cell
+  // at all (whatever separates the genes: new lines, commas, spaces, "+"/"-")
   const singleColumn = lines.every((line) => splitLine(line, delimiter).filter((c) => clean(c)).length === 1);
-  if (singleColumn || (lines.length === 1 && /[+-]/.test(lines[0]) && !isNumber(first[1]))) {
-    const signature = [];
-    lines.join("+").split(/(?=[+-])|[\s,;]+/).forEach((token) => {
-      const sign = token.startsWith("-") ? -1 : 1;
-      const gene = token.replace(/^[+-]/, "").trim().toUpperCase();
-      if (gene) signature.push([gene, sign]);
-    });
-    if (signature.length === 0) throw new Error("No gene symbols were found.");
-    return { signature, format: "list", geneColumn: null, valueColumn: null, padjColumn: null, skipped: 0 };
-  }
+  const anyNumber = lines.some((line) => line.split(/[\s,;]+/).some(isNumber));
+  // ... unless the first line is the header of a table ("gene,description"):
+  // a gene column name followed by column names (not upper-case symbols)
+  const tableHeader =
+    lines.length > 1 &&
+    first.length >= 2 &&
+    GENE_COLUMNS.includes(key(first[0])) &&
+    first.slice(1).every((cell) => /[a-z]/.test(cell));
+  if (singleColumn || (!anyNumber && !tableHeader)) return parseGeneList(lines.join("\n"));
 
   const hasHeader = first.slice(1).every((cell) => !isNumber(cell)) && second.some(isNumber);
   let geneIndex = 0;

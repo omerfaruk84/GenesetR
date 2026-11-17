@@ -86,6 +86,19 @@ const defaultGeneList = `TAF1C
   SETD1A
   SRRD`;
 
+/** `id` and the ids of every DR result computed from it, directly or by chaining. */
+const withDescendants = (results, id) => {
+  const ids = new Set([id]);
+  let size = 0;
+  while (ids.size !== size) {
+    size = ids.size;
+    for (const d of results) {
+      if (ids.has(d.parent)) ids.add(d.id);
+    }
+  }
+  return ids;
+};
+
 const initialState = {
   currentModule: "pca",
   cellLine: {
@@ -166,17 +179,7 @@ export const coreSettingsSlice = createSlice({
       const datasetId = action.payload;
       const all = state.drResultDatasets || [];
       // Remove the result and every result that was computed from it
-      const toRemove = new Set([datasetId]);
-      let grew = true;
-      while (grew) {
-        grew = false;
-        all.forEach((d) => {
-          if (!toRemove.has(d.id) && toRemove.has(d.parent)) {
-            toRemove.add(d.id);
-            grew = true;
-          }
-        });
-      }
+      const toRemove = withDescendants(all, datasetId);
       state.drResultDatasets = all.filter((d) => !toRemove.has(d.id));
     },
     removeUserDataset: (state, action) => {
@@ -185,8 +188,12 @@ export const coreSettingsSlice = createSlice({
       state.userUploadedDatasets = state.userUploadedDatasets.filter(d => d.id !== datasetId);
       // Remove from main dataset list
       state.datasetList = state.datasetList.filter(d => d.id !== datasetId);
-      // If it was the selected dataset, switch to default
-      if (state.cellLine.id === datasetId) {
+      // Dimensionality-reduction results computed from it (directly or by chaining) go too
+      const all = state.drResultDatasets || [];
+      const gone = withDescendants(all, datasetId);
+      state.drResultDatasets = all.filter((d) => !gone.has(d.id));
+      // If it (or one of its results) was the selected dataset, switch to default
+      if (gone.has(state.cellLine?.id)) {
         const defaultDataset =
           firstGeneticDataset(state.datasetList) || state.datasetList.find(d => !d.isUserUploaded);
         if (defaultDataset) {

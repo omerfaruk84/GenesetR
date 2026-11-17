@@ -37,21 +37,47 @@ const RenderSuggestion = function (props) {
     );
   }
 
+  // Names the server could not look up (it did not answer): not called invalid
+  if (props.genes.length > 0 && props.type === "Unchecked") {
+    const names = props.genes[0].hugoGeneSymbol;
+    const title =
+      names.length +
+      (names.length === 1 ? " name" : " names") +
+      " could not be checked because the server did not answer. They are kept; edit the list to check again. \n" +
+      names.toString();
+    return (
+      <span className={styles.warningBubble} title={title} aria-label={title} role="status">
+        <FaQuestionCircle className={styles.icon} aria-hidden="true" />
+        <span className={styles.noChoiceLabel}>{`Not checked (${names.length})`}</span>
+      </span>
+    );
+  }
+
   if (
     props.genes.length > 0 &&
     props.type &&
     props.type.startsWith("Not among")
   ) {
+    const missing = props.genes[0].hugoGeneSymbol;
+    const isTargets = props.type === "Not among targets";
+    const where = props.multipleDatasets ? "any of the selected datasets" : "this dataset";
     let title =
-      props.genes[0].hugoGeneSymbol.length +
-      (props.type === "Not among targets" ? " perturbations " : " genes ") +
-      "were not found in the perturbseq data \n" +
-      props.genes[0].hugoGeneSymbol.toString();
-    let onClick = () => props.replaceGene(props.genes[0].hugoGeneSymbol, "");
+      missing.length +
+      (isTargets
+        ? (missing.length === 1 ? " gene was" : " genes were") + " not perturbed in "
+        : (missing.length === 1 ? " gene was" : " genes were") + " not measured in ") +
+      where +
+      ". Click to remove " +
+      (missing.length === 1 ? "it" : "them") +
+      ". \n" +
+      missing.toString();
+    let onClick = () => props.replaceGene(missing, "");
     return (
       <Bubble className={styles.warningBubble} title={title} onClick={onClick}>
         <FaTimesCircle className={styles.icon} aria-hidden="true" />
-        <span className={styles.noChoiceLabel}>{"Not among targets"}</span>
+        <span className={styles.noChoiceLabel}>
+          {`${isTargets ? "Not perturbed" : "Not measured"} (${missing.length})`}
+        </span>
       </Bubble>
     );
   }
@@ -123,11 +149,12 @@ const GeneSymbolValidatorMessageChild = (props) => {
     return null;
   }
 
-  if (props.validatingGenes) {
+  // No answer yet for the current text: never show "valid" before the check ran
+  if (props.validatingGenes || props.suggestions === undefined) {
     return (
       <div className={styles.GeneSymbolValidator}>
         <span className={styles.pendingMessage}>
-          Validating gene symbols...
+          {props.drugMode ? "Checking the drugs..." : "Validating gene symbols..."}
         </span>
       </div>
     );
@@ -162,6 +189,7 @@ const GeneSymbolValidatorMessageChild = (props) => {
             alias={suggestion.alias}
             type={suggestion.type}
             replaceGene={props.replaceGene}
+            multipleDatasets={props.multipleDatasets}
           />
         ))}
       </div>

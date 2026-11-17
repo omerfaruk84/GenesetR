@@ -678,7 +678,8 @@ const refreshHugoGenes = async () => {
 
       const genes = response?.data?.result;
       if (Array.isArray(genes) && genes.length > 0) {
-        await writeSet("allHugoGenes", new Set(genes));
+        // Upper case, like the typed lists (HGNC writes C1orf109)
+        await writeSet("allHugoGenes", new Set(genes.map((g) => String(g).toUpperCase())));
       } else {
         debugError("fetchHugoGenes: unexpected response shape", response?.data);
       }
