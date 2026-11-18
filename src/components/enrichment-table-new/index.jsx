@@ -14,7 +14,14 @@ import { mrtLook } from "../../utils/tableStyle";
 import { formatNumber } from "../../utils/formatNumber";
 import { downloadTable } from "../../utils/exporters";
 import { TableExportButtons } from "../export-buttons";
-import { describe as describeDrug, entityPagePath, useDrugLabelsVersion } from "../../utils/drugLabels";
+import {
+  describe as describeDrug,
+  drugLabelsIdOf,
+  safeEntityPagePath,
+  useDrugLabelsVersion,
+} from "../../utils/drugLabels";
+import { genePagePath } from "../../utils/geneLinks";
+import { isDrugDataset } from "../../utils/perturbationKind";
 
 // File name for exports: genesetr_<name> (the date and extension are added on download)
 const exportFilename = (exportName) =>
@@ -93,15 +100,32 @@ const isLinkableGene = (value) =>
   typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value) && !/^non-targeting/i.test(value);
 
 /**
+ * Where a label of the table links to: the drug page for a drug label, the
+ * gene page for a gene, or null while that cannot be decided (a drug dataset
+ * is concerned and its label table is loading or failed to load: the label
+ * may be a drug, which must never be sent to the gene page).
+ *   dataset  the table's dataset when known: a genetic dataset links genes
+ *            directly, a drug dataset is looked up in its own label table
+ */
+export const labelLinkPath = (value, dataset) => {
+  if (dataset && !isDrugDataset(dataset)) return genePagePath(value);
+  return safeEntityPagePath(value, isDrugDataset(dataset) ? drugLabelsIdOf(dataset) : undefined);
+};
+
+/** "Export Selected" and "Create Genelist From Selected": any ticked row, shown or hidden by a filter. */
+export const hasTickedRows = (rowSelection) => Object.values(rowSelection || {}).some(Boolean);
+
+/**
  * Columns whose values are gene symbols open the gene page (in a new tab, so
  * the result stays). A value that is a drug of a drug dataset in use opens
  * the drug page instead and shows the drug's name, dose, mechanism and
- * targets on hover. Columns with their own Cell renderer are left alone.
+ * targets on hover. While a drug dataset's labels are not loaded, values are
+ * not linked. Columns with their own Cell renderer are left alone.
  */
-const withGeneLinks = (columns, geneKeys) =>
+const withGeneLinks = (columns, geneKeys, dataset) =>
   (columns || []).map((column) => {
     if (Array.isArray(column.columns)) {
-      return { ...column, columns: withGeneLinks(column.columns, geneKeys) };
+      return { ...column, columns: withGeneLinks(column.columns, geneKeys, dataset) };
     }
     if (column.Cell || !geneKeys.includes(column.accessorKey)) return column;
     return {
@@ -109,7 +133,9 @@ const withGeneLinks = (columns, geneKeys) =>
       Cell: ({ cell }) => {
         const value = cell.getValue();
         if (!isLinkableGene(value)) return value ?? "";
-        const drug = describeDrug(value);
+        const path = labelLinkPath(value, dataset);
+        if (!path) return value;
+        const drug = isDrugDataset(dataset) ? describeDrug(value, drugLabelsIdOf(dataset)) : describeDrug(value);
         const drugTitle = drug
           ? [
               `Open the drug page of ${drug.display}`,
@@ -121,7 +147,7 @@ const withGeneLinks = (columns, geneKeys) =>
           : "";
         return (
           <Link
-            to={entityPagePath(value)}
+            to={path}
             target="_blank"
             rel="noopener"
             title={drug ? drugTitle : `Open the gene page of ${value}`}
@@ -156,6 +182,7 @@ const EnrichmentTable = ({
   onColumnFiltersChange,
   geneAccessors,
   exportName,
+  dataset = null,
 }) => {
   const filename = exportFilename(exportName);
   const [newListVisible, setNewListVisible] = useState(false);
@@ -216,9 +243,9 @@ const EnrichmentTable = ({
   // Links are rebuilt when the label table of a drug dataset arrives
   const drugLabelsVersion = useDrugLabelsVersion();
   const linkedColumns = useMemo(
-    () => withGeneLinks(columns, geneKeyList ? geneKeyList.split("\u0000") : []),
+    () => withGeneLinks(columns, geneKeyList ? geneKeyList.split("\u0000") : [], dataset),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [columns, geneKeyList, drugLabelsVersion]
+    [columns, geneKeyList, drugLabelsVersion, dataset?.id, dataset?.perturbationKind, dataset?.labelsFrom]
   );
   // Leaf columns, in display order, for the exports.
   const exportColumns = useMemo(() => flattenColumns(columns), [columns]);
@@ -319,9 +346,7 @@ const EnrichmentTable = ({
         <ToolbarButton
           size="sm"
           icon={<FaDownload size={11} aria-hidden="true" />}
-          disabled={
-            !table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
-          }
+          disabled={!hasTickedRows(table.getState().rowSelection)}
           onClick={() => handleExportRows(table.getSelectedRowModel().rows)}
           title="Download the ticked rows as CSV"
         >
@@ -342,10 +367,7 @@ const EnrichmentTable = ({
         <ToolbarButton
           size="sm"
           icon={<FaListUl size={11} aria-hidden="true" />}
-          disabled={
-            !canCreateGenelist ||
-            (!table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected())
-          }
+          disabled={!canCreateGenelist || !hasTickedRows(table.getState().rowSelection)}
           onClick={() => {
             handleSaveGeneList(table.getSelectedRowModel().rows);
             table.resetRowSelection();

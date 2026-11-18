@@ -57,3 +57,20 @@ export const filterNetwork = (graph, settings = {}) => {
   );
   return { nodes, edges, hiddenNonspecific: hidden.size };
 };
+
+/**
+ * At most `maxNodes` nodes: every submitted gene, then the others with the
+ * most links (`neighbours`). Submitted genes are never dropped, even when
+ * they alone exceed the limit.
+ */
+export const limitNodes = (nodes, maxNodes) => {
+  const limit = Number(maxNodes) || 1000;
+  if (nodes.length <= limit) return nodes;
+  const submitted = nodes.filter(isSubmitted);
+  const others = nodes
+    .filter((node) => !isSubmitted(node))
+    .sort((a, b) => (b.neighbours || 0) - (a.neighbours || 0))
+    .slice(0, Math.max(0, limit - submitted.length));
+  const kept = new Set([...submitted, ...others]);
+  return nodes.filter((node) => kept.has(node));
+};

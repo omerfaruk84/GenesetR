@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useTheme } from "../../../utils/theme";
+import { paletteOf } from "../../../utils/palette";
 
 const colorGradients = {
   BuWhRd: {
@@ -120,6 +121,21 @@ const DARK_NEUTRAL = { r: 36, g: 41, b: 49 };
 const isPaleNeutral = ({ r, g, b }) =>
   Math.min(r, g, b) >= 200 && Math.max(r, g, b) - Math.min(r, g, b) <= 40;
 
+const hexToObj = (hex) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ""));
+  return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : null;
+};
+
+// The default scale uses the site's up/down colours of the theme, as the heatmap does
+const themedGradient = (key, dark) => {
+  const gradient = colorGradients[key];
+  if (key !== "BuWhRd" || !gradient) return gradient;
+  const p = paletteOf(dark ? "dark" : "light");
+  const down = hexToObj(p.down);
+  const up = hexToObj(p.up);
+  return down && up ? { ...gradient, start: down, end: up } : gradient;
+};
+
 function buildGradientCSS(gradientObj, dark = false) {
   const start = rgbToString(gradientObj.start);
 
@@ -157,7 +173,7 @@ function ColorGradientSelector({ colorScale, onChange }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const currentKey = gradientKeys[currentIndex];
-  const currentGradient = colorGradients[currentKey];
+  const currentGradient = themedGradient(currentKey, dark);
   const currentCSS = buildGradientCSS(currentGradient, dark);
 
   // Go left
@@ -268,7 +284,7 @@ function ColorGradientSelector({ colorScale, onChange }) {
       {/* The dropdown (only visible if dropdownOpen is true) */}
       <div style={dropdownContainerStyle}>
         {gradientKeys.map((key, idx) => {
-          const css = buildGradientCSS(colorGradients[key], dark);
+          const css = buildGradientCSS(themedGradient(key, dark), dark);
           return (
             <div
               key={key}

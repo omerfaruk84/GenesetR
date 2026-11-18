@@ -15,8 +15,9 @@
  * was written for InCHlib, so the methods it calls keep InCHlib's names
  * (read_data, update_settings, highlight_rows, ...).
  *
- * The module has no dependencies.
+ * Its only dependency is utils/palette.js (the up/down colours of the default scale).
  */
+import { paletteOf } from "../../utils/palette";
 
 const COLOR_SCALES = {
   YlGn: { start: [255, 255, 204], end: [35, 132, 67] },
@@ -379,8 +380,24 @@ const DARK_NEUTRAL = [36, 41, 49];
 const isPaleNeutral = (rgb) =>
   Array.isArray(rgb) && Math.min(...rgb) >= 200 && Math.max(...rgb) - Math.min(...rgb) <= 40;
 
-function scaleFor(scaleName, mode) {
+const hexToRgb = (hex) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ""));
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+};
+
+// The default scale (low = blue, high = red) uses the site's up/down colours
+// of the current theme (utils/palette.js, --gs-up / --gs-down).
+function themedScale(scaleName, mode) {
   const scale = COLOR_SCALES[scaleName] || COLOR_SCALES[DEFAULT_SCALE];
+  if ((COLOR_SCALES[scaleName] ? scaleName : DEFAULT_SCALE) !== "BuWhRd") return scale;
+  const p = paletteOf(mode);
+  const down = hexToRgb(p.down);
+  const up = hexToRgb(p.up);
+  return down && up ? { ...scale, start: down, end: up } : scale;
+}
+
+function scaleFor(scaleName, mode) {
+  const scale = themedScale(scaleName, mode);
   if (mode !== "dark" || scale.stops) return scale;
   if (scaleName === "Greys") return { start: DARK_NEUTRAL, end: [225, 228, 232] };
   const dark = { ...scale };
@@ -594,7 +611,8 @@ class ClusterHeatmap {
   /**
    * The automatic colour range: 2nd to 98th percentile, so a few extreme
    * cells (the diagonal of a correlation matrix) do not flatten the rest.
-   * With a diverging scale and data of both signs it is centred on zero.
+   * A diverging scale is always centred on zero (symmetric, +-max |p2|, |p98|),
+   * so its neutral middle means "no effect" even when all values have one sign.
    */
   _autoRange() {
     const { sorted, min: dataMin, max: dataMax } = this._stats;
@@ -607,8 +625,8 @@ class ClusterHeatmap {
     }
     if (!(min < max)) max = min + 1;
     const scale = this.settings.heatmap_colors;
-    if (DIVERGING.has(scale) && min < 0 && max > 0) {
-      const extent = Math.max(-min, max);
+    if (DIVERGING.has(scale)) {
+      const extent = Math.max(Math.abs(min), Math.abs(max)) || 1;
       return { min: -extent, mid: 0, max: extent };
     }
     if (COLOR_SCALES[scale]?.middle) return { min, mid: clamp(quantile(0.5), min, max), max };
@@ -1307,7 +1325,18 @@ class ClusterHeatmap {
   /* ------------------------------------------------------------- clusters */
 
   _tree(kind) {
-    return kind === "row" ? this._rowTree : this._colTree;
+    return kind === "row" ? this._rowTree : this._shownColTree();
+  }
+
+  /**
+   * The column tree, or null while columns are shown in another order than its
+   * leaves (columns_order, e.g. the row order of a correlation matrix): the
+   * tree would no longer sit above its columns.
+   */
+  _shownColTree() {
+    const order = this._columnOrder();
+    if (order && order.some((v, i) => v !== i)) return null;
+    return this._colTree;
   }
 
   _setCut(kind, height, notify) {
@@ -1628,7 +1657,7 @@ class ClusterHeatmap {
     const s = this.settings;
 
     const showRowTree = s.dendrogram && this._rowTree.nodeCount > 0;
-    const showColTree = s.dendrogram && s.column_dendrogram && !!this._colTree;
+    const showColTree = s.dendrogram && s.column_dendrogram && !!this._shownColTree();
     const share = clamp(1 - (Number(s.heatmap_part_width) || 0.9), 0.02, 0.5);
     const dendW = showRowTree
       ? clamp(width * share, 70, Math.max(70, Number(s.max_dendrogram_width) || 200))
@@ -1917,7 +1946,7 @@ class ClusterHeatmap {
       this._drawTree(ctx, this._rowTree, "row", this._hoverNode.row, this._selected.row);
     }
     if (box.colDendH) {
-      this._drawTree(ctx, this._colTree, "col", this._hoverNode.col, this._selected.col);
+      this._drawTree(ctx, this._shownColTree(), "col", this._hoverNode.col, this._selected.col);
     }
     if (view.w <= 0 || view.h <= 0) return;
 
@@ -2017,9 +2046,10 @@ class ClusterHeatmap {
       ctx.strokeRect(view.x + 0.75, y0, view.w - 1.5, y1 - y0);
     }
     const selCol = this._selected.col;
-    if (selCol >= 0 && this._colTree) {
-      const x0 = colX(this._colTree.lo[selCol]);
-      const x1 = colX(this._colTree.hi[selCol] + 1);
+    const colTree = this._shownColTree();
+    if (selCol >= 0 && colTree) {
+      const x0 = colX(colTree.lo[selCol]);
+      const x1 = colX(colTree.hi[selCol] + 1);
       ctx.fillStyle = wash;
       ctx.fillRect(view.x, view.y, x0 - view.x, view.h);
       ctx.fillRect(x1, view.y, view.x + view.w - x1, view.h);

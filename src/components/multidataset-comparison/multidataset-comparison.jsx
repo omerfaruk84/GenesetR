@@ -23,6 +23,7 @@ import { withErrorBoundary } from "../error-boundary";
 import styles from "./multidataset-comparison.module.scss";
 import { EmptyState, Notice, ToolbarButton } from "../ui";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
+import { mergeLabelValues, scaleFactorOf, scaledAverage } from "../../utils/datasetJoin";
 
 // Table look shared with the other result tables (no pagination: rows are virtualised)
 const TABLE_LOOK = mrtLook({ maxHeight: "50vh" });
@@ -271,10 +272,14 @@ const MultiDatasetComparison = ({ data }) => {
         .filter(val => val !== undefined && val !== null && typeof val === 'number' && !isNaN(val));
       
       if (validValues.length >= minDatasets) {
-        // Calculate average from valid values in selected datasets only
-        const average = validValues.length > 0 
-          ? Math.round((validValues.reduce((sum, val) => sum + val, 0) / validValues.length) * 1000) / 1000
-          : null;
+        // Average over the selected datasets; z values (up/downstream) are
+        // first divided by each dataset's z scale, correlations are not.
+        const selectedValues = {};
+        datasetColumns.forEach((dataset) => {
+          selectedValues[dataset] = values[dataset];
+        });
+        const mean = scaledAverage(selectedValues, sectionScales);
+        const average = mean === null ? null : Math.round(mean * 1000) / 1000;
         
         // Create row with only selected dataset columns
         const rowData = {};
@@ -406,7 +411,7 @@ const MultiDatasetComparison = ({ data }) => {
         header: "", // Empty header for parent column
         columns: [{
           accessorKey: showRanks ? "average_rank" : "average", 
-          header: showRanks ? "Avg top %" : "Average",
+          header: showRanks ? "Avg top %" : sectionScales ? "Average (scaled z)" : "Average",
           size: 100,
           enableColumnActions: false, // Disable three dots menu
           ...numericColumn,
@@ -511,15 +516,17 @@ const MultiDatasetComparison = ({ data }) => {
         }
       }
 
-      // Aggregate the data
+      // Aggregate the data, one row per gene: labels are joined on the
+      // current symbol without guide suffix (ATF4 and ATF4_2, C7orf26 and
+      // INTS15; utils/datasetJoin), guides of one gene are averaged.
       if (targetSection) {
-        Object.entries(targetSection).forEach(([gene, value]) => {
+        const merged = mergeLabelValues(Object.entries(targetSection), datasetData.renamed);
+        Object.entries(merged.values).forEach(([gene, value]) => {
           if (!aggregatedData[gene]) {
             aggregatedData[gene] = {};
           }
           aggregatedData[gene][datasetId] = value;
         });
-      } else {
       }
     });
 
@@ -535,10 +542,20 @@ const MultiDatasetComparison = ({ data }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [parsedData, selectedMainTab.value, selectedSubTab.value]
   );
+  // z scale of every dataset while the table shows z values (sub tab 0:
+  // downstream targets / upstream regulators); null for correlations.
+  const sectionScales = useMemo(() => {
+    if (selectedSubTab.value !== 0 || !parsedData?.datasets) return null;
+    const scales = {};
+    parsedData.datasets.forEach((id) => {
+      scales[id] = scaleFactorOf(parsedData[id]?.zScale);
+    });
+    return scales;
+  }, [parsedData, selectedSubTab.value]);
   const tableData = useMemo(
     () => createTableData(currentData),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentData, parsedData, selectedDatasets, minDatasets, showRanks, rankOrder, datasetName]
+    [currentData, parsedData, selectedDatasets, minDatasets, showRanks, rankOrder, datasetName, sectionScales]
   );
   const datasetsWithData = useMemo(
     () => getDatasetsWithData(currentData),

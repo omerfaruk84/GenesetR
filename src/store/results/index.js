@@ -294,9 +294,20 @@ const normalizeDatasetIds = (datasets = []) => {
 
 // Bumped by Cancel: a running multi-dataset loop stops starting new datasets.
 let multiRunEpoch = 0;
+// Bumped by every multi-dataset run: only the newest one owns the running state.
+let multiRunSeq = 0;
 
-const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
+// `requestId`: the request runCalculation began for the gene-signature module;
+// an automatic run (new datasets ticked) begins its own. Only while it is the
+// newest request may this run put its primary dataset on screen, as for the
+// single-dataset runs (an older run finishing late must not overwrite a newer one).
+const runGeneSignatureMultiSelection = ({ requestId } = {}) => async (dispatch, getState) => {
   const epoch = multiRunEpoch;
+  const graphModule = ModulePathNames[ROUTES.GENESIGNATURE];
+  const ownRequest = requestId ?? beginRequest(graphModule);
+  multiRunSeq += 1;
+  const seq = multiRunSeq;
+  const isCurrent = () => epoch === multiRunEpoch && isLatestRequest(graphModule, ownRequest);
   const {
     settings: { core, genesignature },
     calcResults,
@@ -322,7 +333,8 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
   if (
     isUsableGeneSignatureCacheEntry(cachedPrimary) &&
     !missing.includes(primaryDatasetId) &&
-    calcResults?.[ModulePathNames[ROUTES.GENESIGNATURE]]?.result !== cachedPrimary
+    calcResults?.[ModulePathNames[ROUTES.GENESIGNATURE]]?.result !== cachedPrimary &&
+    isCurrent()
   ) {
     dispatch(
       resultReceived({
@@ -351,7 +363,7 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
     // Compute and cache each dataset (silent: no per-dataset running/progress
     // flicker); the primary dataset also becomes the single-dataset result.
     const worker = async () => {
-      while (next < missing.length && epoch === multiRunEpoch) {
+      while (next < missing.length && epoch === multiRunEpoch && seq === multiRunSeq) {
         const datasetId = missing[next];
         next += 1;
         await dispatch(
@@ -360,6 +372,7 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
             formulaKey,
             setPrimaryResult: datasetId === primaryDatasetId,
             silent: true,
+            isCurrent,
           })
         );
         done += 1;
@@ -370,7 +383,7 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
       Array.from({ length: Math.min(GENE_SIGNATURE_PARALLEL, missing.length) }, worker)
     );
 
-    if (epoch !== multiRunEpoch) return; // cancelled
+    if (!isCurrent()) return; // cancelled or superseded
     dispatch(
       progressUpdateReceived({
         module: "genesignatureMultiDataset",
@@ -379,7 +392,10 @@ const runGeneSignatureMultiSelection = () => async (dispatch, getState) => {
       })
     );
   } finally {
-    dispatch(calcRunningChanged({ module: "genesignatureMultiDataset", status: false }));
+    // A newer multi-dataset run owns the running state (Cancel clears it itself)
+    if (seq === multiRunSeq) {
+      dispatch(calcRunningChanged({ module: "genesignatureMultiDataset", status: false }));
+    }
   }
 };
 
@@ -564,7 +580,7 @@ const runCalculation = (module) => async (dispatch, getState) => {
         const selectedDatasets = genesignature?.selectedDatasets || [];
 
         if (Array.isArray(selectedDatasets) && selectedDatasets.length > 1) {
-          await dispatch(runGeneSignatureMultiSelection());
+          await dispatch(runGeneSignatureMultiSelection({ requestId }));
           return;
         }
 
@@ -676,7 +692,9 @@ const runCalculation = (module) => async (dispatch, getState) => {
   }
 };
 
-const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = false, silent = false }) => async (
+// `isCurrent` (multi-dataset runs): false once a newer request or Cancel has
+// replaced the run; the primary result is then cached but not put on screen.
+const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = false, silent = false, isCurrent = () => true }) => async (
   dispatch,
   getState
 ) => {
@@ -696,7 +714,7 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
   const cached = isUsableGeneSignatureCacheEntry(cachedEntry) ? cachedEntry : null;
 
   if (cached) {
-    if (setPrimaryResult) {
+    if (setPrimaryResult && isCurrent()) {
       dispatch(
         resultReceived({
           result: cached,
@@ -730,7 +748,7 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
       })
     );
 
-    if (setPrimaryResult) {
+    if (setPrimaryResult && isCurrent()) {
       dispatch(
         resultReceived({
           result: parsedResult,
@@ -746,7 +764,7 @@ const fetchGeneSignatureDataset = ({ datasetId, formulaKey, setPrimaryResult = f
       const errorPayload = { _error: true, message: error?.message || "Failed to calculate" };
       // The single-dataset table of an earlier signature must not stay on
       // screen as if it belonged to this one.
-      if (setPrimaryResult) dispatch(clearResult({ module: ModulePathNames[ROUTES.GENESIGNATURE] }));
+      if (setPrimaryResult && isCurrent()) dispatch(clearResult({ module: ModulePathNames[ROUTES.GENESIGNATURE] }));
       dispatch(
         setGeneSignatureCache({
           formulaKey: normalizedKey,

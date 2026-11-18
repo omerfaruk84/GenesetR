@@ -18,6 +18,7 @@ import { PrecomputedDrSettingsTypes, CoreSettingsTypes } from "./enums";
 import { fetchPrecomputedDR, listPrecomputedDR, getData } from "../../../store/api";
 import { toast } from "@oliasoft-open-source/react-ui-library";
 import { resultReceived } from "../../../store/results";
+import { computedResultIndex } from "../../../pages/dim-reduction-page/dr-helpers";
 
 const PrecomputedDrSettings = ({
   precomputedDrSettings,
@@ -335,6 +336,18 @@ const PrecomputedDrSettings = ({
               content: "Pre-computation completed! Loading results...",
             },
           });
+          if (Array.isArray(result.hvg_failed_cell_lines) && result.hvg_failed_cell_lines.length > 0) {
+            toast({
+              message: {
+                type: "Warning",
+                icon: true,
+                content:
+                  "Variable genes could not be read for: " +
+                  result.hvg_failed_cell_lines.map((item) => item.cell_line).join(", ") +
+                  ". The map uses the other cell lines' genes.",
+              },
+            });
+          }
           // Reload available results
           const results = await listPrecomputedDR();
           // Sort by computation date (newest first) to find the latest result
@@ -345,16 +358,19 @@ const PrecomputedDrSettings = ({
           });
           setAvailableResults(sortedResults);
           if (sortedResults && sortedResults.length > 0) {
-            // Select the newest result (first in sorted list)
-            setSelectedResultIndex(0);
-            updateSettingsFromResult(sortedResults[0]);
-            
+            // Select the file the task returned (an identical earlier result is
+            // reused, so it need not be the newest); the newest only as fallback
+            const newIndex = computedResultIndex(sortedResults, result.filename);
+            setSelectedResultIndex(newIndex);
+            updateSettingsFromResult(sortedResults[newIndex]);
+
             // Automatically load the newly computed result
-            const newResult = sortedResults[0];
-            if (newResult && newResult.filename) {
+            const newResult = sortedResults[newIndex];
+            const fileToLoad = result.filename || newResult?.filename;
+            if (fileToLoad) {
               setLoading(true);
               try {
-                const data = await fetchPrecomputedDR({ filename: newResult.filename });
+                const data = await fetchPrecomputedDR({ filename: fileToLoad });
                 if (data) {
                   dispatch(resultReceived({
                     result: data,

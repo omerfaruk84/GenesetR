@@ -69,3 +69,23 @@ describe("stale results", () => {
     expect(changedRequestSettings(params, core, { ...settings, BioGridData: "False" })).toEqual(["BioGRID"]);
   });
 });
+
+describe("limitNodes", () => {
+  const { limitNodes } = require("./buildNetwork");
+  const nodes = [
+    { id: "S1", direction: "down", neighbours: 0 },
+    { id: "S2", direction: "up", neighbours: 1 },
+    { id: "H1", direction: "none", neighbours: 9 },
+    { id: "H2", direction: "none", neighbours: 5 },
+    { id: "H3", direction: "none", neighbours: 2 },
+  ];
+  it("keeps every submitted gene and fills up with the best-linked others", () => {
+    expect(limitNodes(nodes, 3).map((n) => n.id)).toEqual(["S1", "S2", "H1"]);
+  });
+  it("never drops submitted genes, even beyond the limit", () => {
+    expect(limitNodes(nodes, 1).map((n) => n.id)).toEqual(["S1", "S2"]);
+  });
+  it("leaves small networks alone", () => {
+    expect(limitNodes(nodes, 10)).toBe(nodes);
+  });
+});

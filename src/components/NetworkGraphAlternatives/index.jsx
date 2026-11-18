@@ -180,6 +180,18 @@ function edgeColor(e, look) {
   return value > 0 ? look.edges.raise : look.edges.lower;
 }
 
+/** Node and edge colours of a built graphology graph for `look`; positions stay. */
+function recolourGraph(graph, look) {
+  graph.forEachNode((id, attrs) => {
+    const color = nodeColor(attrs, look);
+    if (attrs.color !== color) graph.setNodeAttribute(id, "color", color);
+  });
+  graph.forEachEdge((id, attrs) => {
+    const color = edgeColor(attrs, look);
+    if (attrs.color !== color) graph.setEdgeAttribute(id, "color", color);
+  });
+}
+
 function edgeWidth(e) {
   return EDGE_WIDTHS[e.Type2] || EDGE_WIDTHS.Exp;
 }
@@ -792,6 +804,10 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
   const [nodeSizeMode, setNodeSizeMode] = useState("degree"); // 'degree' | 'knockdown' | 'fixed'
   // Latest hovered node; a gene-info lookup that resolves late is ignored.
   const hoverRef = useRef(null);
+  // Colours of the current theme. The graph (and its layout) is NOT rebuilt
+  // when only the theme changes: the effect below recolours it in place.
+  const lookRef = useRef(look);
+  lookRef.current = look;
 
   // Create the graph with enhanced features
   const graph = useMemo(() => {
@@ -847,7 +863,8 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
           y,
           size,
           label: id,
-          color: nodeColor(n, look),
+          color: nodeColor(n, lookRef.current),
+          seed: !!n.seed,
           category: n.category,
           role: n.role || "",
           kd: n.kd,
@@ -868,7 +885,7 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
 
         g.addEdge(s, t, {
           size: edgeWidth(e),
-          color: edgeColor(e, look),
+          color: edgeColor(e, lookRef.current),
           Type2: e.Type2,
           Type: e.Type,
           value: e.value,
@@ -912,7 +929,12 @@ function SigmaRenderer({ nodes, edges, deg, height, settings, nodeById, look }) 
       console.error("Sigma graph could not be built:", err);
       return null;
     }
-  }, [nodes, edges, deg, sigmaLayout, nodeSizeMode, look]);
+  }, [nodes, edges, deg, sigmaLayout, nodeSizeMode]);
+
+  // Theme change: new colours, same positions
+  useEffect(() => {
+    if (graph) recolourGraph(graph, look);
+  }, [graph, look]);
 
   // Tooltip: shown immediately, completed when the (cached) gene info arrives.
   // Stable identity, so the Sigma event listeners are registered only once.
@@ -1752,6 +1774,10 @@ function seedLayersByDegree3D(arr, getDeg = (n) => n.degree, gap = 120) {
 function DirectSigmaRenderer({ nodes, edges, deg, height, look }) {
   const containerRef = useRef(null);
   const sigmaRef = useRef(null);
+  const graphRef = useRef(null);
+  // The layout is computed once per network; a theme change only recolours (below)
+  const lookRef = useRef(look);
+  lookRef.current = look;
 
   useEffect(() => {
     if (!DirectSigma || !containerRef.current) return;
@@ -1775,7 +1801,8 @@ function DirectSigmaRenderer({ nodes, edges, deg, height, look }) {
           y,
           size,
           label: String(n.id),
-          color: nodeColor(n, look),
+          color: nodeColor(n, lookRef.current),
+          seed: !!n.seed,
           category: n.category,
           kd: n.kd,
           degree: deg[n.id] || 0,
@@ -1790,7 +1817,7 @@ function DirectSigmaRenderer({ nodes, edges, deg, height, look }) {
         
         g.addEdge(s, t, {
           size: edgeWidth(e),
-          color: edgeColor(e, look),
+          color: edgeColor(e, lookRef.current),
           Type2: e.Type2,
           Type: e.Type,
           value: e.value,
@@ -1806,22 +1833,34 @@ function DirectSigmaRenderer({ nodes, edges, deg, height, look }) {
 
       // Create Sigma instance
       const sigma = new DirectSigma(g, containerRef.current, {
-        labelColor: { color: look.label },
-        defaultEdgeColor: look.edges.Exp,
+        labelColor: { color: lookRef.current.label },
+        defaultEdgeColor: lookRef.current.edges.Exp,
       });
       sigmaRef.current = sigma;
+      graphRef.current = g;
 
       return () => {
         if (sigmaRef.current) {
           sigmaRef.current.kill();
           sigmaRef.current = null;
         }
+        graphRef.current = null;
         g?.clear?.();
       };
     } catch (err) {
       console.error("DirectSigmaRenderer error:", err);
     }
-  }, [nodes, edges, deg, look]);
+  }, [nodes, edges, deg]);
+
+  // Theme change: new colours, same positions
+  useEffect(() => {
+    if (graphRef.current) recolourGraph(graphRef.current, look);
+    const sigma = sigmaRef.current;
+    if (sigma?.setSetting) {
+      sigma.setSetting("labelColor", { color: look.label });
+      sigma.setSetting("defaultEdgeColor", look.edges.Exp);
+    }
+  }, [look]);
 
   return (
     <div style={canvasFrame(look, height)}>

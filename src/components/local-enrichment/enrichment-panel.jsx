@@ -2,7 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@oliasoft-open-source/react-ui-library";
 import { FaExternalLinkAlt } from "react-icons/fa";
 import { fetchLocalEnrichment } from "../../store/api/enrichment";
-import { hasActiveDrugDatasets, isDrugList, useDrugLabelsVersion } from "../../utils/drugLabels";
+import {
+  drugLabelsIdOf,
+  drugLabelsReadiness,
+  hasActiveDrugDatasets,
+  isDrugLabel,
+  retryDrugLabels,
+  useDrugLabelsVersion,
+} from "../../utils/drugLabels";
+import { isDrugDataset } from "../../utils/perturbationKind";
 import { formatQ } from "../../utils/integrated";
 import { withErrorBoundary } from "../error-boundary";
 import { TableExportButtons } from "../export-buttons";
@@ -11,10 +19,12 @@ import { Notice, Panel, ToolbarButton, uiStyles } from "../ui";
 import EnrichmentChart from "./enrichment-chart";
 import {
   EXPORT_COLUMNS,
+  drugGuard,
   exportRows,
   filterAndSort,
   enrichmentRows,
   libraryLabel,
+  librarySummary,
   limitNotice,
   listGenes,
   listOptions,
@@ -144,8 +154,12 @@ const EnrichmentPanelBody = ({
     }
   };
 
-  const first = libraries[0]?.[1];
-  const tested = libraries.filter(([id]) => active.includes(id)).reduce((sum, [, entry]) => sum + (entry.tested || 0), 0);
+  // Each library has its own universe (the background genes it annotates)
+  const perLibrary = librarySummary(result, active);
+  const tested = perLibrary.reduce((sum, entry) => sum + entry.tested, 0);
+  const sameUniverse =
+    perLibrary.length > 0 &&
+    perLibrary.every((e) => e.queryGenes === perLibrary[0].queryGenes && e.background === perLibrary[0].background);
   const backgroundText = activeBackground
     ? `the ${backgroundLabel}`
     : result?.backgroundSource === "integrated datasets"
@@ -246,8 +260,21 @@ const EnrichmentPanelBody = ({
           {state.status === "done" && result && (
             <>
               <p className={styles.summary}>
-                {first?.queryGenes ?? result.genes} of the {current.genes.length} genes of “{current.id}” are in the
-                background of {(first?.background ?? 0).toLocaleString("en-US")} genes ({backgroundText});{" "}
+                {sameUniverse ? (
+                  <>
+                    {perLibrary[0].queryGenes} of the {current.genes.length} genes of “{current.id}” are in the background
+                    of {perLibrary[0].background.toLocaleString("en-US")} annotated genes ({backgroundText});{" "}
+                  </>
+                ) : (
+                  <>
+                    Genes of “{current.id}” ({current.genes.length}) in each library’s background (annotated genes of{" "}
+                    {backgroundText}):{" "}
+                    {perLibrary
+                      .map((e) => `${e.label} ${e.queryGenes} of ${e.background.toLocaleString("en-US")}`)
+                      .join(", ")}
+                    ;{" "}
+                  </>
+                )}
                 {tested.toLocaleString("en-US")} sets tested, {rows.length} at q &lt; {MAX_Q}. “Open in Enrichr” sends the
                 list to maayanlab.cloud.
               </p>
@@ -328,20 +355,38 @@ const EnrichmentPanelBody = ({
 
 const SafeEnrichmentPanel = withErrorBoundary(EnrichmentPanelBody, { label: "Enrichment" });
 
-const entriesOf = (genesets) =>
-  Object.values(genesets && typeof genesets === "object" ? genesets : {}).flatMap((genes) =>
-    (Array.isArray(genes) ? genes : String(genes || "").split(/[\s,;]+/)).map((g) => String(g).trim()).filter(Boolean)
-  );
-
 /**
  * Gene-set enrichment needs genes. Lists of perturbations of a drug dataset
- * hold drugs: for those the block is replaced by a short note. (Lists of
- * measured genes of a drug dataset are genes and are enriched as usual.)
+ * hold drugs: for those the block is replaced by a short note, and drug labels
+ * in a mixed list are left out (they must never reach Enrichr or the gene
+ * page). Lists of measured genes of a drug dataset are genes and are enriched
+ * as usual.
+ *
+ *   dataset   optional: the dataset the lists come from (its registry kind
+ *             decides, without waiting for the label tables)
+ *   listKind  optional: "genes" (measured genes) or "perturbations"
  */
-const EnrichmentPanel = (props) => {
+const EnrichmentPanel = ({ dataset = null, listKind, ...props }) => {
   useDrugLabelsVersion();
-  const entries = hasActiveDrugDatasets() ? entriesOf(props.genesets) : [];
-  if (entries.length > 0 && isDrugList(entries)) {
+  const datasetIsDrug = isDrugDataset(dataset);
+  const labelsId = datasetIsDrug ? drugLabelsIdOf(dataset) : undefined;
+  // a known genetic dataset is not affected by drug datasets in use elsewhere
+  const drugContext = datasetIsDrug || (!dataset && hasActiveDrugDatasets());
+  const needsTables = drugContext && listKind !== "genes" && !(datasetIsDrug && listKind === "perturbations");
+  const readiness = needsTables ? drugLabelsReadiness(labelsId) : "ready";
+  const guard = drugGuard(props.genesets, {
+    listKind,
+    datasetIsDrug,
+    drugContext,
+    readiness,
+    isDrug: (label) => isDrugLabel(label, labelsId),
+  });
+  const removed = guard.removed;
+  const guardedKey = JSON.stringify(guard.genesets);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const genesets = useMemo(() => guard.genesets, [guardedKey]);
+
+  if (guard.mode === "drugs") {
     return (
       <div role="note" data-testid="enrichment-not-for-drugs" className={styles.muted} style={{ padding: "10px 12px" }}>
         Gene-set enrichment is not offered for lists of drugs. Open a drug on its drug page to see its annotated targets and
@@ -349,7 +394,33 @@ const EnrichmentPanel = (props) => {
       </div>
     );
   }
-  return <SafeEnrichmentPanel {...props} />;
+  if (guard.mode === "loading") {
+    return (
+      <div role="status" data-testid="enrichment-drug-check" className={styles.muted} style={{ padding: "10px 12px" }}>
+        Checking which entries are drugs…
+      </div>
+    );
+  }
+  if (guard.mode === "failed") {
+    return (
+      <div role="note" data-testid="enrichment-drug-check-failed" className={styles.muted} style={{ padding: "10px 12px" }}>
+        The drug names could not be loaded, so GeneSetR cannot tell drugs from genes in this list and does not enrich it.{" "}
+        <ToolbarButton size="sm" variant="ghost" onClick={() => retryDrugLabels(labelsId)}>
+          Try again
+        </ToolbarButton>
+      </div>
+    );
+  }
+  return (
+    <>
+      {removed > 0 && (
+        <Notice kind="info" style={{ marginBottom: 8 }}>
+          {removed} drug {removed === 1 ? "entry was" : "entries were"} left out: enrichment uses the genes of the list only.
+        </Notice>
+      )}
+      <SafeEnrichmentPanel {...props} genesets={genesets} />
+    </>
+  );
 };
 
 export default EnrichmentPanel;

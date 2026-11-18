@@ -36,6 +36,16 @@ import { exportToolbox, haloLabel, useChartTheme } from "../../utils/chartTheme"
 import styles from "./scatter-plot.module.scss";
 import { PlotHelp } from "../plot-help";
 import { SendToMenu } from "../send-to";
+import {
+  axisPrefixFor,
+  categoryColor,
+  datasetDisplayName,
+  findLabelIndices,
+  matchesLabel,
+  parseLabelTerms,
+  unclusteredColor,
+  windowAround as windowAroundPoints,
+} from "../../pages/dim-reduction-page/dr-helpers";
 
 echarts.use([
   TitleComponent,
@@ -71,19 +81,9 @@ const loadEchartsGl = () => {
   return glLoading;
 };
 
-// Cluster colours. Entry 0 is the grey of unclustered points; clusters cycle
-// through the rest. The dark set is the same hues, lightened to stay readable
-// on a dark background (cluster i keeps its hue in both themes).
-const CLUSTER_COLORS = {
-  light: [
-    "#aab0ba", "#37A2DA", "#e06343", "#37a354", "#b55dba", "#b5bd48", "#8378EA", "#96BFFF", "#00429d",
-    "#ff7f0e", "#006d2c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#f032e6", "#bcbd22", "#17becf",
-  ],
-  dark: [
-    "#788290", "#4db3e6", "#f0806a", "#4cc26c", "#cd7fd2", "#c9d15c", "#9d94f5", "#a9cbff", "#5b8de0",
-    "#ff9a3d", "#3fae68", "#f0595a", "#b08fd8", "#b98478", "#f09ad5", "#f562ec", "#d4d54a", "#3fd3e2",
-  ],
-};
+// Colours come from the theme palette (utils/palette.js): clusters and cell
+// lines cycle through its category colours (without its grey), unclustered
+// points are the palette's "other" grey (see dr-helpers.js).
 
 const ScatterPlot = ({
   graphData,
@@ -102,16 +102,17 @@ const ScatterPlot = ({
   const chartInstanceRef = useRef(null);
   // Genes inside the brush drawn on the 2D plot (toolbox: rectangle / polygon)
   const [brushedGenes, setBrushedGenes] = useState([]);
-  // Axis titles follow the method that produced the embedding
-  const axisPrefix =
-    { pca: "PC", umap: "UMAP", tsne: "t-SNE", mde: "MDE" }[
-      String(coreSettings?.currentModule || "").toLowerCase()
-    ] || "Component";
+  // Axis titles follow the method that produced the embedding (a precomputed
+  // map names its own method)
+  const axisPrefix = axisPrefixFor(graphData, coreSettings?.currentModule);
   const highlightTimeoutRef = useRef(null);
+  const datasetList = coreSettings?.datasetList;
+  const cellLineName = (id) => datasetDisplayName(id, datasetList);
 
-  // A search result belongs to one dataset/result only.
+  // A search result and a brushed selection belong to one dataset/result only.
   useEffect(() => {
     setFocus(null);
+    setBrushedGenes([]);
   }, [graphData]);
 
   useEffect(() => {
@@ -124,34 +125,15 @@ const ScatterPlot = ({
     };
   }, []);
 
-  const getMinMax = (values) => {
-    if (!Array.isArray(values) || values.length === 0) return [0, 0];
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i < values.length; i++) {
-      const value = values[i];
-      if (value == null || Number.isNaN(value)) continue;
-      if (value < min) min = value;
-      if (value > max) max = value;
-    }
-    if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 0];
-    return [min, max];
-  };
-
   // Memoize expensive gene processing
-  const genesTolabel = useMemo(() => {
-    const genes = String(scatterplotSettings.genesTolabel || "")
-      .split(/[\s,;]+/)
-      .map((gene) => gene.trim().toUpperCase())
-      .filter(Boolean);
-    return new Set(genes);
-  }, [scatterplotSettings.genesTolabel]);
+  const genesTolabel = useMemo(
+    () => parseLabelTerms(scatterplotSettings.genesTolabel),
+    [scatterplotSettings.genesTolabel]
+  );
 
-  // Case-insensitive "should this point be labelled" check.
-  const isLabelledGene = (name) =>
-    name !== null &&
-    name !== undefined &&
-    genesTolabel.has(String(name).toUpperCase());
+  // Case-insensitive "should this point be labelled" check; "HIC2" also
+  // labels the guide variants HIC2_2, HIC2_3.
+  const isLabelledGene = (name) => matchesLabel(name, genesTolabel);
 
   // Memoize data processing
   const processedData = useMemo(() => {
@@ -173,9 +155,8 @@ const ScatterPlot = ({
     const minandmax = [0, 0, 0, 0, 0, 0];
     const clusters = {};
 
-    const COLOR_ALL = CLUSTER_COLORS[p.mode] || CLUSTER_COLORS.light;
-    // Entry 0 is the grey of unclustered points; clusters cycle through the rest.
-    const clusterColor = (index) => COLOR_ALL[1 + (index % (COLOR_ALL.length - 1))];
+    const noClusterColor = unclusteredColor(p);
+    const clusterColor = (index) => categoryColor(p, index);
 
     let graphdata = graphData;
     
@@ -242,19 +223,6 @@ const ScatterPlot = ({
       minandmax[5] = highest;
     }
 
-    // Cell line color mapping
-    const cellLineColors = {
-      "K562gwps": p.series[0],
-      "HEK293gwps": p.series[1],
-      "HCT116gwps": p.series[2],
-    };
-    
-    const cellLineNames = {
-      "K562gwps": "K562",
-      "HEK293gwps": "HEK293",
-      "HCT116gwps": "HCT116",
-    };
-    
     // Process data based on coloring mode
     if (shouldColorByCellLine) {
       // Color by cell line
@@ -264,8 +232,8 @@ const ScatterPlot = ({
       uniqueCellLines.forEach((cellLine, idx) => {
         pieces.push({
           value: cellLine,
-          label: cellLineNames[cellLine] || cellLine,
-          color: cellLineColors[cellLine] || COLOR_ALL[idx % COLOR_ALL.length],
+          label: datasetDisplayName(cellLine, datasetList),
+          color: categoryColor(p, idx),
           symbolSize: scatterplotSettings.symbolSize,
           symbol: "circle",
         });
@@ -354,7 +322,7 @@ const ScatterPlot = ({
             pieces.push({
               value: i,
               label: "Unclustered",
-              color: COLOR_ALL[0],
+              color: noClusterColor,
               symbolSize: scatterplotSettings.symbolSize,
               symbol: "circle",
             });
@@ -383,21 +351,20 @@ const ScatterPlot = ({
         pieces.push({
           value: -1,
           label: "Unclustered",
-          color: COLOR_ALL[1],
+          color: categoryColor(p, 0),
         });
       }
     }
 
-    return { data, pieces, clusterData, minandmax, clusters, COLOR_ALL, clusterColor, shouldColorByCellLine };
-  }, [graphData, scatterplotSettings.symbolSize, precomputedDrSettings?.colorBy, p]);
+    return { data, pieces, clusterData, minandmax, clusters, clusterColor, shouldColorByCellLine };
+  }, [graphData, scatterplotSettings.symbolSize, precomputedDrSettings?.colorBy, p, datasetList]);
 
   const data = processedData.data;
   const pieces = processedData.pieces;
   const clusterData = processedData.clusterData;
   const minandmax = processedData.minandmax;
   const clusters = processedData.clusters;
-  const COLOR_ALL = processedData.COLOR_ALL;
-  const clusterColor = processedData.clusterColor;
+  const clusterColor= processedData.clusterColor;
   const shouldColorByCellLine = processedData.shouldColorByCellLine;
 
   useEffect(() => {
@@ -467,7 +434,9 @@ const ScatterPlot = ({
     const xRange = axisRange(focus?.x, minandmax[0], minandmax[1]);
     const yRange = axisRange(focus?.y, minandmax[2], minandmax[3]);
     const zRange = axisRange(focus?.z, minandmax[4], minandmax[5]);
-    const focusGene = focus?.gene;
+    // Searched genes (every guide of a symbol): labelled and emphasised
+    const focusGenes = focus?.genes || null;
+    const isFocusGene = (name) => !!focusGenes && focusGenes.has(name);
 
     // Axis title: "PC1 (21 %)" when the result has the explained variance
     // (PCA: `ratio`, fractions), else "UMAP 1" etc.
@@ -506,14 +475,9 @@ const ScatterPlot = ({
             parseData: (params) => {
               if (shouldColorByCellLine) {
                 // When coloring by cell line, data structure is: [PC1, PC2, PC3, GeneSymbol, CellLine, Cluster, ClusterProb]
-                const cellLineNames = {
-                  "K562gwps": "K562",
-                  "HEK293gwps": "HEK293",
-                  "HCT116gwps": "HCT116",
-                };
                 return {
                   geneSymbol: params.data[3],
-                  cellLine: cellLineNames[params.data[4]] || params.data[4],
+                  cellLine: cellLineName(params.data[4]),
                   cluster: params.data[5],
                   clusterProb: params.data[6],
                   neighbourCount: undefined,
@@ -635,12 +599,12 @@ const ScatterPlot = ({
               show:
                 scatterplotSettings.showLabels === true ||
                 genesTolabel.size > 0 ||
-                focusGene !== undefined,
+                !!focusGenes,
               position: scatterplotSettings.labelLoc,
               fontSize: scatterplotSettings.labelSize,
               formatter: function (params) {
                 const name = params.data[3];
-                if (focusGene !== undefined && name === focusGene) {
+                if (isFocusGene(name)) {
                   // Searched gene: always labelled, emphasised
                   return "{focus|" + name + "}";
                 }
@@ -684,6 +648,24 @@ const ScatterPlot = ({
         splitLine: { lineStyle: { color: p.grid } },
         axisPointer: { lineStyle: { color: p.axis } },
       };
+      const label3D = {
+        fontSize: scatterplotSettings.labelSize,
+        position: scatterplotSettings.labelLoc,
+        textStyle: {
+          color: p.text,
+          fontSize: scatterplotSettings.labelSize,
+          borderColor: p.bg,
+          borderWidth: 2,
+        },
+      };
+      // Rows of the labelled and searched genes (data row 0 is the header)
+      const labelledRows =
+        scatterplotSettings.showLabels === true
+          ? []
+          : data
+              .slice(1)
+              .filter((row) => isLabelledGene(row[3]) || isFocusGene(row[3]))
+              .map((row) => ({ value: [row[0], row[1], row[2], row[3]] }));
       setOptions({
         grid3D: {
           environment: p.bg,
@@ -727,6 +709,7 @@ const ScatterPlot = ({
           top: "bottom",
           left: "center",
           dimension: 4,
+          seriesIndex: 0,
           pieces: pieces,
           orient: "horizontal",
           itemSymbol: "circle",
@@ -749,12 +732,7 @@ const ScatterPlot = ({
               shouldColorByCellLine
                 ? {
                     geneSymbol: params.data[3],
-                    cellLine:
-                      {
-                        K562gwps: "K562",
-                        HEK293gwps: "HEK293",
-                        HCT116gwps: "HCT116",
-                      }[params.data[4]] || params.data[4],
+                    cellLine: cellLineName(params.data[4]),
                     cluster: params.data[5],
                     clusterProb: params.data[6],
                   }
@@ -798,26 +776,13 @@ const ScatterPlot = ({
               z: "PC3",
               tooltip: [0, 1, 2, 3, 4],
             },
+            // A label per point is costly in WebGL: all points carry one only
+            // when "show labels" is on; otherwise the labelled genes are drawn
+            // again by the small series below, which alone has labels.
             label: {
-              show: true,
-              fontSize: scatterplotSettings.labelSize,
-              position: scatterplotSettings.labelLoc,
-              textStyle: {
-                color: p.text,
-                fontSize: scatterplotSettings.labelSize,
-                borderColor: p.bg,
-                borderWidth: 2,
-              },
-              formatter: function (params) {
-                const name = params.data[3];
-                if (
-                  scatterplotSettings.showLabels === true ||
-                  (focusGene !== undefined && name === focusGene) ||
-                  isLabelledGene(name)
-                ) {
-                  return name;
-                } else return " ";
-              },
+              show: scatterplotSettings.showLabels === true,
+              ...label3D,
+              formatter: (params) => params.data[3],
             },
             emphasis: {
               itemStyle: {
@@ -825,11 +790,28 @@ const ScatterPlot = ({
               },
             },
           },
+          ...(labelledRows.length > 0
+            ? [
+                {
+                  type: "scatter3D",
+                  symbol: "circle",
+                  symbolSize: scatterplotSettings.symbolSize,
+                  silent: true,
+                  data: labelledRows,
+                  itemStyle: { color: p.text },
+                  label: {
+                    show: true,
+                    ...label3D,
+                    formatter: (params) => params.data?.value?.[3] ?? params.data?.[3] ?? "",
+                  },
+                },
+              ]
+            : []),
         ],
       });
     }
     //}
-  }, [coreSettings.graphType, coreSettings.currentModule, scatterplotSettings, graphData, shouldColorByCellLine, data, pieces, minandmax, clusterData, focus, genesTolabel, p, glReady]);
+  }, [coreSettings.graphType, coreSettings.currentModule, scatterplotSettings, graphData, shouldColorByCellLine, data, pieces, minandmax, clusterData, focus, genesTolabel, p, glReady, datasetList]);
 
   // Search a gene: zoom the axes around it and emphasise its point/label.
   // The zoom window and the highlighted gene live in state so they survive
@@ -839,13 +821,11 @@ const ScatterPlot = ({
       return;
     }
 
-    const geneSymbol = searchGene.trim().toUpperCase();
-    if (!geneSymbol) return;
-    const geneIndex = graphData.GeneSymbols.findIndex(
-      (g) => g && String(g).toUpperCase() === geneSymbol
-    );
+    if (!searchGene.trim()) return;
+    // Every match: "HIC2" finds the guides HIC2, HIC2_2, ...
+    const indices = findLabelIndices(graphData.GeneSymbols, searchGene);
 
-    if (geneIndex === -1) {
+    if (indices.length === 0) {
       toast({
         message: {
           type: "Warning",
@@ -857,25 +837,13 @@ const ScatterPlot = ({
       return;
     }
 
-    // Show 20% of the data range on each side of the gene
-    const zoomRange = 0.2;
-    const windowAround = (values) => {
-      if (!Array.isArray(values)) return null;
-      const [min, max] = getMinMax(values);
-      const range = max - min;
-      const centre = values[geneIndex];
-      if (typeof centre !== "number" || !Number.isFinite(centre) || !(range > 0)) {
-        return null;
-      }
-      return [centre - range * zoomRange, centre + range * zoomRange];
-    };
-
+    // Show the matches plus 20% of the data range on each side
     setFocus({
-      gene: graphData.GeneSymbols[geneIndex],
-      index: geneIndex,
-      x: windowAround(graphData.PC1),
-      y: windowAround(graphData.PC2),
-      z: windowAround(graphData.PC3),
+      genes: new Set(indices.map((index) => graphData.GeneSymbols[index])),
+      indices,
+      x: windowAroundPoints(graphData.PC1, indices),
+      y: windowAroundPoints(graphData.PC2, indices),
+      z: windowAroundPoints(graphData.PC3, indices),
     });
   };
 
@@ -903,13 +871,13 @@ const ScatterPlot = ({
         chartInstance.dispatchAction({
           type: "highlight",
           seriesIndex,
-          dataIndex: focus.index,
+          dataIndex: focus.indices,
         });
-        if (!is3D) {
+        if (!is3D && focus.indices.length === 1) {
           chartInstance.dispatchAction({
             type: "showTip",
             seriesIndex,
-            dataIndex: focus.index,
+            dataIndex: focus.indices[0],
           });
         }
       } catch (e) {

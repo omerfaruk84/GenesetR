@@ -30,6 +30,7 @@ import { DemoLink, ModuleIntro, Notice, Panel } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { exportToolbox, useChartTheme } from "../../utils/chartTheme";
 import { RUN_LABELS } from "../../components/side-bar/runLabels";
+import { resultSourceText } from "./dr-helpers";
 
 
 const moduleDescription = MODULE_INTROS.dr;
@@ -104,6 +105,21 @@ const DimReductionPage = ({
   };
 
   const progressState = getProgressState();
+
+  // Which dataset a result was computed on (registry or DR-result names)
+  const knownDatasets = [
+    ...(coreSettings?.datasetList || []),
+    ...(coreSettings?.drResultDatasets || []),
+  ];
+  const withSource = (data) => {
+    const source = resultSourceText(data, knownDatasets);
+    return (
+      <>
+        {source && <p className={styles.resultSource}>{source}</p>}
+        <ScatterPlot graphData={data} />
+      </>
+    );
+  };
 
   useEffect(() => {
     var cumulative_ratio = [];
@@ -275,7 +291,7 @@ const DimReductionPage = ({
               </div>
             </Panel>
 
-            <ScatterPlot graphData={pcaResults} />
+            {withSource(pcaResults)}
           </>
         ) : (
           <Panel title="About PCA" bodyClassName={styles.about}>
@@ -305,7 +321,7 @@ const DimReductionPage = ({
       
       {!isAnyCalculationRunning && (
         <>
-      {!tsneResults && !umapResults && !mdeResults && !pcaResults && (
+      {!graphdata && currentMethod !== "precomputed" && (
         <Notice kind="info">
           Choose a method in the sidebar, enter at least 10 genes and press <strong>"{drButtonLabel}"</strong>.{" "}
           <DemoLink topic="Dimensionality reduction" />
@@ -317,8 +333,8 @@ const DimReductionPage = ({
         {content}
         </>
       ) : currentMethod === "precomputed" ? (
-        graphdata !== null ? (
-          <ScatterPlot graphData={graphdata} />
+        graphdata ? (
+          withSource(graphdata)
         ) : (
           <>
             <Notice kind="info">
@@ -326,8 +342,8 @@ const DimReductionPage = ({
             </Notice>
           </>
         )
-      ) : graphdata !== null ? (
-        <ScatterPlot graphData={graphdata} />
+      ) : graphdata ? (
+        withSource(graphdata)
       ) : (
         content
       )}

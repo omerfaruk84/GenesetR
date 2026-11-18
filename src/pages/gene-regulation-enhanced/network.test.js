@@ -84,3 +84,20 @@ test("minimum neighbours and simplified view never hide the gene of interest", (
   const seedOnlyNonspecific = parseNetwork({ ...RESULT, nodes: RESULT.nodes.map((n) => ({ ...n, nonspecific: true })) });
   expect(visibleNetwork(seedOnlyNonspecific, { hideNonspecific: true }).nodes.map((n) => n.id)).toEqual(["ATF4"]);
 });
+
+test("minimum neighbours is applied until every remaining node has enough", () => {
+  // A chain S - A - B - C - D: D has one neighbour; once it is gone C has one,
+  // then B, then A. A single pass would have kept A, B and C.
+  const link = (From, To) => ({ From, To, value: 1, Type: "DPR_DPR", Type2: "Exp", order: 2 });
+  const chain = parseNetwork({
+    nodes: [{ id: "S", seed: true }, { id: "A" }, { id: "B" }, { id: "C" }, { id: "D" }],
+    edges: [{ ...link("S", "A"), Type: "DPR", order: 1 }, link("A", "B"), link("B", "C"), link("C", "D")],
+  });
+  expect(visibleNetwork(chain, { minNeighbours: 2 }).nodes.map((n) => n.id)).toEqual(["S"]);
+  // with a triangle S - A - B nothing more falls once C and D are gone
+  const triangle = parseNetwork({
+    nodes: chain.nodes,
+    edges: [...chain.edges, { source: "S", target: "B", value: 1, Type: "DPR", Type2: "Exp", order: 1 }],
+  });
+  expect(visibleNetwork(triangle, { minNeighbours: 2 }).nodes.map((n) => n.id).sort()).toEqual(["A", "B", "S"]);
+});

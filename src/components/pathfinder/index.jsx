@@ -26,7 +26,7 @@ import { ChartLegend, EmptyState, Notice, Toolbar } from "../ui";
 import { NetworkExportButtons } from "../export-buttons";
 import { useChartTheme, haloLabel, exportToolbox } from "../../utils/chartTheme";
 import { networkColors } from "../NetworkGraphAlternatives/networkColors";
-import { edgeStrength, filterNetwork, isSubmitted, nodeOpacity } from "./buildNetwork";
+import { edgeStrength, filterNetwork, isSubmitted, limitNodes, nodeOpacity } from "./buildNetwork";
 import { changedRequestSettings } from "../../store/settings/pathfinder-settings";
 
 // Networks above this size are drawn with the circular layout; dagre is only
@@ -133,14 +133,11 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
     });
 
     const minNeighbours = Number(pathfinderSettings.minNeighbourCount) || 0;
-    if (minNeighbours > 0) nodes = nodes.filter((node) => node.neighbours > minNeighbours);
+    if (minNeighbours > 0) nodes = nodes.filter((node) => node.neighbours > minNeighbours || isSubmitted(node));
 
-    // Node limit: keep the genes with the most links
+    // Node limit: the submitted genes, then the genes with the most links
     const totalNodes = nodes.length;
-    const maxNodes = pathfinderSettings.maxNodes || 1000;
-    if (nodes.length > maxNodes) {
-      nodes = [...nodes].sort((a, b) => b.neighbours - a.neighbours).slice(0, maxNodes);
-    }
+    nodes = limitNodes(nodes, pathfinderSettings.maxNodes || 1000);
     const keptIds = new Set(nodes.map((node) => node.id));
     edges = edges.filter((edge) => keptIds.has(edge.source) && keptIds.has(edge.target));
 

@@ -381,8 +381,8 @@ test("gene signature: the table has the z against random gene sets and its q-val
   await expect(page.getByTestId("signature-significance-note")).toContainText("q is its false discovery rate over all perturbations");
   const table = page.locator("table").first();
   const names = await headers(table);
-  expect(names.filter((name) => /^(Gene|Effect|Score|Standardised score|z vs random sets|q)/.test(name)).map((name) => name.replace(/\s*\d.*$/, ""))).toEqual([
-    "Gene",
+  expect(names.filter((name) => /^(Perturbation|Effect|Score|Standardised score|z vs random sets|q)/.test(name)).map((name) => name.replace(/\s*\d.*$/, ""))).toEqual([
+    "Perturbation",
     "Effect",
     "Score",
     "Standardised score",
@@ -398,7 +398,7 @@ test("gene signature: the table has the z against random gene sets and its q-val
 
   // both columns are in the exported table
   const lines = await csvLines(page, page.getByRole("button", { name: "CSV", exact: true }).first());
-  expect(lines[0]).toBe("Gene,Effect,Score,Standardised score,z vs random sets,q");
+  expect(lines[0]).toBe("Perturbation,Effect,Score,Standardised score,z vs random sets,q");
   expect(lines.find((line) => line.startsWith("HSPA5,"))).toMatch(/^HSPA5,UP,15\.884,[\d.]+,31\.15,2\.77e-209$/);
   expect(lines.length).toBeGreaterThan(9000);
 

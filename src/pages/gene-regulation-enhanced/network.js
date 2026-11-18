@@ -9,7 +9,10 @@
  *   DPC / DNC  perturbation profile correlates +/- with the gene's
  *   "A_B"      link among neighbours from group A to group B (order 2)
  * The labels say what the data show ("lowers", "raises"), which holds for
- * knock-down and activation screens alike.
+ * knock-down and activation screens alike. Which second-order links count as
+ * agreeing with the path through the gene does depend on the screen: the API
+ * flips the expected sign for activation datasets ("perturbationEffect":
+ * "gain"; meta.secondOrderConvention is "loss", "gain" or "mixed").
  */
 
 const FAMILY_OF_CODE = { UPR: "up", UNR: "up", DPR: "down", DNR: "down", DPC: "corr", DNC: "corr" };
@@ -169,7 +172,8 @@ export const neighbourCounts = (edges) => {
  *     links among neighbours);
  *   showSecondOrder  links among neighbours (both ends must be shown);
  *   hideNonspecific  nodes flagged nonspecific by the API (never the seed);
- *   minNeighbours    nodes with fewer distinct neighbours (never the seed);
+ *   minNeighbours    nodes with fewer distinct neighbours (never the seed),
+ *                    repeated until every remaining node has enough;
  *   simplifiedView   only the links of the gene of interest.
  * Nodes left without links are dropped (the seed stays). Every node gets
  * `neighbourCount`: its distinct neighbours among the shown nodes.
@@ -205,9 +209,14 @@ export const visibleNetwork = (network, settings = {}) => {
 
   const minimum = Number(settings.minNeighbours) || 0;
   if (minimum > 1) {
-    const counts = neighbourCounts(edges);
-    const enough = (id) => id === seed || (counts[id] || 0) >= minimum;
-    edges = edges.filter((e) => enough(e.source) && enough(e.target));
+    // Dropping a node lowers its neighbours' counts: repeat until no node falls below
+    for (;;) {
+      const counts = neighbourCounts(edges);
+      const enough = (id) => id === seed || (counts[id] || 0) >= minimum;
+      const kept = edges.filter((e) => enough(e.source) && enough(e.target));
+      if (kept.length === edges.length) break;
+      edges = kept;
+    }
   }
   if (settings.simplifiedView && seed) {
     edges = edges.filter((e) => e.source === seed || e.target === seed);

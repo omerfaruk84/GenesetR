@@ -8,6 +8,7 @@ import { uploadDataset, checkUploadProgress } from '../../store/api';
 import { addUserDataset, coreSettingsChanged, fetchDatasetsFromBackend } from '../../store/settings/core-settings';
 import { correlationSettingsChanged } from '../../store/settings/correlation-settings';
 import { ROUTES } from '../../common/routes';
+import { afterPollError, POLL_INTERVAL_MS } from './upload-polling';
 
 const REQUIREMENTS = [
   "CSV or TSV with genes in the rows and perturbations in the columns (or the other way round), or an aggregated AnnData .h5ad with perturbations in the rows",
@@ -125,10 +126,14 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
     }
   };
 
-  // Poll upload progress
+  // Poll upload progress. Returns { stop, delay }: transient failures (network,
+  // 429, 5xx) are retried with backoff, see upload-polling.js
+  const pollFailures = useRef(0);
   const pollProgress = useCallback(async (uploadId) => {
     try {
       const progressData = await checkUploadProgress(uploadId, sessionId);
+      pollFailures.current = 0;
+      setErrorMessage('');
 
       setProgress(progressData.progress || 0);
       setCurrentStep(progressData.message || progressData.step || '');
@@ -147,19 +152,28 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
           dispatch(fetchDatasetsFromBackend(sessionId));
         }
 
-        return true; // Stop polling
+        return { stop: true };
       } else if (progressData.status === 'failed') {
         setUploadStatus(UPLOAD_STATUS.ERROR);
         setErrorMessage(progressData.error || 'Upload failed');
-        return true; // Stop polling
+        return { stop: true };
       }
 
-      return false; // Continue polling
+      return { stop: false, delay: POLL_INTERVAL_MS };
     } catch (error) {
-      console.error('Error checking progress:', error);
-      setUploadStatus(UPLOAD_STATUS.ERROR);
-      setErrorMessage(error.message || 'Failed to check upload progress');
-      return true; // Stop polling
+      pollFailures.current += 1;
+      const next = afterPollError(error, pollFailures.current);
+      if (next.stop) {
+        console.error('Error checking progress:', error);
+        setUploadStatus(UPLOAD_STATUS.ERROR);
+        setErrorMessage(
+          error?.response?.data?.error?.message || error.message || 'Failed to check upload progress'
+        );
+        return next;
+      }
+      // the upload keeps running on the server: say so and try again
+      setErrorMessage('The server did not answer; checking again…');
+      return next;
     }
   }, [dispatch, sessionId]);
 
@@ -171,14 +185,15 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
 
     let isCancelled = false;
     let timeoutId;
+    pollFailures.current = 0;
 
     const poll = async () => {
       if (isCancelled) return;
 
-      const shouldStop = await pollProgress(uploadId);
+      const { stop, delay } = await pollProgress(uploadId);
 
-      if (!shouldStop && !isCancelled) {
-        timeoutId = setTimeout(poll, 2000); // Poll every 2 seconds
+      if (!stop && !isCancelled) {
+        timeoutId = setTimeout(poll, delay || POLL_INTERVAL_MS);
       }
     };
 
@@ -397,7 +412,9 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
                 <input type="checkbox" checked={isZScored} onChange={(e) => setIsZScored(e.target.checked)} />
                 <span>
                   It is already z-scored
-                  <span className={styles.help}>Otherwise GeneSetR computes the z-scores.</span>
+                  <span className={styles.help}>
+                    Otherwise GeneSetR computes them for each gene across your perturbations.
+                  </span>
                 </span>
               </label>
               <label className={styles.check}>
@@ -408,6 +425,11 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
                 </span>
               </label>
             </fieldset>
+            <p className={styles.help}>
+              Note: the built-in datasets are z-scored against control cells; an upload is z-scored against the mean of
+              its own perturbations and clipped differently. Its values are therefore not on the same scale as the
+              built-in datasets: compare patterns and rankings, not absolute z-values.
+            </p>
 
             <div className={styles.actions}>
               <ToolbarButton variant="primary" onClick={handleUpload} disabled={!isFormValid}>
@@ -433,6 +455,7 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
               {progress} %{currentStep ? ` · ${currentStep}` : ''}
             </p>
             <p className={styles.help}>This takes 2 to 5 minutes depending on the size. Keep this page open.</p>
+            {errorMessage && <p className={styles.help} role="status">{errorMessage}</p>}
           </Panel>
         )}
 

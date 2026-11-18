@@ -46,6 +46,30 @@ const SERVER_ADRESS = SERVER_ADDRESS;
 // "A + B - C" is three genes and a hyphenated symbol such as HLA-A stays whole.
 const signatureGenes = (input) => formulaGeneSymbols(input);
 
+// Ids of the lists whose popularity this browser session has already bumped
+// (sessionStorage; a module-level set when storage is unavailable).
+const BUMPED_KEY = "genesetr.popularityBumped";
+const bumpedInMemory = new Set();
+const shouldBumpPopularity = (id) => {
+  if (id === undefined || id === null) return false;
+  const key = String(id);
+  let stored = [];
+  try {
+    stored = JSON.parse(sessionStorage.getItem(BUMPED_KEY) || "[]");
+    if (!Array.isArray(stored)) stored = [];
+  } catch {
+    stored = [];
+  }
+  if (bumpedInMemory.has(key) || stored.includes(key)) return false;
+  bumpedInMemory.add(key);
+  try {
+    sessionStorage.setItem(BUMPED_KEY, JSON.stringify([...stored, key].slice(-500)));
+  } catch {
+    // storage full or blocked: the in-memory set still covers this page
+  }
+  return true;
+};
+
 const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAndCalculate }) => {
   const [isError, setIsError] = useState(false);
   const [isRefetching, setIsRefetching] = useState(false);
@@ -264,19 +288,23 @@ const GeneSignatureSearchPopup = ({ open, onClose, onGeneListSelect, onSelectAnd
     if (!selectedGeneSignature) return;
     
     // Popularity is a nice-to-have counter: fire and forget, so a failed or
-    // rate-limited request can never block selecting a signature.
-    axios
-      .post(
-        `${SERVER_ADRESS}/gene-signature/${encodeURIComponent(selectedGeneSignature.id)}/increase-popularity`,
-        {},
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
+    // rate-limited (429) request can never block selecting a signature or show
+    // anything. Each list counts at most once per browser session: every bump
+    // also uses up one of the client's anonymous writes.
+    if (shouldBumpPopularity(selectedGeneSignature.id)) {
+      axios
+        .post(
+          `${SERVER_ADRESS}/gene-signature/${encodeURIComponent(selectedGeneSignature.id)}/increase-popularity`,
+          {},
+          {
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+            }
           }
-        }
-      )
-      .catch((error) => debugError("Error increasing popularity:", error));
+        )
+        .catch((error) => debugError("Error increasing popularity:", error));
+    }
 
     try {
       // Pass the gene list to parent component

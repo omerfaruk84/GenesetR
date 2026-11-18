@@ -74,8 +74,11 @@ const embeddingDim = (core) => (core?.graphType === "3D" ? 3 : 2);
 /**
  * Optional gene subset (second list in the sidebar) a dimensionality reduction
  * is restricted to. Returns `{ targetList }` or `{}` when no usable list is given.
+ * A DR result added as a dataset holds coordinates (components as rows), not
+ * genes, so it never takes a gene subset.
  */
-const drTargetListParam = (core) => {
+export const drTargetListParam = (core) => {
+  if (core?.cellLine?.isDrResult === true) return {};
   const targetList = toGeneListParam(core?.targetGeneList);
   if (!targetList) return {};
   return targetList.split(";").length >= DR_MIN_TARGET_GENES ? { targetList } : {};
@@ -219,6 +222,8 @@ const runPcaGraphCalc = async (core, pca, clustering) => {
     clusteringMethod: clustering.clusteringMethod,
     minimumSamples: clustering.minimumSamples,
     clusterSelectionEpsilon: clustering.clusterSelectionEpsilon,
+    // Clusters are found on the axes the graph shows (PCA keeps more)
+    clusterDims: embeddingDim(core),
     retType: 0,
     request: "PCAGraph",
   };
@@ -244,6 +249,8 @@ const runMdeGraphCalc = async (core, mde, clustering) => {
     clusteringMethod: clustering.clusteringMethod,
     minimumSamples: clustering.minimumSamples,
     clusterSelectionEpsilon: clustering.clusterSelectionEpsilon,
+    // Clusters are found on the axes the graph shows (PCA keeps more)
+    clusterDims: embeddingDim(core),
     retType: 0,
     request: "MDEGraph",
   };
@@ -270,6 +277,8 @@ const runUMAPGraphCalc = async (core, umap, clustering) => {
     clusteringMethod: clustering.clusteringMethod,
     minimumSamples: clustering.minimumSamples,
     clusterSelectionEpsilon: clustering.clusterSelectionEpsilon,
+    // Clusters are found on the axes the graph shows (PCA keeps more)
+    clusterDims: embeddingDim(core),
     retType: 0,
     request: "UMAPGraph",
   };
@@ -299,6 +308,8 @@ const runtSNEGraphCalc = async (core, tsne, clustering) => {
     clusteringMethod: clustering.clusteringMethod,
     minimumSamples: clustering.minimumSamples,
     clusterSelectionEpsilon: clustering.clusterSelectionEpsilon,
+    // Clusters are found on the axes the graph shows (PCA keeps more)
+    clusterDims: embeddingDim(core),
     retType: 0,
     request: "tSNEGraph",
   };

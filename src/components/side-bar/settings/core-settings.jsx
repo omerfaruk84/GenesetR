@@ -39,6 +39,7 @@ const CoreSettings = ({
   const childRef = React.useRef();
 
   const isDrug = isDrugDataset(coreSettings?.cellLine);
+  const isDrResultDataset = coreSettings?.cellLine?.isDrResult === true;
   const dataTypeOptions = [
     {
       label: isDrug ? "Drugs" : "Perturbations",
@@ -178,7 +179,8 @@ const CoreSettings = ({
             label="ADD DR RESULTS TO DATASETS"
             onClick={() => {
               const drMethod = coreSettings?.currentModule?.toUpperCase() || "DR";
-              const newName = `${drMethod} - ${graphData.taskName}`;
+              // The task name already starts with the method ("UMAP: 2")
+              const newName = graphData.taskName || drMethod;
               childRef?.current?.saveDataset(
                 graphData.taskID,
                 newName,
@@ -194,7 +196,9 @@ const CoreSettings = ({
             small
           />
           <div style={{ fontSize: 12, color: "var(--gs-muted)", marginTop: 4 }}>
-            Adds the coordinates as a temporary dataset for 24 hours, to analyse them with the other modules.
+            Adds the coordinates as a temporary dataset, to analyse them with the other modules. It is
+            removed about a day after the analysis was first computed (an identical earlier run counts);
+            run the analysis again with other settings to get a fresh copy.
           </div>
           <Spacer height={10} />
         </>
@@ -237,7 +241,17 @@ const CoreSettings = ({
           isPerturbationList={firstListHoldsPerturbations}
         />
       </div>
-      <div style={{ display: showGeneList === true ? "block" : "none" }}>
+      {showGeneList === true && source === "DR" && isDrResultDataset ? (
+        <div style={{ fontSize: 12, color: "var(--gs-muted)", margin: "6px 0" }}>
+          A DR result holds coordinates, not measured genes, so the second list
+          (gene subset) does not apply to it.
+        </div>
+      ) : null}
+      <div
+        style={{
+          display: showGeneList === true && !(source === "DR" && isDrResultDataset) ? "block" : "none",
+        }}
+      >
         <Genelist
           textTooltip={helpText2}
           listTitle={geneListTitle}

@@ -46,6 +46,7 @@ import { LoadingPage } from "../loading-page";
 import { runCalculation } from "../../store/results";
 import { fetchCellCycleComparisonV2 } from "../../store/api/v2";
 import { isBroad, useNonspecific } from "../../utils/nonspecific";
+import { trimmedMeanSd } from "../../utils/robustStats";
 
 // Export buttons of the cell-cycle charts (the main scatter has its own)
 const cellCycleToolbox = (p) => exportToolbox(p, "genesetr-cell-cycle", { itemSize: 13 });
@@ -466,35 +467,11 @@ const ExpressionAnalyzer = ({
 
   //Function to find nearest index
 
-  function trimmedMean(arr, trimPercentage) {
-    // Sort the array in ascending order
-    arr = arr.slice().sort(function (a, b) {
-      return a - b;
-    });
-
-    // Determine the number of elements to trim
-    var trimCount = Math.floor(arr.length * (trimPercentage / 100));
-
-    // Remove the specified number of elements from both ends
-    var trimmedArr = arr.slice(trimCount, arr.length - trimCount);
-
-    // Nothing to average (empty probe)
-    if (trimmedArr.length === 0) return { mean: 0, std: 1 };
-
-    // Calculate the mean of the remaining elements
-    const mean = trimmedArr.reduce((a, b) => a + b, 0) / trimmedArr.length;
-    const std = Math.sqrt(
-      trimmedArr.reduce((a, b) => a + (b - mean) ** 2, 0) /
-        (trimmedArr.length - 1)
-    );
-
-    return { mean: mean, std: std };
-  }
 
 
 
   function calculateZscore(data) {
-    var results = trimmedMean(data, 0.2);
+    var results = trimmedMeanSd(data, 0.2);
     // Guard against degenerate distributions (single value / zero variance),
     // which would turn every z-score into NaN.
     if (!Number.isFinite(results.mean)) results.mean = 0;

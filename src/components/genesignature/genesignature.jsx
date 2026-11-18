@@ -39,6 +39,9 @@ import ReactEChartsCore from "echarts-for-react/lib/core";
 import { createGeneTooltipFormatter, buildGeneScoreTooltip } from "../../utils/geneFunctionUtils";
 import { formulaSymbolSet, toggleGeneInFormula } from "../../utils/geneFormula";
 import { buildTopBottomGeneLists, splitGenesByScore } from "../../utils/geneListUtils";
+import { trimmedMeanSd } from "../../utils/robustStats";
+import { isDrugDataset } from "../../utils/perturbationKind";
+import { mergeLabelValues, scaleFactorOf, scaledAverage } from "../../utils/datasetJoin";
 import { withErrorBoundary } from "../error-boundary";
 import { Toolbar, ToolbarButton, ChartLegend, EmptyState, Notice } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
@@ -169,7 +172,7 @@ const helps = {
   Gene: "Perturbation",
   Effect: "UP / DOWN when the score differs from random gene sets of the same size at q < 0.05 (without significance: standardised score beyond ±2)",
   Score: "Signature score: mean z of the added genes minus the subtracted ones (a perturbed signature gene is left out of its own score)",
-  "Z-Score": "Standardised score: the score relative to all perturbations of this screen (20 % trimmed mean and SD); used to place the points of the chart",
+  "Z-Score": "Standardised score: the score relative to all perturbations of this screen, (score - 20 % trimmed mean) / robust SD (SD of the middle 60 %, rescaled to the SD of normally distributed scores); used to place the points of the chart",
 };
 
 const helps2 = {
@@ -275,6 +278,18 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       .filter(Boolean);
   }, [selectedDatasets]);
   const hasMultiDatasetSelection = normalizedSelectedDatasets.length > 1;
+  // Rows are perturbations: "Drug" when every dataset shown is a drug screen
+  const datasetListForKind = coreSettings?.datasetList;
+  const rowNoun = useMemo(() => {
+    const ids = hasMultiDatasetSelection
+      ? normalizedSelectedDatasets
+      : [normalizedSelectedDatasets[0] || coreSettings?.cellLine?.id].filter(Boolean);
+    const objects = ids.map(
+      (id) => (datasetListForKind || []).find((d) => d?.id === id) || (coreSettings?.cellLine?.id === id ? coreSettings.cellLine : null)
+    );
+    const allDrugs = objects.length > 0 && objects.every((d) => d && isDrugDataset(d));
+    return allDrugs ? "Drug" : "Perturbation";
+  }, [hasMultiDatasetSelection, normalizedSelectedDatasets, datasetListForKind, coreSettings?.cellLine]);
   
   // Gene lists for enrichment in table views
   const [genelistsTable, setGeneListsTable] = useState([]);
@@ -284,22 +299,38 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   
   // Callback functions to update gene lists when table data changes (sorted/filtered)
   const handleTableDataChange = useCallback((rows) => {
-    if (!rows || rows.length === 0) return;
+    // Filtered to nothing: the enrichment panel must not keep the old lists
+    if (!rows || rows.length === 0) {
+      setGeneListsTable({});
+      return;
+    }
     setGeneListsTable(buildSignatureTableLists(rows));
   }, []);
 
   const handleSimilarDataChange = useCallback((rows) => {
-    if (!rows || rows.length === 0) return;
+    // Filtered to nothing: the enrichment panel must not keep the old lists
+    if (!rows || rows.length === 0) {
+      setGeneListsSimilar({});
+      return;
+    }
     setGeneListsSimilar(buildTopBottomGeneLists(rows, SIMILAR_LIST_OPTIONS));
   }, []);
 
   const handleMultiDataChange = useCallback((rows) => {
-    if (!rows || rows.length === 0) return;
+    // Filtered to nothing: the enrichment panel must not keep the old lists
+    if (!rows || rows.length === 0) {
+      setGeneListsMulti({});
+      return;
+    }
     setGeneListsMulti(buildTopBottomGeneLists(rows, MULTI_LIST_OPTIONS));
   }, []);
 
   const handleMultiSimilarDataChange = useCallback((rows) => {
-    if (!rows || rows.length === 0) return;
+    // Filtered to nothing: the enrichment panel must not keep the old lists
+    if (!rows || rows.length === 0) {
+      setGeneListsMultiSimilar({});
+      return;
+    }
     setGeneListsMultiSimilar(buildTopBottomGeneLists(rows, MULTI_SIMILAR_LIST_OPTIONS));
   }, []);
 
@@ -412,7 +443,8 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     if (!hasMultiDatasetSelection) return null;
 
     const datasets = normalizedSelectedDatasets;
-    const payload = { datasets };
+    // `scales`: each dataset's z scale (API `zScale`); not a dataset either
+    const payload = { datasets, scales: {} };
 
     datasets.forEach((datasetId) => {
       const cached = cacheForFormula?.[datasetId];
@@ -422,15 +454,22 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       const scores = Array.isArray(cached?.results) ? cached.results : [];
       if (!genes.length || genes.length !== scores.length) return;
 
-      const scoreMap = {};
-      for (let i = 0; i < genes.length; i++) {
-        scoreMap[genes[i]] = scores[i];
-      }
-      payload[datasetId] = scoreMap;
+      // Rows joined on the current symbol without guide suffix (utils/datasetJoin):
+      // ATF4 and ATF4_2, C7orf26 and INTS15 are one row; guides of one gene are averaged.
+      const merged = mergeLabelValues(genes.map((gene, i) => [gene, scores[i]]), cached.renamed);
+      payload[datasetId] = merged.values;
+      payload.scales[datasetId] = scaleFactorOf(cached.zScale);
     });
     // { datasetId: { perturbation: z } }, the shape of the multi-dataset result of the API.
     // Not a dataset: the tables read the dataset ids from `datasets` only.
-    payload.significance = multiSignificance(datasets, cacheForFormula);
+    const significance = multiSignificance(datasets, cacheForFormula);
+    payload.significance = {};
+    Object.entries(significance).forEach(([datasetId, map]) => {
+      payload.significance[datasetId] = mergeLabelValues(
+        Object.entries(map),
+        cacheForFormula?.[datasetId]?.renamed
+      ).values;
+    });
 
     return payload;
   }, [hasMultiDatasetSelection, normalizedSelectedDatasets, cacheForFormula]);
@@ -440,16 +479,18 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
     const datasets = normalizedSelectedDatasets;
     const correlations = {};
+    const renamed = {};
 
     datasets.forEach((datasetId) => {
       const cached = cacheForFormula?.[datasetId];
       if (!cached || cached?._error) return;
       if (cached?.correlations && typeof cached.correlations === "object") {
         correlations[datasetId] = cached.correlations;
+        renamed[datasetId] = cached.renamed;
       }
     });
 
-    return { datasets, correlations };
+    return { datasets, correlations, renamed };
   }, [hasMultiDatasetSelection, normalizedSelectedDatasets, cacheForFormula]);
 
   const multiResultDatasets = useMemo(
@@ -548,13 +589,13 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     () => [
       {
         accessorKey: "Gene", //normal accessorKey
-        header: "Gene",
+        header: rowNoun,
         size: 75,
         filterVariant: "autocomplete",
         minSize: 50, //min size enforced during resizing
         maxSize: 150,
         muiFilterTextFieldProps: {
-          placeholder: "Symbol",
+          placeholder: rowNoun === "Drug" ? "Drug" : "Symbol",
           size: "small",
         },
       },
@@ -619,7 +660,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           ]
         : []),
     ],
-    [hasSignificance]
+    [hasSignificance, rowNoun]
   );
 
   const columns2 = useMemo(
@@ -692,7 +733,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       header: "", // Empty header for parent column
       columns: [{
         accessorKey: "gene",
-        header: "Gene",
+        header: rowNoun,
         size: 120,
         enableColumnActions: false, // Disable three dots menu
         filterVariant: "autocomplete",
@@ -747,7 +788,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       columns: [
         {
           accessorKey: showRanks ? "average_rank" : "average",
-          header: showRanks ? "Avg Rank" : "Average",
+          header: showRanks ? "Avg Rank" : "Average (scaled)",
           size: 80,
           enableColumnActions: false, // Disable three dots menu
           filterVariant: "range-slider",
@@ -776,7 +817,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     });
     
     return columns;
-  }, [hasMultiDatasetSelection, normalizedSelectedDatasets, showRanks]);
+  }, [hasMultiDatasetSelection, normalizedSelectedDatasets, showRanks, rowNoun]);
 
   const columnsMultiSimilar = useMemo(() => {
     if (!hasMultiDatasetSelection) return [];
@@ -939,10 +980,10 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
         .filter(val => val !== undefined && val !== null && typeof val === 'number' && !isNaN(val));
       
       if (validValues.length >= minDatasets) {
-        // Calculate average from valid values
-        const average = validValues.length > 0 
-          ? Math.round((validValues.reduce((sum, val) => sum + val, 0) / validValues.length) * 1000) / 1000
-          : null;
+        // Average of the scores, each divided by its dataset's z scale first
+        // (datasets spread differently; utils/datasetJoin)
+        const scaledMean = scaledAverage(values, data.scales);
+        const average = scaledMean === null ? null : Math.round(scaledMean * 1000) / 1000;
         
         // Hide broad-effect perturbations when the filter is on
         const shouldInclude = !(genesignatureSettings?.filter && isBroad(gene, blacklistData?.perturbations));
@@ -1067,8 +1108,12 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
       return [];
     }
 
-    const correlations = data.correlations; // Now this is per-dataset correlations
     const datasets = data.datasets || [];
+    // Per-dataset correlations keyed by the current symbol without guide suffix
+    const correlations = {};
+    Object.entries(data.correlations || {}).forEach(([dataset, map]) => {
+      correlations[dataset] = mergeLabelValues(Object.entries(map || {}), data.renamed?.[dataset]).values;
+    });
     const signatureGenes = formulaSymbolSet(coreSettings.signatureFormula || "");
 
     // Get all unique genes that have correlations in any dataset
@@ -1358,27 +1403,6 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
     return Math.random() * (max - min) + min;
   }
 
-  function trimmedMean(arr, trimPercentage) {
-    // Sort the array in ascending order
-    arr = arr.slice().sort(function (a, b) {
-      return a - b;
-    });
-
-    // Determine the number of elements to trim
-    var trimCount = Math.floor(arr.length * (trimPercentage / 100));
-
-    // Remove the specified number of elements from both ends
-    var trimmedArr = arr.slice(trimCount, arr.length - trimCount);
-
-    // Calculate the mean of the remaining elements
-    const mean = trimmedArr.reduce((a, b) => a + b) / trimmedArr.length;
-    const std = Math.sqrt(
-      trimmedArr.reduce((a, b) => a + (b - mean) ** 2, 0) /
-        (trimmedArr.length - 1)
-    );
-
-    return { mean: mean, std: std };
-  }
 
   useEffect(() => {
     // Restore selectedView from sessionStorage if it was set (preserve tab selection across data updates)
@@ -1470,7 +1494,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
 
       const pointData = [];
 
-      var results = trimmedMean(xValues.filter((value) => Number.isFinite(value)), 0.2);
+      var results = trimmedMeanSd(xValues, 0.2);
       // Guard against degenerate distributions (single value / zero variance),
       // which would turn every z-score into NaN.
       if (!Number.isFinite(results.mean)) results.mean = 0;

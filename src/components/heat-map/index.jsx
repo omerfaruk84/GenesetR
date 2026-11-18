@@ -28,6 +28,7 @@ import { InchlibSettingsTypes } from "../side-bar/settings/enums";
 import { withErrorBoundary } from "../error-boundary";
 import { SendToMenu } from "../send-to";
 import { setHeatmapRangeInfo } from "../cluster-heatmap/rangeInfo";
+import { MAX_TABLE_ROWS, MIN_TABLE_ABS, multiPairRows, singlePairRows } from "./pairTable";
 import { describeLine, entityPagePath, isDrugList, useDrugLabelsVersion } from "../../utils/drugLabels";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import { toGeneArray } from "../../utils/sendTo";
@@ -665,89 +666,19 @@ const HeatMap = ({
     };
   }, []);
 
-const keyedData = useMemo(() => {
+const pairTable = useMemo(() => {
   // The pair table can hold rows x columns entries; only build it while the
-  // Table view is open.
-  if (selectedView !== 1) return [];
-  if (!graphData?.data?.nodes) return [];
-
-  // Multi-dataset mode: use dataset_scores
+  // Table view is open. Each pair once, strongest first, capped (pairTable.js).
+  const empty = { rows: [], total: 0, truncated: false };
+  if (selectedView !== 1) return empty;
+  if (!graphData?.data?.nodes) return empty;
   if (isMultiDataset && datasetScores && datasets) {
-    const tableInfo = [];
-    const genePairs = new Set();
-    
-    // Collect all gene pairs from all datasets
-    datasets.forEach(dataset => {
-      if (datasetScores[dataset]) {
-        Object.keys(datasetScores[dataset]).forEach(key => {
-          const [gene1, gene2] = key.split('_');
-          if (gene1 && gene2 && gene1 !== gene2) {
-            genePairs.add(`${gene1}_${gene2}`);
-          }
-        });
-      }
-    });
-    
-    // Create rows for each gene pair
-    genePairs.forEach(pairKey => {
-      const [gene1, gene2] = pairKey.split('_');
-      const row = {
-        "Gene 1": gene1,
-        "Gene 2": gene2,
-      };
-      
-      // Add scores for each dataset
-      const scores = [];
-      datasets.forEach(dataset => {
-        const score = datasetScores[dataset]?.[pairKey] || datasetScores[dataset]?.[`${gene2}_${gene1}`];
-        row[dataset] = score !== undefined ? score : null;
-        if (score !== undefined && score !== null) {
-          scores.push(score);
-        }
-      });
-      
-      // Calculate Average and Max
-      if (scores.length > 0) {
-        row.Average = scores.reduce((sum, val) => sum + val, 0) / scores.length;
-        // Find value with maximum absolute value, preserving sign
-        const maxAbs = Math.max(...scores.map(Math.abs));
-        row.Max = scores.find(s => Math.abs(s) === maxAbs);
-      } else {
-        row.Average = null;
-        row.Max = null;
-      }
-      
-      // Only include rows with at least one score
-      if (scores.length > 0) {
-        tableInfo.push(row);
-      }
-    });
-    
-    return tableInfo;
-  } else {
-    // Single dataset mode: original logic
-    const tableInfo = [];
-    for (let i in graphData.data.nodes) {
-      if (graphData.data.nodes[i].count === 1) {
-        let gene1 = graphData.data.nodes[i].objects[0];
-        for (let j in graphData.data.nodes[i].features) {
-          const value = graphData.data.nodes[i].features[j];
-          if (
-            graphData.data.feature_names[j] !== gene1 &&
-            (value > 0.05 || value < -0.05)
-          ) {
-            tableInfo.push({
-              "Gene 1": gene1,
-              "Gene 2": graphData.data.feature_names[j],
-              "Corr R": value,
-            });
-          }
-        }
-      } else break;
-    }
-    return tableInfo;
+    return multiPairRows(datasetScores, datasets);
   }
-}, [graphData, isMultiDataset, datasetScores, datasets, selectedView]);
+  // A correlation map has the same genes on both axes: A-B and B-A are one pair
+  return singlePairRows(graphData, { symmetric: sameOrder });
+}, [graphData, isMultiDataset, datasetScores, datasets, selectedView, sameOrder]);
+const keyedData = pairTable.rows;
 
 
   const destroyInchlibInstance = useCallback(() => {
@@ -1515,6 +1446,12 @@ const keyedData = useMemo(() => {
             </Notice>
           )}
 
+          {selectedView === 1 && pairTable.truncated && (
+            <Notice kind="info">
+              The table lists the {MAX_TABLE_ROWS.toLocaleString()} strongest of{" "}
+              {pairTable.total.toLocaleString()} pairs (|value| &gt; {MIN_TABLE_ABS}).
+            </Notice>
+          )}
           {keyedData && selectedView === 1 && (
             <div className={styles.geneTable}>
               <EnrichmentTable data={keyedData} columns={columns} />

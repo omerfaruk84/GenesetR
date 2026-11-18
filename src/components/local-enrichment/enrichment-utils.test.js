@@ -1,6 +1,8 @@
 /** @jest-environment node */
 import {
   bestSet,
+  drugGuard,
+  librarySummary,
   enrichmentRows,
   exportRows,
   filterAndSort,
@@ -156,4 +158,45 @@ describe("heat map clusters", () => {
       "Row 2": null,
     });
   });
+});
+
+describe("drugGuard", () => {
+  const drugs = new Set(["BORTEZOMIB", "DASATINIB", "TRAMETINIB"]);
+  const isDrug = (label) => drugs.has(String(label).toUpperCase());
+
+  test("lists of a drug dataset's perturbations are drugs, whatever the tables say", () => {
+    expect(drugGuard({ up: "BORTEZOMIB,X" }, { listKind: "perturbations", datasetIsDrug: true, readiness: "loading" }).mode).toBe(
+      "drugs"
+    );
+  });
+
+  test("nothing is enriched while the label tables load or after they failed", () => {
+    const options = { datasetIsDrug: true, drugContext: true, isDrug };
+    expect(drugGuard({ up: "A,B,C" }, { ...options, readiness: "loading" })).toEqual({ mode: "loading", genesets: {}, removed: 0 });
+    expect(drugGuard({ up: "A,B,C" }, { ...options, readiness: "failed" }).mode).toBe("failed");
+  });
+
+  test("mixed lists keep their genes only; drug-only lists are refused", () => {
+    const options = { drugContext: true, readiness: "ready", isDrug };
+    const mixed = drugGuard({ up: "TP53, MYC, KRAS, BORTEZOMIB", down: ["DASATINIB", "TRAMETINIB"] }, options);
+    expect(mixed).toEqual({ mode: "genes", genesets: { up: ["TP53", "MYC", "KRAS"] }, removed: 3 });
+    expect(drugGuard({ up: "BORTEZOMIB,DASATINIB,TP53" }, options).mode).toBe("drugs");
+  });
+
+  test("gene lists and lists without a drug context pass unchanged", () => {
+    const sets = { up: "BORTEZOMIB,TP53,MYC" };
+    expect(drugGuard(sets, { listKind: "genes", datasetIsDrug: true, readiness: "failed" }).genesets).toBe(sets);
+    expect(drugGuard(sets, { drugContext: false }).genesets).toBe(sets);
+  });
+});
+
+test("librarySummary gives each library its own universe", () => {
+  const result = {
+    libraries: {
+      hallmark: { name: "MSigDB Hallmark 2020", queryGenes: 40, background: 4000, tested: 50 },
+      corum: { name: "CORUM", queryGenes: 12, background: 3000, tested: 900 },
+    },
+  };
+  expect(librarySummary(result, ["corum"])).toEqual([{ id: "corum", label: "CORUM", queryGenes: 12, background: 3000, tested: 900 }]);
+  expect(librarySummary(result).map((e) => e.background)).toEqual([4000, 3000]);
 });

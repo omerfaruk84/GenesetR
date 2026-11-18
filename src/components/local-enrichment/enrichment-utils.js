@@ -185,3 +185,63 @@ export const openInEnrichr = async (genes, description = "GeneSetR list", { fetc
     throw error;
   }
 };
+
+const entriesOfList = (value) =>
+  (Array.isArray(value) ? value : String(value || "").split(/[\s,;]+/)).map((g) => String(g ?? "").trim()).filter(Boolean);
+
+/**
+ * Which lists may be enriched, given what is known about drug labels.
+ * Drug labels must never reach Enrichr or the gene page, so:
+ *
+ *   genesets      { name: genes } as passed to the panel
+ *   listKind      "genes" (measured genes: always genes), "perturbations"
+ *                 or undefined (unknown: decided from the label tables)
+ *   datasetIsDrug the lists come from a drug dataset (known from its registry kind)
+ *   drugContext   a drug dataset is concerned (that one, or one in use)
+ *   readiness     "ready" | "loading" | "failed": state of the label tables
+ *   isDrug        (label) => true for a known drug label
+ *
+ * Returns { mode, genesets, removed }: mode "genes" (enrich `genesets`, from
+ * which `removed` drug labels were taken out of mixed lists), "drugs" (lists
+ * of drugs: no enrichment), "loading" or "failed" (cannot tell yet: nothing
+ * is enriched or sent).
+ */
+export const drugGuard = (genesets, { listKind, datasetIsDrug = false, drugContext = false, readiness = "ready", isDrug = () => false } = {}) => {
+  const source = genesets && typeof genesets === "object" && !Array.isArray(genesets) ? genesets : {};
+  if (listKind === "genes") return { mode: "genes", genesets: source, removed: 0 };
+  if (datasetIsDrug && listKind === "perturbations") return { mode: "drugs", genesets: {}, removed: 0 };
+  if (!datasetIsDrug && !drugContext) return { mode: "genes", genesets: source, removed: 0 };
+  if (readiness !== "ready") return { mode: readiness === "failed" ? "failed" : "loading", genesets: {}, removed: 0 };
+
+  const kept = {};
+  let removed = 0;
+  let geneCount = 0;
+  Object.entries(source).forEach(([name, value]) => {
+    const entries = entriesOfList(value);
+    const genes = entries.filter((label) => !isDrug(label));
+    removed += entries.length - genes.length;
+    geneCount += genes.length;
+    if (genes.length > 0) kept[name] = genes;
+  });
+  // mostly drugs (unmatched labels are typos or controls): not a gene list
+  if (removed > 0 && removed > geneCount) return { mode: "drugs", genesets: {}, removed };
+  return { mode: "genes", genesets: kept, removed };
+};
+
+/**
+ * The numbers behind the panel's summary, per library: the query genes in the
+ * library's universe and the size of that universe differ between libraries
+ * (each is restricted to the background genes it annotates).
+ */
+export const librarySummary = (result, chosen) => {
+  const keep = chosen ? new Set(chosen) : null;
+  return Object.entries(result?.libraries || {})
+    .filter(([id]) => !keep || keep.has(id))
+    .map(([id, entry]) => ({
+      id,
+      label: libraryLabel(id, entry?.name),
+      queryGenes: entry?.queryGenes ?? 0,
+      background: entry?.background ?? 0,
+      tested: entry?.tested ?? 0,
+    }));
+};

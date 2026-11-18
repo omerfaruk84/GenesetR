@@ -9,6 +9,7 @@ import { ModulePathNames } from "../../store/results/enums";
 import { DemoLink, EmptyState, ModuleIntro, Notice } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { LoadingPage } from "../../components/loading-page";
+import { failedDatasets, resultNotes, significantLabels } from "./trim";
 
 
 const moduleDescription = MODULE_INTROS.correlation;
@@ -18,45 +19,12 @@ const moduleDescription = MODULE_INTROS.correlation;
 const getHeatmapPayload = (parsed) =>
   parsed?.combined_data?.data ? parsed.combined_data : parsed;
 
-// Function to identify genes with significant correlations
-const getSignificantGenes =  (data, trimThreshold) => {
-  // Parse data if it's a string
-  const parsedData = safeJsonParse(data, {
-    defaultValue: null,
-    throwOnError: false
-  });
-  
-  const heatmap = getHeatmapPayload(parsedData);
-  if (!heatmap?.data?.nodes) {
-    return null;
-  }
-
-  const threshold = trimThreshold || 0.1;
-  const nodes = heatmap.data.nodes;
-  const significantGenes = new Set();
-  
-  // Find genes with at least one significant correlation
-  Object.keys(nodes).forEach(nodeId => {
-    const node = nodes[nodeId];
-    if (node.count === 1) {
-      const geneName = node.objects[0];
-      let hasSignificantCorr = false;
-      
-      node.features.forEach((value) => {
-        if (value !== null && value !== 1 && value !== -1 && Math.abs(value) >= threshold) {
-          hasSignificantCorr = true;
-        }
-      });
-      
-      if (hasSignificantCorr) {
-        significantGenes.add(geneName);
-      }
-    }
-  });
-  
-    return Array.from(significantGenes);
-};
-
+// Rows with at least one |r| >= threshold against another row (trim.js)
+const getSignificantGenes = (data, trimThreshold) =>
+  significantLabels(
+    getHeatmapPayload(safeJsonParse(data, { defaultValue: null, throwOnError: false })),
+    trimThreshold
+  );
 
 
 const CorrelationPage = ({
@@ -248,7 +216,30 @@ const CorrelationPage = ({
         </Notice>
       );
     }
+    const failed = failedDatasets(dataSource);
+    const notes = resultNotes(dataSource);
     return (
+      <>
+      {failed.length > 0 && (
+        <Notice kind="warning" title={`${failed.length} dataset${failed.length > 1 ? "s were" : " was"} left out.`}>
+          <ul>
+            {failed.map(({ dataset, reason }) => (
+              <li key={dataset}>
+                <strong>{dataset}</strong>: {reason}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {notes.length > 0 && (
+        <Notice kind="info" title="Notes on this map.">
+          <ul>
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       <HeatMap
         graphData={dataToRender}
         showDescription={false}
@@ -258,6 +249,7 @@ const CorrelationPage = ({
         sameOrder
         helpTopic="correlation"
       />
+      </>
     );
   };
 
@@ -274,7 +266,7 @@ const CorrelationPage = ({
       {corrResults && correlationSettings?.trimEnabled && trimStats && !isFilteringInProgress && (
         filteredCorrResults !== corrResults ? (
           <Notice kind="info" title="Trimming active.">
-            Showing genes with correlations ≥ {correlationSettings.trimThreshold} (excluding ±1 values):{" "}
+            Showing genes with correlations ≥ {correlationSettings.trimThreshold} (not counting each gene with itself):{" "}
             {trimStats.filteredRows} of {trimStats.originalRows} genes, displayed as a {trimStats.filteredRows} ×{" "}
             {trimStats.filteredCols} matrix.
           </Notice>

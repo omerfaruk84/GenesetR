@@ -24,6 +24,9 @@ import { escapeHtml } from "../../utils/escapeHtml";
 import { withErrorBoundary } from "../error-boundary";
 import { useChartTheme, exportToolbox } from "../../utils/chartTheme";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
+import { rgba } from "../../utils/chartStyle";
+import { joinKey } from "../../utils/datasetJoin";
+import { directionGroupName, directionTone } from "./directions";
 import { EmptyState, Notice, Panel, ToolbarButton, uiStyles } from "../ui";
 
 const formatZ = (value) =>
@@ -32,20 +35,9 @@ const formatZ = (value) =>
 // What the heatmap of this page uses (the page may load before any other chart)
 echarts.use([HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer]);
 
-// Blue = down, red = up (ColorBrewer RdBu, as everywhere else); in the dark
-// theme the middle is the dark surface and the ends are light.
-const HEATMAP_COLORS = {
-  light: ["#053061", "#2166ac", "#4393c3", "#92c5de", "#d1e5f0", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b", "#67001f"],
-  dark: ["#cfe3f7", "#67a9ec", "#4a86c4", "#335d8a", "#283a50", "#232a33", "#4f2a2c", "#8a3a3b", "#c4504d", "#f46d67", "#ffc2bd"],
-};
-
-// Colour of a direction label ("Upstream Positive", "Downstream Up-regulated", ...)
-const directionTone = (label) => {
-  const text = String(label || "").toLowerCase();
-  if (text.includes("down-") || text.endsWith("down") || text.includes("negative")) return "down";
-  if (text.includes("up-") || text.endsWith("up") || text.includes("positive")) return "up";
-  return null;
-};
+// Blue = down, red = up, the page surface in the middle: built from the
+// palette (p.down / p.up), so it follows the light and dark theme.
+const heatmapColors = (p) => [rgba(p.downRgb, 1), rgba(p.downRgb, 0.45), p.surface, rgba(p.upRgb, 0.45), rgba(p.upRgb, 1)];
 
 const DeregulatedGenes = ({ data, multiDatasetData }) => {
   const navigate = useNavigate();
@@ -63,7 +55,9 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     "Frequency: Perturbation Count expressed as a percentage of all analyzed perturbations.",
     "Direction: Effects of these perturbations = how the perturbations change each gene; Perturbations that change these genes = whether a perturbation raises or lowers the listed genes.",
     "Avg Z-Score: average over all appearances. Rows are ordered by count, then by the mean |z|.",
-    multiDatasetData ? "Select 'Multi' in the dataset picker to see genes common across datasets." : null,
+    multiDatasetData
+      ? `Select 'Multi' in the dataset picker to see genes common across datasets. Rows are joined on the current gene symbol (renamed genes and guide suffixes merge). 'Avg z (scaled)' averages each dataset's mean z after putting it on the scale of ${multiDatasetData?.metadata?.z_scale_reference || "the reference dataset"} (registry zScale); the direction is up or down only when every dataset agrees, otherwise mixed.`
+      : null,
   ].filter(Boolean);
 
   // initialize selected dataset for table
@@ -148,13 +142,17 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     return sourceResults
       .map((gene, index) => {
         const avg = Number(gene.avg_z_score);
+        const symbol = gene.gene_symbol || gene.gene;
         return {
           id: index,
-          gene: gene.gene_symbol || gene.gene,
+          gene: symbol,
+          key: gene.key || joinKey(symbol),
           // Kept numeric so the column sorts numerically; formatted in the cell.
           avgZScore: Number.isFinite(avg) ? avg : 0,
           frequency: gene.frequency || 0,
           direction: gene.direction_label || gene.direction || 'N/A',
+          directionKey: gene.direction,
+          contributingDatasets: gene.datasets && typeof gene.datasets === "object" ? Object.keys(gene.datasets) : null,
           perturbationCount: gene.perturbation_count || 0,
           datasetCount: gene.dataset_count || 0,
         };
@@ -249,7 +247,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
         itemHeight: 160,
         precision: 1,
         inRange: {
-          color: chart.isDark ? HEATMAP_COLORS.dark : HEATMAP_COLORS.light
+          color: heatmapColors(p)
         }
       },
       toolbox: exportToolbox(p, "genesetr-deregulated-genes"),
@@ -272,7 +270,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
         }
       }]
     };
-  }, [heatmapData, chart.p, chart.isDark]);
+  }, [heatmapData, chart.p]);
 
   const enrichmentGeneLists = useMemo(() => {
     if (!tableData || tableData.length === 0) return null;
@@ -295,17 +293,10 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
       (a, b) => (b.perturbationCount || 0) - (a.perturbationCount || 0)
     );
 
+    // Exact directions, not substrings: mixed rows go to no list
     sortedGenes.forEach((g) => {
-      const label = (g.direction_label || g.direction || "").toLowerCase();
-      if (label.includes("upstream") && label.includes("positive")) {
-        groups["Upstream Positive"].push(g);
-      } else if (label.includes("upstream") && label.includes("negative")) {
-        groups["Upstream Negative"].push(g);
-      } else if (label.includes("downstream") && label.includes("up")) {
-        groups["Downstream Positive"].push(g);
-      } else if (label.includes("downstream") && label.includes("down")) {
-        groups["Downstream Negative"].push(g);
-      }
+      const group = directionGroupName(g, resultMode);
+      if (group) groups[group].push(g);
     });
 
     const lists = {};
@@ -317,7 +308,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     });
 
     return Object.keys(lists).length ? lists : null;
-  }, [tableData]);
+  }, [tableData, resultMode]);
 
   // Genes the perturbations raise and lower, for the "TF regulators" page.
   // Only for downstream results: upstream rows are regulators, not targets.
@@ -327,13 +318,12 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     [...tableData]
       .sort((a, b) => (b.perturbationCount || 0) - (a.perturbationCount || 0))
       .forEach((row) => {
-        const label = String(row.direction || "").toLowerCase();
-        if (!label.includes("downstream")) return;
-        if (label.includes("down-") || label.endsWith("down")) down.push(row.gene);
-        else if (label.includes("up")) up.push(row.gene);
+        const group = directionGroupName(row, resultMode);
+        if (group === "Downstream Negative") down.push(row.gene);
+        else if (group === "Downstream Positive") up.push(row.gene);
       });
     return { up, down };
-  }, [tableData]);
+  }, [tableData, resultMode]);
 
   const baseColumns = [
     {
@@ -344,7 +334,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     },
     {
       accessorKey: 'avgZScore',
-      header: 'Avg Z-Score',
+      header: tableDataset === "MULTI" ? 'Avg z (scaled)' : 'Avg Z-Score',
       size: 120,
       sortingFn: 'basic', // numeric
       ...numericColumn,
@@ -364,8 +354,8 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
       accessorKey: 'direction',
       header: 'Direction',
       size: 160,
-      Cell: ({ cell }) => {
-        const tone = directionTone(cell.getValue());
+      Cell: ({ cell, row }) => {
+        const tone = directionTone(row.original);
         return (
           <span className={tone === "up" ? styles.directionUp : tone === "down" ? styles.directionDown : undefined}>
             {cell.getValue()}
@@ -393,38 +383,33 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
       ]
     : baseColumns;
 
-  const openDetailForGene = (geneSymbol) => {
+  // The perturbations behind a row, from the dataset(s) the table shows:
+  // the one dataset, or (Multi) the datasets where the gene passed.
+  const openDetailForGene = (row) => {
+    const geneSymbol = row?.gene;
+    const key = row?.key || joinKey(geneSymbol);
+    const matches = (g) => (g.key || joinKey(g.gene_symbol || g.gene)) === key;
     const entries = [];
-    const datasetName = data?.metadata?.dataset || "Selected dataset";
-
-    if (data?.results?.length) {
-      const found = data.results.find((g) => (g.gene_symbol || g.gene) === geneSymbol);
-      if (found?.contributing_perturbations?.length) {
-        found.contributing_perturbations.forEach((c) =>
-          entries.push({
-            dataset: datasetName,
-            perturbation: c.perturbation,
-            direction: c.direction,
-            z_score: c.z_score,
-          })
-        );
-      }
-    }
+    const collect = (datasetName, results) => {
+      const found = (results || []).find(matches);
+      (found?.contributing_perturbations || []).forEach((c) =>
+        entries.push({
+          dataset: datasetName,
+          perturbation: c.perturbation,
+          direction: c.direction,
+          z_score: c.z_score,
+        })
+      );
+    };
 
     if (multiDatasetData?.datasets) {
-      Object.entries(multiDatasetData.datasets).forEach(([datasetId, info]) => {
-        const geneEntry = info?.results?.find((g) => (g.gene_symbol || g.gene) === geneSymbol);
-        if (geneEntry?.contributing_perturbations?.length) {
-          geneEntry.contributing_perturbations.forEach((c) =>
-            entries.push({
-              dataset: datasetId,
-              perturbation: c.perturbation,
-              direction: c.direction,
-              z_score: c.z_score,
-            })
-          );
-        }
-      });
+      const shown =
+        tableDataset === "MULTI"
+          ? row?.contributingDatasets || Object.keys(multiDatasetData.datasets)
+          : [tableDataset];
+      shown.forEach((datasetId) => collect(datasetId, multiDatasetData.datasets[datasetId]?.results));
+    } else if (data?.results?.length) {
+      collect(data?.metadata?.dataset || "Selected dataset", data.results);
     }
 
     // deduplicate entries by dataset+perturbation+direction
@@ -533,7 +518,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
                   enableSorting
                   enablePagination
                   muiTableBodyRowProps={({ row }) => ({
-                    onClick: () => openDetailForGene(row.original.gene),
+                    onClick: () => openDetailForGene(row.original),
                     title: "Show the perturbations behind this gene",
                     sx: { ...look.muiTableBodyRowProps.sx, cursor: 'pointer' },
                   })}
