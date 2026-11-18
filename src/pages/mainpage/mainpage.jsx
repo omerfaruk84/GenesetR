@@ -5,6 +5,19 @@ import styles from "./mainpage.module.scss";
 import { GeneSearch } from "../../components/gene-search";
 import { NAV_GROUPS } from "../../components/top-bar/navigation";
 import { startTour } from "../../components/tour";
+import { ROUTES } from "../../common/routes";
+import { EXAMPLE_INTEGRATED_SIGNATURES } from "../../utils/examples";
+import { screenPath } from "../../utils/screen";
+
+// Examples of the In silico screen card: two pathways and one gene list
+const SCREEN_EXAMPLES = [
+  { label: "Cholesterol homeostasis", to: screenPath({ setLibrary: "hallmark", set: "Cholesterol Homeostasis" }) },
+  { label: "Interferon alpha response", to: screenPath({ setLibrary: "hallmark", set: "Interferon Alpha Response" }) },
+  ...EXAMPLE_INTEGRATED_SIGNATURES.filter((example) => example.id === "isr").map((example) => ({
+    label: `${example.name} (a gene list)`,
+    to: screenPath({ input: "list", up: example.up, down: example.down, run: true }),
+  })),
+];
 
 const MainPage = () => {
   return (
@@ -27,6 +40,29 @@ const MainPage = () => {
             New here? Take the 1-minute tour
           </button>
         </header>
+
+        <section className={styles.feature} data-testid="home-screen">
+          <div className={styles.featureText}>
+            <div className={styles.featureKicker}>In silico screen</div>
+            <h2>Which knock-downs switch a pathway on or off?</h2>
+            <p>
+              Pick a pathway or paste your own gene list. GeneSetR ranks every perturbed gene of all knock-down
+              screens by how far it lowers or raises the programme, and says in how many cell types the effect is
+              seen.
+            </p>
+            <div className={styles.featureExamples}>
+              <span>Try:</span>
+              {SCREEN_EXAMPLES.map((example) => (
+                <Link key={example.label} to={example.to}>
+                  {example.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <Link className={styles.featureButton} to={ROUTES.SCREEN}>
+            Start a screen
+          </Link>
+        </section>
 
         <div className={styles.entryGrid}>
           {NAV_GROUPS.map((group) => (

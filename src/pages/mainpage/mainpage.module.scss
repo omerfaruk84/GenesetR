@@ -54,6 +54,90 @@
   }
 }
 
+// The In silico screen, the feature the start page puts first
+.feature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  margin-bottom: 18px;
+  padding: 20px 22px;
+  border: 1px solid var(--gs-border);
+  border-left: 4px solid var(--gs-accent);
+  border-radius: 10px;
+  background: var(--gs-surface);
+  text-align: left;
+
+  h2 {
+    margin: 2px 0 6px;
+    font-size: 21px;
+    color: var(--gs-text);
+  }
+
+  p {
+    max-width: 680px;
+    margin: 0 0 10px;
+    color: var(--gs-muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+.featureText {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.featureKicker {
+  color: var(--gs-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.featureExamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
+
+  span {
+    color: var(--gs-muted);
+  }
+
+  a {
+    color: var(--gs-link);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.featureButton {
+  flex: 0 0 auto;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: var(--gs-accent);
+  color: var(--gs-on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--gs-accent-hover);
+    color: var(--gs-on-accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 2px;
+  }
+}
+
 .entryGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

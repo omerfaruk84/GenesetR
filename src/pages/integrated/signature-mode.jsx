@@ -19,7 +19,13 @@ import styles from "./integrated-page.module.scss";
  * Signature mode: perturbed genes whose knock-down lowers or raises a
  * signature (genes that go up, genes that go down), over all datasets.
  */
-const SignatureMode = ({ query, summary, names, contextOf }) => {
+const signaturePath = (params) => integratedPath({ mode: "signature", ...params });
+
+/**
+ * `pathOf({ up, down, run, minContexts, rows })` is the address of a result;
+ * the In silico screen page passes its own.
+ */
+const SignatureMode = ({ query, summary, names, contextOf, pathOf = signaturePath }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { minContexts, rows } = query;
@@ -82,7 +88,7 @@ const SignatureMode = ({ query, summary, names, contextOf }) => {
     setAttempt((value) => value + 1);
     setCopied(false);
     // lists too long for a link: the address must not keep describing an earlier run
-    go(integratedPath(fitsInAddress(up, down) ? { mode: "signature", up, down, run: true, ...controls } : { mode: "signature", ...controls }));
+    go(pathOf(fitsInAddress(up, down) ? { up, down, run: true, ...controls } : { ...controls }));
   };
 
   const loadSaved = (box) => (list) => {
@@ -167,7 +173,7 @@ const SignatureMode = ({ query, summary, names, contextOf }) => {
                 key={example.id}
                 className={styles.chip}
                 title={example.about}
-                to={integratedPath({ mode: "signature", up: example.up, down: example.down, run: true, ...controls })}
+                to={pathOf({ up: example.up, down: example.down, run: true, ...controls })}
               >
                 {example.name}
               </Link>
@@ -186,7 +192,7 @@ const SignatureMode = ({ query, summary, names, contextOf }) => {
             minContexts={minContexts}
             rows={rows}
             onChange={(next) =>
-              go(integratedPath({ mode: "signature", up: query.up, down: query.down, run: query.run, ...next }))
+              go(pathOf({ up: query.up, down: query.down, run: query.run, ...next }))
             }
           />
         </section>

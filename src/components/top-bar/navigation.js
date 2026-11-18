@@ -33,6 +33,7 @@ export const NAV_GROUPS = [
     title: "Explore a gene set",
     question: "How do the genes in my list relate to each other?",
     items: [
+      { name: "In silico screen", to: ROUTES.SCREEN, about: "Knock-downs that switch a pathway or your own gene list on or off, in all datasets combined or one at a time" },
       { name: TabNames.CORRELATION, to: ROUTES.CORRELATION, about: "Clustered correlation map of knock-down or expression profiles" },
       { name: TabNames.DR, to: ROUTES.DR, about: "PCA, UMAP, t-SNE or MDE with clustering and enrichment" },
       { name: TabNames.HEATMAP, to: ROUTES.HEATMAP, about: "Expression of chosen genes under chosen perturbations" },
@@ -71,6 +72,7 @@ export const NAV_GROUPS = [
     title: "Bring your data",
     question: "Can I analyse my own experiment here?",
     items: [
+      { name: "In silico screen", to: ROUTES.SCREEN, about: "Knock-downs that switch your gene list or differential-expression result on or off", secondary: true },
       { name: "Project my signature", to: ROUTES.PROJECT_SIGNATURE, about: "Find perturbations that mimic or reverse your differential-expression result" },
       { name: TabNames.UPLOAD_DATASET, to: ROUTES.UPLOAD_DATASET, about: "Analyse your own expression matrix with every module" },
       { name: TabNames.GENESIGNATURE, to: ROUTES.GENESIGNATURE, about: "Find perturbations that reproduce your up/down gene list", secondary: true },

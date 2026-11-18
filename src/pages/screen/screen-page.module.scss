@@ -1,0 +1,111 @@
+@use "../../common/page" as page;
+
+// In silico screen: input and scope switches, the reading note, and the
+// cards that hand a list on to a per-dataset module.
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 14px;
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.switchLabel {
+  color: var(--gs-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.chip {
+  @include page.chip;
+}
+
+.chipActive {
+  @include page.chip;
+  @include page.chip-active;
+}
+
+.note {
+  max-width: 980px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--gs-info);
+  border-radius: 4px;
+  background: var(--gs-info-soft);
+  color: var(--gs-text);
+  font-size: 13px;
+  line-height: 1.5;
+
+  a {
+    color: var(--gs-link);
+  }
+}
+
+.handoff {
+  max-width: 760px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--gs-border);
+  border-radius: 8px;
+  background: var(--gs-surface);
+
+  h2 {
+    margin: 0 0 6px;
+    font-size: 17px;
+  }
+
+  p {
+    margin: 0 0 10px;
+    color: var(--gs-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.handoffActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.primary {
+  @include page.button;
+  border-color: var(--gs-accent);
+  background: var(--gs-accent);
+  color: var(--gs-on-accent);
+  text-decoration: none;
+
+  &:hover:not(:disabled) {
+    border-color: var(--gs-accent-hover);
+    background: var(--gs-accent-hover);
+    color: var(--gs-on-accent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.action {
+  @include page.button;
+  text-decoration: none;
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}

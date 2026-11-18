@@ -59,6 +59,7 @@ const ProjectSignaturePage = chartPage(
 const TfRegulatorsPage = chartPage(() => import("../../pages/tf-regulators/tf-regulators-page"), "TfRegulatorsPage");
 const IntegratedPage = chartPage(() => import("../../pages/integrated/integrated-page"), "IntegratedPage");
 const AtlasPage = chartPage(() => import("../../pages/atlas/atlas-page"), "AtlasPage");
+const ScreenPage = chartPage(() => import("../../pages/screen/screen-page"), "ScreenPage");
 const InteractionsPage = chartPage(() => import("../../pages/interactions/interactions-page"), "InteractionsPage");
 // Pages without charts
 const AboutPage = lazyPage(() => import("../../pages/aboutus/about"));
@@ -127,6 +128,7 @@ const MainView = () => {
           <Route path={ROUTES.TF_REGULATORS} element={<PageBoundary><TfRegulatorsPage /></PageBoundary>} />
           <Route path={ROUTES.INTEGRATED} element={<PageBoundary><IntegratedPage /></PageBoundary>} />
           <Route path={ROUTES.ATLAS} element={<PageBoundary><AtlasPage /></PageBoundary>} />
+          <Route path={ROUTES.SCREEN} element={<PageBoundary><ScreenPage /></PageBoundary>} />
           <Route path={ROUTES.INTERACTIONS} element={<PageBoundary><InteractionsPage /></PageBoundary>} />
           <Route path={ROUTES.ASK} element={<PageBoundary><AskPage /></PageBoundary>} />
           <Route path={ROUTES.DATASETS} element={<PageBoundary><DatasetsPage /></PageBoundary>} />

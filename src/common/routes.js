@@ -7,6 +7,7 @@ const ROUTES = Object.freeze({
   TF_REGULATORS: "/tf-regulators",
   INTEGRATED: "/integrated",
   ATLAS: "/atlas",
+  SCREEN: "/screen",
   INTERACTIONS: "/interactions",
   ASK: "/ask",
   PERMALINK: "/r",

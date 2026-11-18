@@ -178,8 +178,12 @@ const SetCard = ({ testId, title, rows, to }) => (
   </div>
 );
 
-/** One gene set: the knock-downs that lower and that raise it. */
-const SetView = ({ query, to }) => {
+/**
+ * One gene set: the knock-downs that lower and that raise it.
+ * `actions(data)` (optional) adds controls next to the export buttons; the
+ * In silico screen page uses it to hand the set on.
+ */
+const SetView = ({ query, to, actions }) => {
   const { setLibrary, set, contexts, rows } = query;
   const [answer, setAnswer] = useState(null);
 
@@ -220,6 +224,7 @@ const SetView = ({ query, to }) => {
           </div>
         </div>
         <div className={styles.headActions}>
+          {actions && actions(data)}
           <SendToMenu genes={data.genes} label="Send the genes of the set to…" defaultName={data.set} drugs={false} />
           <TableExportButtons
             rows={() => pathwayExportRows(data)}
@@ -425,4 +430,4 @@ const PathwaysTab = ({ query, summary }) => {
   );
 };
 
-export { PathwaysTab };
+export { PathwaysTab, SetView, LibrarySelect, EXAMPLE_SETS };

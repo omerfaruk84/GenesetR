@@ -462,3 +462,45 @@ test("deregulated genes: hiding broad-effect genes uses the list of the dataset 
   await expect.poll(async () => (await csvLines(page, csv)).length).toBe(filtered.length);
   expect(await errors()).toEqual([]);
 });
+
+test("in silico screen: the start page leads to a pathway, which becomes a gene list or a Gene signature run", async ({ page }) => {
+  const api = await mockApi(page);
+  const errors = watchErrors(page);
+  await page.goto("/");
+  const card = page.getByTestId("home-screen");
+  await expect(card.getByRole("heading", { name: "Which knock-downs switch a pathway on or off?" })).toBeVisible();
+  await card.getByRole("link", { name: "Cholesterol homeostasis" }).click();
+  await expect(page).toHaveURL(/\/screen\?lib=hallmark&set=Cholesterol%20Homeostasis$/);
+  await expect(page.getByTestId("screen-note")).toContainText("not a cell phenotype");
+  const down = page.getByTestId("atlas-pathway-down");
+  await expect(down.locator('a[href*="pert=MBTPS1"]')).toBeVisible();
+  await expect(page.getByTestId("atlas-pathway-up").locator('a[href*="pert=ATP6V1A"]')).toBeVisible();
+
+  // the set's genes as an editable list, scored in all datasets combined
+  await page.getByRole("link", { name: "Edit as my gene list" }).click();
+  await expect(page).toHaveURL(/\/screen\?input=list&up=/);
+  await expect(page.getByLabel("Genes that go up")).toHaveValue(/HMGCR/);
+  await page.getByRole("button", { name: "Find perturbations" }).click();
+  await expect(page).toHaveURL(/input=list&up=.*run=1/);
+  await expect(page.getByTestId("integrated-signature-required").locator('a[href*="mode=gene&symbol=MBTPS1"]')).toBeVisible();
+  expect(api.integratedRequests.length).toBeGreaterThan(0);
+
+  // one dataset at a time: the list goes to the Gene signature module, down genes subtracted
+  await page.getByRole("tab", { name: "One dataset at a time" }).click();
+  await expect(page).toHaveURL(/input=list&scope=one&up=/);
+  await page.getByLabel("Genes that go down").fill("TUBB\nPPIA");
+  await page.getByRole("button", { name: "Open in Gene signature" }).click();
+  await expect(page).toHaveURL(/\/genesignature/);
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll("input, textarea")].map((el) => el.value).join(" ")))
+    .toMatch(/HMGCR.*-TUBB-PPIA/);
+  expect(await errors()).toEqual([]);
+});
+
+test("in silico screen: a differential-expression result goes to Project my signature", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/screen?input=de");
+  await expect(page.getByRole("tab", { name: "One dataset at a time" })).toHaveCount(0);
+  await page.getByTestId("screen-de").getByRole("link", { name: "Open Project my signature" }).click();
+  await expect(page).toHaveURL(/\/project-signature$/);
+});
