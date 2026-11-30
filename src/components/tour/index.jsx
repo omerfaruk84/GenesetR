@@ -1,52 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ROUTES } from "../../common/routes";
+import { SITE_TOUR, hasTour, tourOf } from "./tours";
 import styles from "./tour.module.scss";
-
-/**
- * Steps of the guided tour. `target` is a CSS selector (elements carry
- * `data-tour` attributes); `route` is opened first when given. A step whose
- * target is not on the page is shown centred, without a highlight.
- */
-const STEPS = [
-  {
-    route: ROUTES.HOME,
-    target: '[data-tour="nav"]',
-    title: "Start from your question",
-    text: "The menu is organised by what you want to know: about one gene, about a gene list, across cell types, about mechanisms, or about your own data. Each entry says what the page does.",
-  },
-  {
-    target: '[data-tour="home-search"]',
-    title: "Look up a gene",
-    text: "Type a symbol to open its gene page: what happens when it is knocked down, what changes its expression, and which perturbations look like it, in every dataset.",
-  },
-  {
-    route: ROUTES.CORRELATION,
-    target: '[data-tour="datasets"]',
-    title: "Choose the dataset",
-    text: "Every analysis page has its settings on the left. Pick the Perturb-seq dataset(s) here; the filter narrows the list and “About the datasets” opens the catalog.",
-  },
-  {
-    target: '[data-tour="genelist"]',
-    title: "Enter your genes",
-    text: "Paste a gene list (one per line, or separated by commas). “Example” loads a curated set such as the Mediator complex, and unknown symbols are flagged below the box.",
-  },
-  {
-    target: '[data-tour="run"]',
-    title: "Run the analysis",
-    text: "The button says what is still missing while it is disabled. Results appear on the right; clusters and selections there have a “Send to…” menu that opens them in another module.",
-  },
-  {
-    target: '[data-tour="share"]',
-    title: "Share and reproduce",
-    text: "Copy a link that restores this page with all its settings, the request as a Python script or curl command, or a methods and citation text for your paper.",
-  },
-  {
-    target: '[data-tour="workspace"]',
-    title: "Keep your gene lists",
-    text: "Saved gene lists live in the workspace and are available in every module. Export them to a file to keep a copy.",
-  },
-];
 
 const PADDING = 6;
 
@@ -64,15 +19,54 @@ const Tour = () => {
   const { pathname } = useLocation();
   const [index, setIndex] = useState(-1);
   const [rect, setRect] = useState(null);
+  const [steps, setSteps] = useState([]);
+  // a module tour that waits for its page to be on screen
+  const [pending, setPending] = useState(null);
+  const STEPS = steps;
   const step = index >= 0 ? STEPS[index] : null;
 
   const stop = useCallback(() => setIndex(-1), []);
 
   useEffect(() => {
-    const onStart = () => setIndex(0);
+    const onStart = (event) => {
+      const tour = tourOf(event.detail?.id);
+      setIndex(-1);
+      if (tour.module) {
+        setPending(tour);
+      } else {
+        setSteps(tour.steps);
+        setIndex(0);
+      }
+    };
     window.addEventListener("genesetr:start-tour", onStart);
     return () => window.removeEventListener("genesetr:start-tour", onStart);
   }, []);
+
+  // A module tour: open its page, wait for the settings, then keep the steps
+  // whose target this page has
+  useEffect(() => {
+    if (!pending) return undefined;
+    if (pending.route !== pathname) {
+      navigate(pending.route);
+      return undefined;
+    }
+    let attempts = 0;
+    let timer = null;
+    const begin = () => {
+      attempts += 1;
+      if (!document.querySelector('[data-tour="datasets"], [data-tour="run"]') && attempts < 40) {
+        timer = setTimeout(begin, 150);
+        return;
+      }
+      // on a phone the settings are in a drawer: open it
+      window.dispatchEvent(new CustomEvent("genesetr:open-settings"));
+      setSteps(pending.steps.filter((item) => item.always || !item.target || document.querySelector(item.target)));
+      setIndex(0);
+      setPending(null);
+    };
+    timer = setTimeout(begin, 60);
+    return () => clearTimeout(timer);
+  }, [pending, pathname, navigate]);
 
   // Open the page a step belongs to
   useEffect(() => {
@@ -132,6 +126,9 @@ const Tour = () => {
     // Tall targets (the sidebar blocks): put the card beside them
     if (!placeBelow && rect.left + rect.width + 16 + CARD_W < viewportW) {
       cardStyle = { top: Math.max(12, Math.min(rect.top, viewportH - 230)), left: rect.left + rect.width + 16, width: CARD_W };
+    } else if (!placeBelow && rect.width > CARD_W + 48) {
+      // A target that fills the page (the result area): the card sits inside it
+      cardStyle = { top: Math.max(12, Math.min(rect.top + 24, viewportH - 260)), left: Math.min(rect.left + rect.width, viewportW) - CARD_W - 24, width: CARD_W };
     }
   }
 
@@ -182,7 +179,13 @@ const Tour = () => {
   );
 };
 
-/** Start the guided tour from anywhere. */
-export const startTour = () => window.dispatchEvent(new Event("genesetr:start-tour"));
+/**
+ * Start a guided tour from anywhere: the tour of the site, or with the route
+ * of a module page the tour of that page (it opens the page first).
+ */
+export const startTour = (id) =>
+  window.dispatchEvent(new CustomEvent("genesetr:start-tour", { detail: { id: typeof id === "string" ? id : SITE_TOUR } }));
+
+export { hasTour };
 
 export { Tour };

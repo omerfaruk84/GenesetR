@@ -1,7 +1,8 @@
 /**
  * Help text of every page: what you give it and what you get back. The Help
  * page lists them in the groups of the navigation (name and one-line
- * description come from there); `demo` is the label of the page's video.
+ * description come from there). The guided tours of the pages are in
+ * components/tour/tours.js.
  */
 import { ROUTES } from "../common/routes";
 
@@ -19,7 +20,6 @@ export const MODULE_GUIDE = {
     give: "One gene and a dataset (or several datasets to combine), with a threshold for the effect size.",
     get: "A network: the perturbations that change the gene (upstream), the genes it changes (downstream) and the links among them, with a link table to export.",
     tip: "Raise the threshold or choose a smaller network when the picture is too dense.",
-    demo: "Gene regulation",
   },
   [ROUTES.EXPRESSIONANALYZER]: {
     give: "One gene and one dataset.",
@@ -47,23 +47,19 @@ export const MODULE_GUIDE = {
     give: "A list of genes (at least two) and one or more datasets.",
     get: "A clustered map of how alike their knock-down profiles are. Click a cluster to save it or test it for enrichment.",
     tip: "Compare “Perturbations” to group genes by what their loss does, “Genes” to group them by how they are regulated.",
-    demo: "Correlation",
   },
   [ROUTES.DR]: {
     give: "A list of at least 10 genes and a method (PCA, UMAP, t-SNE or MDE).",
     get: "A two-dimensional map with clusters; select points with the brush to save them as a gene list.",
-    demo: "Dimensionality reduction",
   },
   [ROUTES.HEATMAP]: {
     give: "Perturbations (columns) and, optionally, the genes to show (rows).",
     get: "The z-scores themselves, clustered, with zoom, annotation tracks and enrichment of every cluster.",
-    demo: "Heatmap",
   },
   [ROUTES.GENESIGNATURE]: {
     give: "A signature as a formula, for example HSPA5+DDIT3-TUBB (+ should go up, − should go down).",
     get: "Every perturbation scored by the signature: those that switch it on and those that switch it off, in one dataset or several.",
     tip: "“Search published signatures” finds MSigDB sets by name.",
-    demo: "Gene signature",
   },
   [ROUTES.DEREGULATED_GENES]: {
     give: "A set of perturbations and a dataset.",
@@ -88,7 +84,6 @@ export const MODULE_GUIDE = {
   [ROUTES.PATHFINDER]: {
     give: "The genes that go down in your experiment (first list) and, optionally, the genes that go up (second list).",
     get: "Knock-down paths that connect them: which of your genes could explain the change of the others.",
-    demo: "Path Explorer",
   },
   [ROUTES.INTERACTIONS]: {
     give: "A pair of genes of the combinatorial screen, or a gene.",
@@ -148,6 +143,6 @@ export const FAQ = [
   },
   {
     q: "How do I cite GeneSetR?",
-    a: "Cite the GeneSetR paper given at the bottom of the start page and the papers of the datasets you used. “Methods & citation” in the Share menu writes both for a given analysis.",
+    a: "A paper on this version is in preparation. Until it is out, name GeneSetR with its version and address, and cite the papers of the datasets you used. “Methods & citation” in the Share menu writes both for a given analysis.",
   },
 ];

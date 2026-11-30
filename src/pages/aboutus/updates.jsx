@@ -15,6 +15,7 @@ const UPDATES = [
       "Gene page: a section menu, the gene at a glance with a chart, and more links to other resources",
       "Datasets: cells, median knock-down and how each dataset was processed on its card",
       "Module pages: an example result before the first run, and more room for the result after it",
+      "Guided tours of the analysis pages (“Show me how” next to the title) replace the 2023 demo videos",
       "Function atlas: module names on the map and export of the map",
       "One look for buttons, tabs, sizes and focus marks in both themes",
     ],

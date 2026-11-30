@@ -171,3 +171,10 @@
     color: var(--gs-danger);
   }
 }
+
+// Icon only where the top bar is short of room (the title names it)
+@media (max-width: 1400px) {
+  .trigger .triggerLabel {
+    display: none;
+  }
+}

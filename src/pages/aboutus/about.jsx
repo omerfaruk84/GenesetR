@@ -3,37 +3,21 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ROUTES } from "../../common/routes";
 import styles from "./about.module.scss";
 import { SERVER_ADDRESS } from "../../store/api/config";
-import VideoHelpPage from "../../components/video-help";
 import { SiteFooter } from "../../components/site-footer";
 import { NAV_GROUPS } from "../../components/top-bar/navigation";
 import { startTour } from "../../components/tour";
+import { MODULE_TOURS } from "../../components/tour/tours";
 import { CASE_STUDIES } from "../../utils/caseStudies";
 import { CONTACT_EMAIL, GITHUB_ISSUES_URL } from "../../utils/appInfo";
 import { FAQ, MODULE_GUIDE } from "../../utils/moduleGuide";
 import { UPDATES, formatUpdateDate } from "./updates";
-import helpVideo0 from "../../common/videos/1.webm";
-import helpVideo1 from "../../common/videos/2.webm";
-import helpVideo2 from "../../common/videos/3.webm";
-import helpVideo3 from "../../common/videos/4.webm";
-import helpVideo4 from "../../common/videos/5.webm";
-import helpVideo5 from "../../common/videos/6.webm";
-
-// `label` is also the value of ?demo= (the "Watch a demo" links of the pages)
-const VIDEOS = [
-  { label: "Correlation", video: helpVideo0 },
-  { label: "Dimensionality reduction", video: helpVideo1 },
-  { label: "Gene regulation", video: helpVideo2 },
-  { label: "Heatmap", video: helpVideo3 },
-  { label: "Path Explorer", video: helpVideo4 },
-  { label: "Gene signature", video: helpVideo5 },
-];
 
 // Sections of the page; the open one is in the address (?section=)
 const SECTIONS = [
   { id: "guide", label: "Guide to the pages" },
   { id: "examples", label: "Worked examples" },
   { id: "questions", label: "Questions and answers" },
-  { id: "videos", label: "Demo videos" },
+  { id: "tours", label: "Guided tours" },
   { id: "api", label: "API" },
   { id: "updates", label: "What is new" },
   { id: "contact", label: "Contact" },
@@ -61,7 +45,7 @@ const Guide = () => (
         </ol>
       </div>
       <div className={styles.startActions}>
-        <button type="button" className={styles.primaryButton} onClick={startTour}>
+        <button type="button" className={styles.primaryButton} onClick={() => startTour()}>
           Take the 1-minute tour
         </button>
         <Link to={ROUTES.METHODS}>How the values are calculated</Link>
@@ -109,10 +93,10 @@ const Guide = () => (
                       </>
                     )}
                   </dl>
-                  {guide.demo && (
-                    <Link className={styles.guideDemo} to={`${ROUTES.ABOUTUS}?demo=${encodeURIComponent(guide.demo)}`}>
-                      Watch the demo video
-                    </Link>
+                  {MODULE_TOURS[item.to] && (
+                    <button type="button" className={styles.guideTour} onClick={() => startTour(item.to)}>
+                      Show me how on the page
+                    </button>
                   )}
                 </article>
               );
@@ -168,32 +152,40 @@ const Questions = () => (
   </div>
 );
 
-const Videos = ({ selected, onSelect }) => {
-  const tab = VIDEOS[selected];
-  return (
-    <>
-      <p className={styles.lead}>
-        Short silent demonstrations of six of the analysis pages, recorded with the 2023 interface: the buttons look
-        different now, the steps are the same.
-      </p>
-      <div className={styles.tabs} role="tablist" aria-label="Demo videos">
-        {VIDEOS.map((item, index) => (
-          <button
-            key={item.label}
-            type="button"
-            role="tab"
-            aria-selected={index === selected}
-            className={`${styles.tab} ${index === selected ? styles.tabActive : ""}`}
-            onClick={() => onSelect(index)}
-          >
-            {item.label}
+// Tours that open a page and point at its controls in the order of the work
+const TOURS = Object.entries(MODULE_TOURS).filter(([, tour]) => tour.listed !== false);
+
+const Tours = () => (
+  <>
+    <p className={styles.lead}>
+      A guided tour opens the page and points at its controls one after the other: what to choose, what to enter, what
+      the button does and how to read the result. Nothing is run or changed; leave a tour at any step with Esc. The same
+      tour starts from “Show me how” next to the title of each of these pages.
+    </p>
+    <ul className={styles.tourList}>
+      <li>
+        <div>
+          <strong>The site in one minute</strong>
+          <span>The menu, the gene search, and the steps every analysis page shares.</span>
+        </div>
+        <button type="button" className={styles.primaryButton} onClick={() => startTour()}>
+          Start
+        </button>
+      </li>
+      {TOURS.map(([route, tour]) => (
+        <li key={route} data-testid={`tour-${route.replace("/", "")}`}>
+          <div>
+            <strong>{tour.title}</strong>
+            <span>{tour.steps[0].text}</span>
+          </div>
+          <button type="button" className={styles.secondaryButton} onClick={() => startTour(route)}>
+            Start
           </button>
-        ))}
-      </div>
-      <VideoHelpPage key={tab.label} videoFile={tab.video} />
-    </>
-  );
-};
+        </li>
+      ))}
+    </ul>
+  </>
+);
 
 const Api = () => {
   const base = SERVER_ADDRESS;
@@ -285,10 +277,10 @@ const AboutPage = () => {
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
 
-  // ?demo=Heatmap (the "Watch a demo" links) opens the videos at that one
+  // Links of earlier releases (?demo=Heatmap, ?section=videos) open the tours
   const demo = String(params.get("demo") || "").toLowerCase();
-  const found = VIDEOS.findIndex((item) => item.label.toLowerCase() === demo);
-  const asked = params.get("section") || (demo === "api" ? "api" : demo ? "videos" : "guide");
+  const wanted = params.get("section") || (demo === "api" ? "api" : demo ? "tours" : "guide");
+  const asked = wanted === "videos" ? "tours" : wanted;
   const section = SECTIONS.some((item) => item.id === asked) ? asked : "guide";
 
   const open = (id) => {
@@ -296,12 +288,6 @@ const AboutPage = () => {
     if (id !== "guide") next.set("section", id);
     setParams(next, { replace: true });
   };
-  const selectVideo = (index) => {
-    const next = new URLSearchParams();
-    next.set("demo", VIDEOS[index].label);
-    setParams(next, { replace: true });
-  };
-
   // A link to one entry (#case-..., #guide-...) opens at that entry
   useEffect(() => {
     if (!hash) return;
@@ -331,7 +317,7 @@ const AboutPage = () => {
           {section === "guide" && <Guide />}
           {section === "examples" && <Examples />}
           {section === "questions" && <Questions />}
-          {section === "videos" && <Videos selected={found >= 0 ? found : 0} onSelect={selectVideo} />}
+          {section === "tours" && <Tours />}
           {section === "api" && <Api />}
           {section === "updates" && <Updates />}
           {section === "contact" && <Contact />}

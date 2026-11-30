@@ -6,7 +6,7 @@ import { safeJsonParse } from "../../utils/jsonUtils";
 import { HeatMap } from "../../components/heat-map/index";
 import styles from "./correlation-page.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import { DemoLink, EmptyState, ModuleIntro, Notice } from "../../components/ui";
+import { EmptyState, ModuleIntro, Notice } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { LoadingPage } from "../../components/loading-page";
 import { failedDatasets, resultNotes, significantLabels } from "./trim";
@@ -296,7 +296,6 @@ const CorrelationPage = ({
       ) : (
         <Notice kind="info">
           Add at least two genes to the list in the sidebar, tick a dataset and press "Run correlation".{" "}
-          <DemoLink topic="Correlation" />
         </Notice>
       )}
         </>

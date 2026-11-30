@@ -3,7 +3,7 @@ import { connect } from 'react-redux';
 import { PathFinder } from '../../components/pathfinder';
 import { ModulePathNames } from '../../store/results/enums';
 import styles from './pathfinder-page.module.scss';
-import { DemoLink, ModuleIntro, Notice } from '../../components/ui';
+import { ModuleIntro, Notice } from '../../components/ui';
 import { MODULE_INTROS } from '../../components/ui/intros';
 import { LoadingPage } from '../../components/loading-page';
 
@@ -23,7 +23,7 @@ const PathFinderPage = ({ pathfinderResults, calcResults }) => {
       ) : (
         <Notice kind="info">
           Tick a dataset in the sidebar, put the genes you expect to go down in the first list (the genes you expect
-          to go up, if any, in the second) and press "Find paths". <DemoLink topic="Path Explorer" />
+          to go up, if any, in the second) and press "Find paths".
         </Notice>
       )}
     </div>

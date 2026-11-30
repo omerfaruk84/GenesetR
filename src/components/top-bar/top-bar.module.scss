@@ -187,7 +187,14 @@
   }
 }
 
-@media (max-width: 1100px) {
+// Eight entries and the buttons on the right need about 1330 px at full size
+@media (max-width: 1400px) {
+  .groupButton {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 1200px) {
   .groups {
     display: none;
   }

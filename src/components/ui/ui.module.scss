@@ -306,9 +306,27 @@
   }
 }
 
-.demoLink {
+.introHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+// "Show me how": starts the guided tour of the page
+.tourLink {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--gs-link);
+  font: inherit;
+  font-size: var(--gs-fs-base);
   white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 /* ---- plain table ---- */

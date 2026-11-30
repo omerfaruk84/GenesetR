@@ -26,7 +26,7 @@ import {
 } from "echarts/renderers";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { LoadingPage } from "../../components/loading-page";
-import { DemoLink, ModuleIntro, Notice, Panel } from "../../components/ui";
+import { ModuleIntro, Notice, Panel } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { exportToolbox, useChartTheme } from "../../utils/chartTheme";
 import { RUN_LABELS } from "../../components/side-bar/runLabels";
@@ -325,7 +325,6 @@ const DimReductionPage = ({
       {!graphdata && currentMethod !== "precomputed" && (
         <Notice kind="info">
           Choose a method in the sidebar, enter at least 10 genes and press <strong>"{drButtonLabel}"</strong>.{" "}
-          <DemoLink topic="Dimensionality reduction" />
         </Notice>
       )}
 

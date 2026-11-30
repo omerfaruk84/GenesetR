@@ -3,7 +3,7 @@ import { connect } from 'react-redux';
 import { GeneSignature } from '../../components/genesignature/genesignature';
 import styles from './gene-signature-page.module.scss';
 import { ModulePathNames } from '../../store/results/enums';
-import { DemoLink, ModuleIntro, Notice } from '../../components/ui';
+import { ModuleIntro, Notice } from '../../components/ui';
 import { MODULE_INTROS } from '../../components/ui/intros';
 import { LoadingPage } from '../../components/loading-page';
 import { normalizeGeneSignatureFormula } from '../../store/results';
@@ -87,7 +87,7 @@ const GeneSignaturePage = ({
         ) : (
           <Notice kind="info">
             Write a signature in the sidebar (for example <code>HSPA5+DDIT3-TUBB</code>) or load the example, tick a
-            dataset and press "Score signature". <DemoLink topic="Gene signature" />
+            dataset and press "Score signature".
           </Notice>
         )}
       </>

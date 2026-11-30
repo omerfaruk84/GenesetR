@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { FaGithub } from "react-icons/fa";
 import { ROUTES } from "../../common/routes";
-import { APP_VERSION, CITATION, CONTACT_EMAIL, GITHUB_ISSUES_URL, GITHUB_URL } from "../../utils/appInfo";
+import { APP_VERSION, CITATION, CONTACT_EMAIL, GITHUB_ISSUES_URL, GITHUB_URL, SITE_URL } from "../../utils/appInfo";
 import styles from "./site-footer.module.scss";
 
 /**
@@ -13,13 +13,20 @@ import styles from "./site-footer.module.scss";
 const SiteFooter = () => (
   <footer className={styles.footer} data-testid="site-footer">
     <div className={styles.cite} id="refer">
-      <div className={styles.title}>To acknowledge GeneSetR, please cite</div>
-      <a href={CITATION.url} id="citation-link" target="_blank" rel="noreferrer">
-        {CITATION.authors} <i>{CITATION.title}</i>. {CITATION.journal}, doi:{CITATION.doi}
-      </a>
+      <div className={styles.title}>{CITATION ? "To acknowledge GeneSetR, please cite" : "If you use GeneSetR"}</div>
+      {CITATION ? (
+        <a href={CITATION.url} id="citation-link" target="_blank" rel="noreferrer">
+          {CITATION.authors} <i>{CITATION.title}</i>. {CITATION.journal}, doi:{CITATION.doi}
+        </a>
+      ) : (
+        <span>
+          Name GeneSetR v{APP_VERSION} with its address, {SITE_URL.replace("https://", "")}. A paper on this version
+          is in preparation.
+        </span>
+      )}
       <div className={styles.note}>
-        and the papers of the datasets you used; each is listed with its licence on the{" "}
-        <Link to={ROUTES.DATASETS}>Datasets</Link> page.
+        {CITATION ? "and the papers" : "Please also cite the papers"} of the datasets you used; each is listed with its
+        licence on the <Link to={ROUTES.DATASETS}>Datasets</Link> page.
       </div>
     </div>
 

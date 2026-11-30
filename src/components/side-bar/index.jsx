@@ -230,6 +230,7 @@ const SideBar = ({
         <Spacer />
         <div
           id="scrollableDiv"
+          data-tour="settings"
           style={{
             height: "calc(100vh - 165px)",
             overflowY: "auto",

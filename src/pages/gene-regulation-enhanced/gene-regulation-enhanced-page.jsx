@@ -5,7 +5,7 @@ import { ButtonGroup } from "@oliasoft-open-source/react-ui-library";
 import { FaChartBar, FaTable } from "react-icons/fa";
 import styles from "../gene-regulation/gene-regulation-page.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import { DemoLink, ModuleIntro, Notice, Toolbar, uiStyles } from "../../components/ui";
+import { ModuleIntro, Notice, Toolbar, uiStyles } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { ROUTES } from "../../common/routes";
 import { LoadingPage } from "../../components/loading-page";
@@ -148,7 +148,7 @@ const GeneRegulationEnhancedPage = ({ mode = "multi", rawResult, isRunning, prog
               </Notice>
             )}
             <Notice kind="info">
-              {currentMode.hint} <DemoLink topic="Gene regulation" />
+              {currentMode.hint}
             </Notice>
           </>
         )}

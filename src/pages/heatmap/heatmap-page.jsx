@@ -4,7 +4,7 @@ import { HeatMap } from "../../components/heat-map/index";
 import { LoadingPage } from "../../components/loading-page";
 import styles from "./heatmap-page.module.scss";
 import { ModulePathNames } from "../../store/results/enums";
-import { DemoLink, ModuleIntro, Notice } from "../../components/ui";
+import { ModuleIntro, Notice } from "../../components/ui";
 import { MODULE_INTROS } from "../../components/ui/intros";
 import { safeJsonParse } from "../../utils/jsonUtils";
 import { resultNotes } from "../correlation/trim";
@@ -46,7 +46,7 @@ const HeatMapPage = ({ heatmapResults, calcResults }) => {
       ) : (
         <Notice kind="info">
           Enter at least two perturbations (and, if you like, the genes to show) in the sidebar and press "Draw
-          heatmap". <DemoLink topic="Heatmap" />
+          heatmap".
         </Notice>
       )}
     </div>

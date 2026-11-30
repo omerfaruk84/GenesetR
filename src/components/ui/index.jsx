@@ -5,7 +5,8 @@ import {
   FaExclamationTriangle,
   FaInfoCircle,
 } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { hasTour, startTour } from "../tour";
 import styles from "./ui.module.scss";
 import { divergingStyle } from "../../utils/palette";
 import { usePalette, useTheme } from "../../utils/theme";
@@ -158,8 +159,11 @@ export const ModuleIntro = ({ title, description, features = [], expanded, onCha
   const { hasResult, running, previewKey } = usePageResult();
   const compact = hasResult && !running;
   return (
-    <header className={cx(styles.intro, compact && styles.introCompact)} data-compact={compact || undefined}>
-      <h1 className={styles.introTitle}>{title}</h1>
+    <header className={cx(styles.intro, compact && styles.introCompact)} data-compact={compact || undefined} data-tour="intro">
+      <div className={styles.introHead}>
+        <h1 className={styles.introTitle}>{title}</h1>
+        <TourLink />
+      </div>
       {lead && !compact && <p className={styles.introLead}>{lead}</p>}
       {(hasMore || (compact && lead)) && (
         <details className={styles.introMore}>
@@ -246,12 +250,19 @@ export const DivergingValue = ({ value, limit, as: Tag = "span", className, styl
   );
 };
 
-/** Link to the demonstration video of a module on the Help page. */
-export const DemoLink = ({ topic, children = "Watch a demo" }) => (
-  <Link className={styles.demoLink} to={`/about?demo=${encodeURIComponent(topic)}`}>
-    {children}
-  </Link>
-);
+/**
+ * Starts the guided tour of the module page on screen (steps in
+ * components/tour/tours.js). Renders nothing on a page without a tour.
+ */
+export const TourLink = ({ children = "Show me how" }) => {
+  const { pathname } = useLocation();
+  if (!hasTour(pathname)) return null;
+  return (
+    <button type="button" className={styles.tourLink} data-testid="tour-link" onClick={() => startTour(pathname)}>
+      {children}
+    </button>
+  );
+};
 
 /** Small rounded label. tone: "default" | "accent" | "up" | "down"; `label` is a muted prefix. */
 export const Badge = ({ tone = "default", label, title, children }) => (

@@ -114,7 +114,7 @@ const SideBarLayout = () => (
     <Spacer />
     <div className={styles.flexContainer}>
       <SideBar />
-      <div className={styles.routeContent}>
+      <div className={styles.routeContent} data-tour="result">
         <RunError />
         <ResultBadges />
         <ModuleArea />
