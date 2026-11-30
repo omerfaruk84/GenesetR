@@ -47,7 +47,7 @@ export const effectNoun = (dataset) => (isGainDataset(dataset) ? "overexpression
 export const effectParticiple = (dataset) => (isGainDataset(dataset) ? "overexpressed" : "knocked down");
 
 /** Label of the effect in tooltips: "Overexpression" / "Knockdown" */
-export const effectLabel = (dataset) => (isGainDataset(dataset) ? "Overexpression" : "Knockdown");
+export const effectLabel = (dataset) => (isGainDataset(dataset) ? "Overexpression" : "Knock-down");
 
 // Registry fields that travel with the selected dataset (`core.cellLine`).
 // Note: `cellLine` here is the registry's cell-line name of the dataset.

@@ -4,10 +4,9 @@
  */
 import { SERVER_ADDRESS } from "../store/api/config";
 
-export const APP_VERSION = "2.0.0";
-export const SITE_URL = "https://genesetr.uio.no";
-export const GENESETR_CITATION =
-  "Kuzu OF, Saatcioglu F. GeneSetR: A web server for gene set analysis based on genome-wide Perturb-Seq data. bioRxiv 2023. doi:10.1101/2023.09.18.558211";
+import { APP_VERSION, GENESETR_CITATION, SITE_URL } from "./appInfo";
+
+export { APP_VERSION, GENESETR_CITATION, SITE_URL };
 
 // In development the page talks to a local server; snippets should still
 // point at an address other people can reach.

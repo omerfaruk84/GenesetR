@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /r
+Sitemap: https://genesetr.uio.no/sitemap.xml

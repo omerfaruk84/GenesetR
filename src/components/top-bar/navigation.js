@@ -20,7 +20,7 @@ export const NAV_GROUPS = [
       { name: "Gene page", to: ROUTES.GENE, about: "Everything about one gene across all datasets" },
       // "Ask GeneSetR" (ROUTES.ASK) is left out of the navigation while the assistant is switched off;
       // to offer it again, add: { name: "Ask GeneSetR", to: ROUTES.ASK, about: "Ask in plain words what a gene does or what controls it; an AI model answers from the tables and lists what it read" },
-      { name: "Explore a drug", to: ROUTES.DRUG, about: "One drug in 47 cell lines: response by dose, genes it changes, similar drugs and knock-downs" },
+      { name: "Explore a drug", to: ROUTES.DRUG, about: "One drug across cancer cell lines: response by dose, genes it changes, similar drugs and knock-downs" },
       { name: TabNames.GENE_REGULATION, to: ROUTES.GENE_REGULATION, also: [ROUTES.GENE_REGULATION_ENHANCED], about: "Network of the regulators and targets of a gene, in one dataset or several combined" },
       { name: TabNames.EXPRESSIONANALYZER, to: ROUTES.EXPRESSIONANALYZER, about: "What changes a gene's expression, and what it changes" },
       { name: TabNames.CELL_CYCLE, to: ROUTES.CELL_CYCLE, about: "Which perturbations push cells into G1, S or G2/M, in every dataset" },
@@ -83,5 +83,6 @@ export const NAV_GROUPS = [
 /** Plain links shown next to the groups. */
 export const NAV_LINKS = [
   { name: TabNames.DATASETS, to: ROUTES.DATASETS },
+  { name: "Methods", to: ROUTES.METHODS },
   { name: TabNames.ABOUT, to: ROUTES.ABOUTUS },
 ];

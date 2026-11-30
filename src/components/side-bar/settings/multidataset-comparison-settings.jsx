@@ -90,7 +90,8 @@ const MultiDatasetComparisonSettings = ({
         if (!multidatasetComparisonSettings.selectedGene && geneOptionsArray.length > 0) {
           multidatasetComparisonSettingsChanged({
             settingName: MultiDatasetComparisonSettingsTypes.SELECTED_GENE,
-            newValue: geneOptionsArray[0].value,
+            // a well-known gene with clear effects, not the first of the alphabet
+            newValue: (geneOptionsArray.find((option) => option.value === "ATF4") || geneOptionsArray[0]).value,
           });
         }
       } catch (error) {
@@ -106,7 +107,7 @@ const MultiDatasetComparisonSettings = ({
 
   return (
     <>
-      <Field label="Gene Selection" labelLeft labelWidth="130px" helpText="A gene to compare across the whole-genome screens (merged datasets such as intersect and Union are left out, so no screen counts twice)">
+      <Field label="Gene" labelLeft labelWidth="130px" helpText="A gene to compare across the whole-genome screens (merged datasets such as intersect and Union are left out, so no screen counts twice)">
         <Select
           value={multidatasetComparisonSettings?.selectedGene}
           isSearchable
@@ -149,7 +150,7 @@ const MultiDatasetComparisonSettings = ({
         </div>
       </Field>
 
-      <Field label="Correlation Type" labelLeft labelWidth="130px" helpText="Pearson measures a linear relationship and is sensitive to outliers; Spearman works on ranks.">
+      <Field label="Correlation" labelLeft labelWidth="130px" helpText="Pearson measures a linear relationship and is sensitive to outliers; Spearman works on ranks.">
         <Select
           value={multidatasetComparisonSettings?.corrType}
           placeholder="Select correlation type..."
@@ -163,7 +164,7 @@ const MultiDatasetComparisonSettings = ({
         />
       </Field>
 
-      <Field label="Target Gene List" labelLeft labelWidth="130px" helpText={`Optional: restricts the correlations to these genes (perturbation correlation: profiles over these genes; expression correlation: responses to the knock-downs of these genes). With fewer than ${MIN_TARGET_GENES} genes found the list is ignored and the precomputed genome-wide correlations are used. Upstream and downstream effects are not affected.`}>
+      <Field label="Target gene list" labelLeft labelWidth="130px" helpText={`Optional: restricts the correlations to these genes (perturbation correlation: profiles over these genes; expression correlation: responses to the knock-downs of these genes). With fewer than ${MIN_TARGET_GENES} genes found the list is ignored and the precomputed genome-wide correlations are used. Upstream and downstream effects are not affected.`}>
         <TextArea
           value={multidatasetComparisonSettings?.targetList}
           placeholder={`At least ${MIN_TARGET_GENES} genes, one per line`}

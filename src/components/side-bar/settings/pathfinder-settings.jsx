@@ -70,7 +70,7 @@ const PathFinderSettings = ({
 
       <Field helpText="Hides intermediate genes whose knock-down changes a large part of the transcriptome, or that respond to most knock-downs, in this dataset (top 5 %). Genes of your lists are never hidden.">
         <Toggle
-          label="Hide nonspecific intermediates"
+          label="Hide broad-effect intermediates"
           onChange={({ target: { checked } }) => change('hideNonspecific')(checked)}
           checked={!!pathfinderSettings?.hideNonspecific}
         />

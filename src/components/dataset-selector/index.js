@@ -877,7 +877,7 @@ const DatasetSelector = forwardRef(
             <span>Dataset Selection</span>
             <span
               className={styles.helpDot}
-              title="Select a dataset to analyze. Expand a dataset to see its tables (doses and cell lines of a drug collection) or previous DR results for chaining (e.g. run UMAP on PCA result)."
+              title="Select a dataset to analyse. Expand a dataset to see its tables (doses and cell lines of a drug collection) or previous DR results for chaining (e.g. run UMAP on PCA result)."
             >
               ?
             </span>

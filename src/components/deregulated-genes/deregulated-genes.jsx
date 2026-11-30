@@ -1,6 +1,6 @@
 import { TableExportButtons } from "../export-buttons";
-import React, { useState, useEffect, useMemo } from 'react';
-import { Tabs, Tab, Dialog, DialogTitle, DialogContent } from '@mui/material';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Dialog, DialogTitle, DialogContent } from '@mui/material';
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { MAX_GENES_IN_ADDRESS, tfRegulatorsPath } from "../../utils/regulators";
@@ -27,7 +27,7 @@ import { mrtLook, numericColumn } from "../../utils/tableStyle";
 import { rgba } from "../../utils/chartStyle";
 import { joinKey } from "../../utils/datasetJoin";
 import { directionGroupName, directionTone } from "./directions";
-import { EmptyState, Notice, Panel, ToolbarButton, uiStyles } from "../ui";
+import { EmptyState, Notice, Panel, PillTabs, ToolbarButton, uiStyles } from "../ui";
 
 const formatZ = (value) =>
   typeof value === "number" && Number.isFinite(value) ? value.toFixed(3) : "";
@@ -44,6 +44,11 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
   const chart = useChartTheme();
   const deregulatedSettings = useSelector((state) => state.settings?.deregulatedGenes);
   const datasetList = useSelector((state) => state.settings?.core?.datasetList);
+  // the name of a dataset as the catalog shows it, not its id
+  const nameOf = useCallback(
+    (id) => (datasetList || []).find((d) => String(d?.id).toLowerCase() === String(id).toLowerCase())?.name || id,
+    [datasetList]
+  );
   const [activeTab, setActiveTab] = useState("table");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailData, setDetailData] = useState({ gene: null, entries: [] });
@@ -56,7 +61,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     "Direction: Effects of these perturbations = how the perturbations change each gene; Perturbations that change these genes = whether a perturbation raises or lowers the listed genes.",
     "Avg Z-Score: average over all appearances. Rows are ordered by count, then by the mean |z|.",
     multiDatasetData
-      ? `Select 'Multi' in the dataset picker to see genes common across datasets. Rows are joined on the current gene symbol (renamed genes and guide suffixes merge). 'Avg z (scaled)' averages each dataset's mean z after putting it on the scale of ${multiDatasetData?.metadata?.z_scale_reference || "the reference dataset"} (registry zScale); the direction is up or down only when every dataset agrees, otherwise mixed.`
+      ? `Select 'All datasets together' in the dataset picker to see genes common across datasets. Rows are joined on the current gene symbol (renamed genes and guide suffixes merge). 'Avg z (scaled)' averages each dataset's mean z after putting it on the scale of ${multiDatasetData?.metadata?.z_scale_reference || "the reference dataset"} ; the direction is up or down only when every dataset agrees, otherwise mixed.`
       : null,
   ].filter(Boolean);
 
@@ -117,14 +122,14 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
     const lines = [];
     const missing = shownMeta?.missing_perturbations;
     if (Array.isArray(missing) && missing.length) {
-      lines.push(`Not found in ${shownMeta?.dataset || "this dataset"} and left out: ${missing.join(", ")}.`);
+      lines.push(`Not found in ${shownMeta?.dataset ? nameOf(shownMeta.dataset) : "this dataset"} and left out: ${missing.join(", ")}.`);
     }
     const errors = multiDatasetData?.metadata?.errors || data?.metadata?.errors;
     if (errors && typeof errors === "object") {
-      Object.entries(errors).forEach(([ds, message]) => lines.push(`${ds}: ${message}`));
+      Object.entries(errors).forEach(([ds, message]) => lines.push(`${nameOf(ds)}: ${message}`));
     }
     return lines;
-  }, [shownMeta, multiDatasetData, data]);
+  }, [shownMeta, multiDatasetData, data, nameOf]);
 
   // Broad-effect perturbations / genes of the datasets on screen (loaded only
   // while the filter is on). Rows are measured genes (effects of the
@@ -447,10 +452,13 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
       </details>
 
       <div className={styles.tabRow}>
-        <Tabs value={activeTab} onChange={(e, newValue) => setActiveTab(newValue)} sx={{ borderBottom: 0 }}>
-          <Tab value="table" label="Table" />
-          {showHeatmap && <Tab value="heatmap" label="Heatmap" />}
-        </Tabs>
+        <PillTabs
+          name="deregulated-view"
+          label="View"
+          value={activeTab}
+          options={[{ value: "table", label: "Table" }, ...(showHeatmap ? [{ value: "heatmap", label: "Heatmap" }] : [])]}
+          onChange={(event) => setActiveTab(event.target.value)}
+        />
         {(activeTab === "table" || activeTab === "heatmap") && (
           <div className={styles.datasetSelector}>
             <label htmlFor="datasetSelect" title='Choose the dataset to show; select "Multi" for genes common to all datasets'>
@@ -461,13 +469,13 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
               value={tableDataset || ""}
               onChange={(e) => setTableDataset(e.target.value)}
             >
-              {multiDatasetData?.datasets && <option value="MULTI">Multi</option>}
+              {multiDatasetData?.datasets && <option value="MULTI">All datasets together</option>}
               {multiDatasetData?.datasets
                 ? Object.keys(multiDatasetData.datasets).map((ds) => (
-                    <option key={ds} value={ds}>{ds}</option>
+                    <option key={ds} value={ds}>{nameOf(ds)}</option>
                   ))
                 : data?.metadata?.dataset
-                  ? <option value={data.metadata.dataset}>{data.metadata.dataset}</option>
+                  ? <option value={data.metadata.dataset}>{nameOf(data.metadata.dataset)}</option>
                   : null}
             </select>
           </div>
@@ -531,7 +539,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
               </>
             ) : (
               <EmptyState
-                title="No results available"
+                title="No gene passes the settings"
                 hint={
                   sourceResults && sourceResults.length > 0
                     ? "Every row was hidden by the broad-effect filter (Advanced in the sidebar)."
@@ -564,7 +572,7 @@ const DeregulatedGenes = ({ data, multiDatasetData }) => {
               />
             ) : (
               <EmptyState
-                title="No heatmap data available"
+                title="Nothing to draw: no gene passes the settings"
                 hint="No gene passed the thresholds in this dataset."
               />
             )}

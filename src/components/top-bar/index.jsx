@@ -6,9 +6,9 @@ import { GeneSearch } from "../gene-search";
 import { ThemeToggle } from "../theme-toggle";
 import { WorkspacePanel } from "../workspace-panel";
 import { NAV_GROUPS, NAV_LINKS } from "./navigation";
+import { APP_VERSION } from "../../utils/appInfo";
 import styles from "./top-bar.module.scss";
 
-const APP_VERSION = "V2.0.0";
 
 // An item is current on its own route and on the further routes of its page
 const itemIsActive = (pathname, item) => [item.to, ...(item.also || [])].some((to) => isActiveTab(pathname, to));
@@ -89,7 +89,7 @@ const TopBar = () => {
     <header className={styles.topBar} ref={barRef}>
       <Link to={ROUTES.HOME} className={styles.brand} aria-label="GeneSetR start page">
         <img alt="GeneSetR" src={`${process.env.PUBLIC_URL}/images/logo.png`} className={styles.logo} />
-        <span className={styles.version}>{APP_VERSION}</span>
+        <span className={styles.version}>v{APP_VERSION}</span>
       </Link>
 
       <nav className={styles.groups} aria-label="Main" data-tour="nav">

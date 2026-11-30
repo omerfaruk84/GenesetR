@@ -249,7 +249,8 @@ test("exports of the table of pairs, of both gene lists and of the plots", async
       else if (over) run.to = x;
       else run = null;
     }
-    expect(icons, testId).toHaveLength(2);
+    // PNG, SVG and PDF
+    expect(icons, testId).toHaveLength(3);
     const [pngIcon, svgIcon] = icons.map((icon) => (icon.from + icon.to) / 2);
     const png = await downloadFrom(page, { click: () => page.mouse.click(pngIcon, box.y + 12) });
     expect(png.suggestedFilename(), testId).toMatch(new RegExp(`^${name}.*\\.png$`));
@@ -307,7 +308,7 @@ test("gene page: the pairs of a gene, linked to the page", async ({ page }) => {
 
   // a gene that is in no dataset with pairs has no block
   await page.goto("/gene?symbol=ATF4");
-  await expect(page.getByRole("heading", { name: "Across datasets" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per dataset" })).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByTestId("gene-interactions")).toHaveCount(0);
   expect(await errors()).toEqual([]);

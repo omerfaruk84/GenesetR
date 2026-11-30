@@ -10,7 +10,7 @@
 .explainer {
   margin-bottom: 12px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   color: var(--gs-text);
   line-height: 1.5;
@@ -19,7 +19,7 @@
     margin: 0;
     padding: 10px 14px 12px 32px;
     border-top: 1px solid var(--gs-border);
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
   }
 
   li {
@@ -30,11 +30,11 @@
 
 .explainerTitle {
   padding: 9px 14px;
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
   cursor: pointer;
 
   &:hover {
@@ -59,7 +59,7 @@
 
 .datasetBadge {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
 
   strong {
@@ -72,18 +72,18 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
 
   select {
     height: 30px;
     padding: 0 8px;
     border: 1px solid var(--gs-border-strong);
-    border-radius: 6px;
+    border-radius: var(--gs-radius);
     background: var(--gs-surface);
     color: var(--gs-text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
   }
 }
 
@@ -95,8 +95,8 @@
 .directionDown {
   display: inline-block;
   padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--gs-radius-pill);
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   white-space: nowrap;
 }

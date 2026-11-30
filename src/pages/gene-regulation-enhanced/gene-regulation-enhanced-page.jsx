@@ -43,7 +43,7 @@ const FEATURES = [
   "Correlated perturbations: perturbations whose genome-wide profile resembles (or mirrors) the gene's",
   "Links among neighbours, kept when their sign agrees with the path through the gene",
   "Several datasets: every effect is the weighted mean (or the median) over the datasets that measured it; a value missing in a dataset is left out, not counted as zero",
-  "Display filters that apply at once: link types, nonspecific genes, minimum number of neighbours",
+  "Display filters that apply at once: link types, broad-effect genes, minimum number of neighbours",
   "Link table and network export (CSV, Excel, GraphML, Cytoscape)",
 ];
 

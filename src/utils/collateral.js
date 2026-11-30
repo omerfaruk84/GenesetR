@@ -9,10 +9,10 @@
 
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** "ATP6AP1 falls to z = -10.7 (2 data sets); its own knock-down looks the same (score 18.6)". */
+/** "ATP6AP1 falls to z = -10.7 (2 datasets); its own knock-down looks the same (score 18.6)". */
 export const suspectText = (suspect) => {
   if (!suspect) return "";
-  const fall = `${suspect.gene} falls to z = ${Number(suspect.minZ).toFixed(1)} (${count((suspect.datasets || []).length, "data set")})`;
+  const fall = `${suspect.gene} falls to z = ${Number(suspect.minZ).toFixed(1)} (${count((suspect.datasets || []).length, "dataset")})`;
   if (suspect.kind === "neighbour") {
     const where = suspect.distance == null ? "within 5 kb" : `${Number(suspect.distance).toLocaleString("en-US")} bp away`;
     return `${fall}; its promoter lies ${where}`;

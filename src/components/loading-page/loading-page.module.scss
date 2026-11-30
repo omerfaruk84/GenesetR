@@ -19,7 +19,7 @@
 .card {
   --accent: var(--gs-accent);
   width: min(640px, 92vw);
-  border-radius: 12px;
+  border-radius: var(--gs-radius-lg);
   padding: 20px 22px 18px;
   background: var(--gs-surface);
   box-shadow: var(--gs-shadow-pop);
@@ -37,7 +37,7 @@
 .ring {
   width: 74px;
   height: 74px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--gs-accent-soft) 0);
   position: relative;
   flex: 0 0 auto;
@@ -57,7 +57,7 @@
 .ringInner {
   position: absolute;
   inset: 8px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-surface);
   display: flex;
   align-items: center;
@@ -89,7 +89,7 @@
   align-items: center;
   justify-content: center;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--gs-info);
@@ -108,7 +108,7 @@
 
 .barTrack {
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-hover);
   overflow: hidden;
 }
@@ -116,14 +116,14 @@
 .barFill {
   height: 100%;
   width: calc(var(--p) * 1%);
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--accent);
   transition: width 220ms ease;
 }
 
 .barIndeterminate {
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-hover);
   overflow: hidden;
   position: relative;
@@ -173,9 +173,9 @@
   color: var(--gs-text);
   font-family: inherit;
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   padding: 7px 18px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 
@@ -202,7 +202,7 @@
 .dots span {
   width: 6px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-faint);
   animation: dotPulse 900ms ease-in-out infinite;
 }
@@ -226,7 +226,7 @@
 .skeletonLine,
 .skeletonLineShort {
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: linear-gradient(90deg, var(--gs-surface-alt), var(--gs-hover), var(--gs-surface-alt));
   background-size: 220% 100%;
   animation: skeleton 1200ms ease-in-out infinite;

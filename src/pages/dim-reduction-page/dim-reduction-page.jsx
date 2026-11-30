@@ -274,6 +274,9 @@ const DimReductionPage = ({
       <div className={styles.submainView}>
         {pcaResults ? (
           <>
+            {/* the map first: it is what the page is opened for */}
+            {withSource(pcaResults)}
+
             <Panel
               title="Variance explained"
               subtitle={`${pcaResults.ratio?.length ?? 0} principal components`}
@@ -290,8 +293,6 @@ const DimReductionPage = ({
                 />
               </div>
             </Panel>
-
-            {withSource(pcaResults)}
           </>
         ) : (
           <Panel title="About PCA" bodyClassName={styles.about}>

@@ -19,7 +19,7 @@
 // Text that explains a method before the first run
 .about {
   max-width: 1100px;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   line-height: 1.6;
   color: var(--gs-text);
 
@@ -41,13 +41,13 @@
   height: auto;
   margin: 0 0 10px 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   // the illustration has a white background
   background: #fff;
 }
 
 .resultSource {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
   margin: 0 0 6px;
 }

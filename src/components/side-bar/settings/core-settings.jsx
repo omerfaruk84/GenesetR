@@ -176,7 +176,7 @@ const CoreSettings = ({
           <Button
             colored="success"
             width="100%"
-            label="ADD DR RESULTS TO DATASETS"
+            label="Add the map to my datasets"
             onClick={() => {
               const drMethod = coreSettings?.currentModule?.toUpperCase() || "DR";
               // The task name already starts with the method ("UMAP: 2")
@@ -265,7 +265,7 @@ const CoreSettings = ({
         style={{ display: showgraphTypeOptions === true ? "block" : "none" }}
       >
         <Field
-          label="Graph Type"
+          label="Graph type"
           labelLeft
           labelWidth="80px"
           helpText="Style of scatter graph."

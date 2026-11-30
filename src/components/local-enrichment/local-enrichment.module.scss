@@ -4,7 +4,7 @@
   @include page.button;
   height: 28px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .block {
@@ -24,19 +24,19 @@
 .chip {
   @include page.chip;
   padding: 2px 9px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .chipActive {
   @include page.chip;
   @include page.chip-active;
   padding: 2px 9px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .muted {
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -51,7 +51,7 @@
   th,
   td {
     padding: 4px 6px;
-    font-size: 12.5px;
+    font-size: var(--gs-fs-base);
   }
 }
 
@@ -94,7 +94,7 @@
 
 .fieldLabel {
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   white-space: nowrap;
 }
 
@@ -103,11 +103,11 @@
   max-width: 100%;
   padding: 0 8px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .chips {
@@ -121,7 +121,7 @@
   align-items: center;
   gap: 6px;
   color: var(--gs-text);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   cursor: pointer;
 
   input {
@@ -140,16 +140,16 @@
 .summary {
   margin: 0 0 8px;
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
 .empty {
   padding: 16px 12px;
   border: 1px dashed var(--gs-border-strong);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   text-align: center;
 }
 
@@ -167,11 +167,11 @@
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 
   &:focus-visible {
     outline: 2px solid var(--gs-focus);

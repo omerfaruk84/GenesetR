@@ -15,13 +15,13 @@
   margin-top: 10px;
   padding: 12px 14px 14px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
 .question {
   margin: 10px 0 10px;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   font-weight: 600;
   color: var(--gs-text);
   min-height: 20px;
@@ -36,25 +36,25 @@
   height: 460px;
   margin-bottom: 8px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-bg);
 }
 
 // ---- cell-cycle panel ----
 
 .cellCycleHeaderControlLabel {
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   color: var(--gs-muted);
 }
 
 .cellCycleStatus {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
 }
 
 .cellCycleStatusError {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-danger);
 }
 
@@ -68,12 +68,12 @@
 .cellCycleStatCard {
   padding: 9px 12px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface-alt);
 }
 
 .cellCycleStatLabel {
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -82,7 +82,7 @@
 
 .cellCycleStatValue {
   margin-top: 3px;
-  font-size: 18px;
+  font-size: var(--gs-fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--gs-text);
@@ -98,7 +98,7 @@
 .cellCycleChartWide {
   padding: 4px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-bg);
 }
 

@@ -1,11 +1,12 @@
-// Start page: what GeneSetR is, the gene search, and one card per question
-// (the same groups as the top navigation).
+// Start page: what GeneSetR is, the gene search, the size of the collection,
+// finished results to open, one card per question (the groups of the top
+// navigation) and worked examples.
 
 .page {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 36px 20px 48px;
+  padding: 32px 20px 40px;
   color: var(--gs-text);
 }
 
@@ -13,7 +14,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 30px;
+  margin-bottom: 28px;
   text-align: center;
 
   h1 {
@@ -21,14 +22,15 @@
     font-size: 34px;
     font-weight: 700;
     letter-spacing: -0.01em;
+    line-height: 1.2;
     color: var(--gs-text);
   }
 }
 
 .lead {
-  max-width: 820px;
+  max-width: 760px;
   margin: 0 0 22px;
-  font-size: 16px;
+  font-size: var(--gs-fs-lg);
   line-height: 1.55;
   color: var(--gs-muted);
 }
@@ -46,12 +48,63 @@
   background: none;
   color: var(--gs-link);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   cursor: pointer;
 
   &:hover {
     text-decoration: underline;
   }
+}
+
+// The size of the collection, read from the API
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 26px 0 0;
+  padding: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 150px;
+  padding: 12px 18px;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--gs-accent);
+    box-shadow: var(--gs-shadow);
+  }
+
+  dt {
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: var(--gs-accent);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-base);
+  }
+}
+
+.sectionTitle {
+  margin: 34px 0 12px;
+  color: var(--gs-text);
+  font-size: var(--gs-fs-xl);
+  font-weight: 600;
+  text-align: left;
 }
 
 // The In silico screen, the feature the start page puts first
@@ -61,17 +114,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px 28px;
-  margin-bottom: 18px;
   padding: 20px 22px;
   border: 1px solid var(--gs-border);
   border-left: 4px solid var(--gs-accent);
-  border-radius: 10px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   text-align: left;
 
   h2 {
     margin: 2px 0 6px;
-    font-size: 21px;
+    font-size: var(--gs-fs-h2);
     color: var(--gs-text);
   }
 
@@ -79,7 +131,7 @@
     max-width: 680px;
     margin: 0 0 10px;
     color: var(--gs-muted);
-    font-size: 14px;
+    font-size: var(--gs-fs-md);
     line-height: 1.5;
   }
 }
@@ -89,9 +141,10 @@
   min-width: 0;
 }
 
-.featureKicker {
+.featureKicker,
+.caseKicker {
   color: var(--gs-accent);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -101,7 +154,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
 
   span {
     color: var(--gs-muted);
@@ -120,10 +173,10 @@
 .featureButton {
   flex: 0 0 auto;
   padding: 10px 20px;
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-accent);
   color: var(--gs-on-accent);
-  font-size: 15px;
+  font-size: var(--gs-fs-lead);
   font-weight: 600;
   text-decoration: none;
 
@@ -131,16 +184,71 @@
     background: var(--gs-accent-hover);
     color: var(--gs-on-accent);
   }
+}
 
-  &:focus-visible {
-    outline: 2px solid var(--gs-focus);
-    outline-offset: 2px;
+// Finished results: a screenshot of the page each card opens
+.showGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.showCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    border-color: var(--gs-accent);
+    box-shadow: var(--gs-shadow-pop);
+    transform: translateY(-2px);
   }
 }
 
+.showImage {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--gs-border);
+  background: var(--gs-surface-alt);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+  }
+}
+
+.showText {
+  padding: 12px 16px 14px;
+
+  h3 {
+    margin: 0 0 4px;
+    color: var(--gs-text);
+    font-size: var(--gs-fs-lead);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-base);
+    line-height: 1.45;
+  }
+}
+
+// One card per question; five groups fill one row on a wide screen
 .entryGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
 }
@@ -148,27 +256,22 @@
 .entryCard {
   padding: 16px 18px;
   border: 1px solid var(--gs-border);
-  border-radius: 10px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   text-align: left;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
-  &:hover {
-    border-color: var(--gs-border-strong);
-    box-shadow: var(--gs-shadow);
-  }
-
-  h2 {
+  h3 {
     margin: 0 0 2px;
-    font-size: 17px;
+    font-size: var(--gs-fs-lg);
     color: var(--gs-accent);
   }
 
   p {
+    min-height: 2.9em;
     margin: 0 0 10px;
     color: var(--gs-muted);
-    font-size: 13px;
-    font-style: italic;
+    font-size: var(--gs-fs-base);
+    line-height: 1.45;
   }
 
   ul {
@@ -178,12 +281,12 @@
   }
 
   li {
-    padding: 2.5px 0;
+    padding: 3px 0;
   }
 
   a {
     color: var(--gs-link);
-    font-size: 14px;
+    font-size: var(--gs-fs-md);
     text-decoration: none;
 
     &:hover {
@@ -192,99 +295,88 @@
   }
 }
 
-.footer {
+.caseGrid {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 18px 32px;
-  align-items: center;
-  margin-top: 40px;
-  padding-top: 24px;
-  border-top: 1px solid var(--gs-border);
-  font-size: 14px;
-
-  a {
-    color: var(--gs-link);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
-.footerTitle {
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gs-muted);
-}
-
-.footerNote {
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--gs-muted);
-}
-
-.cite {
-  line-height: 1.5;
-}
-
-.logos {
-  display: flex;
-  align-items: center;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 14px;
 }
 
-// The logos are drawn for a white page: they sit on a white tile in both themes
-.logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 52px;
-  padding: 6px 12px;
+.caseCard {
+  padding: 16px 18px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
-  background: #ffffff;
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
-  img {
-    display: block;
-    max-width: 190px;
-    max-height: 38px;
-    object-fit: contain;
+  &:hover {
+    border-color: var(--gs-accent);
+    box-shadow: var(--gs-shadow);
+  }
+
+  h3 {
+    margin: 4px 0 6px;
+    color: var(--gs-text);
+    font-size: var(--gs-fs-lead);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-base);
+    line-height: 1.45;
   }
 }
 
-.github {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
+.terms {
+  max-width: 820px;
+  margin: 30px 0 0;
   color: var(--gs-muted);
+  font-size: var(--gs-fs-base);
+  line-height: 1.5;
+  text-align: left;
 
-  > a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  a {
+    color: var(--gs-link);
+  }
+}
+
+@media (max-width: 1100px) {
+  .entryGrid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .showGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 700px) {
   .page {
-    padding-top: 20px;
+    padding-top: 16px;
   }
 
   .hero h1 {
-    font-size: 26px;
+    font-size: var(--gs-fs-h1);
   }
 
   .lead {
-    font-size: 14.5px;
+    font-size: var(--gs-fs-md);
   }
 
-  .footer {
+  .showGrid {
     grid-template-columns: 1fr;
+  }
+
+  .stat {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+
+  .entryCard p {
+    min-height: 0;
   }
 }

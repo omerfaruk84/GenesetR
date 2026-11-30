@@ -68,6 +68,12 @@ const SideBar = ({
   useEffect(() => {
     setOpen(!narrow);
   }, [narrow]);
+  // A page can ask for the settings ("Open the settings" on a small screen)
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("genesetr:open-settings", show);
+    return () => window.removeEventListener("genesetr:open-settings", show);
+  }, []);
   var isCalcRunning = false;
 
   // Drug datasets in use (the selected one and the ticked ones): their label

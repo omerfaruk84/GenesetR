@@ -304,8 +304,8 @@ const DrugPage = () => {
           <div className={styles.intro}>
             <h1>Explore a drug</h1>
             <p>
-              Everything the Tahoe-100M drug screen in GeneSetR says about one drug: how strongly each of 47 cancer
-              cell lines responds at three doses, which genes it changes, which drugs act like it, and which gene
+              Everything the Tahoe-100M drug screen in GeneSetR says about one drug: how strongly each cancer
+              cell line responds at three doses, which genes it changes, which drugs act like it, and which gene
               knock-downs give a similar or an opposite expression profile.
             </p>
             <div className={styles.examples}>
@@ -363,6 +363,16 @@ const DrugPage = () => {
                     PubChem <FaExternalLinkAlt size={10} aria-hidden="true" />
                   </a>
                 )}
+                {[
+                  ["ChEMBL", `https://www.ebi.ac.uk/chembl/g/#search_results/compounds/query=${encodeURIComponent(drug.name || drugId)}`],
+                  ["DrugBank", `https://go.drugbank.com/unearth/q?searcher=drugs&query=${encodeURIComponent(drug.name || drugId)}`],
+                  ["Clinical trials", `https://clinicaltrials.gov/search?intr=${encodeURIComponent(drug.name || drugId)}`],
+                  ["PubMed", `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(drug.name || drugId)}`],
+                ].map(([label, href]) => (
+                  <a key={label} className={styles.chip} href={href} target="_blank" rel="noopener noreferrer">
+                    {label} <FaExternalLinkAlt size={10} aria-hidden="true" />
+                  </a>
+                ))}
                 <span className={own.id} title="Id of the drug in the datasets">
                   {drug.id}
                 </span>
@@ -433,7 +443,7 @@ const DrugPage = () => {
                       if (path) navigate(path);
                     }}
                   >
-                    Deregulated Genes
+                    Deregulated genes
                   </button>
                 )}
               </div>

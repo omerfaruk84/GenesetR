@@ -8,25 +8,9 @@ import { copyText } from "../../utils/apiSnippets";
 import { sendGenesTo, sendTargetsFor, toGeneArray } from "../../utils/sendTo";
 import { saveGeneList } from "../../utils/workspace";
 import { isDrugList } from "../../utils/drugLabels";
+import { uiStyles } from "../ui";
 
 const notify = (type, content, details) => toast({ message: { type, icon: true, content, details }, autoClose: 2500 });
-
-const triggerStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  height: 28,
-  padding: "0 10px",
-  border: "1px solid var(--gs-border-strong)",
-  borderRadius: 6,
-  background: "var(--gs-surface)",
-  color: "var(--gs-text)",
-  fontFamily: "inherit",
-  fontSize: 12.5,
-  fontWeight: 500,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};
 
 /**
  * "Send to…" for any gene list: open it in another module, save it to the
@@ -95,8 +79,8 @@ const SendToMenu = ({ genes, datasetId, label = "Send to…", exclude = [], styl
     <>
       <button
         type="button"
-        className={className}
-        style={className ? style : { ...triggerStyle, ...style }}
+        className={className || `${uiStyles.button} ${uiStyles.small}`}
+        style={style}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         onClick={open}

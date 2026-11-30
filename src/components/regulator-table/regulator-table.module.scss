@@ -26,7 +26,7 @@
 
   .call {
     padding: 1px 6px;
-    font-size: 11.5px;
+    font-size: var(--gs-fs-sm);
   }
 }
 
@@ -48,14 +48,14 @@
 .muted,
 .empty {
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .value {
   display: inline-block;
   min-width: 52px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: var(--gs-radius-sm);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -73,7 +73,7 @@
 .secondaryLink {
   margin-left: 8px;
   color: var(--gs-muted);
-  font-size: 11.5px;
+  font-size: var(--gs-fs-sm);
   text-decoration: none;
 
   &:hover {
@@ -97,17 +97,17 @@
   display: inline-block;
   padding: 1px 8px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--gs-radius-pill);
+  font-size: var(--gs-fs-sm);
   white-space: nowrap;
 }
 
 .activator {
-  border-color: rgba(200, 55, 60, 0.6);
+  border-color: var(--gs-up);
 }
 
 .repressor {
-  border-color: rgba(45, 105, 190, 0.7);
+  border-color: var(--gs-down);
 }
 
 .conflicting {
@@ -131,7 +131,7 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   padding: 2px 0 2px 22px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .detailItem {

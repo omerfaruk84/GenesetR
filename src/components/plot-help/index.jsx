@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Popover } from "@mui/material";
 import { FaQuestionCircle } from "react-icons/fa";
+import { uiStyles } from "../ui";
 
 /** "How to read this plot" texts, by plot kind. */
 export const PLOT_HELP = {
@@ -69,22 +70,6 @@ export const PLOT_HELP = {
   },
 };
 
-const buttonStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  height: 28,
-  padding: "0 8px",
-  border: 0,
-  borderRadius: 4,
-  background: "none",
-  color: "var(--gs-link)",
-  fontFamily: "inherit",
-  fontSize: 12.5,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
 /** Small "How to read this" button with a popover. `kind` is a key of PLOT_HELP. */
 const PlotHelp = ({ kind, label = "How to read this" }) => {
   const [anchor, setAnchor] = useState(null);
@@ -92,7 +77,7 @@ const PlotHelp = ({ kind, label = "How to read this" }) => {
   if (!help) return null;
   return (
     <>
-      <button type="button" style={buttonStyle} aria-haspopup="dialog" onClick={(event) => setAnchor(event.currentTarget)}>
+      <button type="button" className={`${uiStyles.button} ${uiStyles.small} ${uiStyles.ghost}`} aria-haspopup="dialog" onClick={(event) => setAnchor(event.currentTarget)}>
         <FaQuestionCircle aria-hidden="true" /> {label}
       </button>
       <Popover

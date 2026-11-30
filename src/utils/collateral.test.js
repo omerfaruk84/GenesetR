@@ -14,9 +14,9 @@ const report = {
 };
 
 test("a suspect is described by how far it falls and why it is a suspect", () => {
-  expect(suspectText(report.suspects[0])).toBe("NDUFB9 falls to z = -40.4 (2 data sets); its promoter lies 38 bp away");
-  expect(suspectText(report.suspects[1])).toBe("ATP6AP1 falls to z = -10.7 (1 data set); its own knock-down looks the same (score 18.6)");
-  expect(suspectText(report.suspects[2])).toBe("G3 falls to z = -6.0 (2 data sets); its own knock-down looks the same");
+  expect(suspectText(report.suspects[0])).toBe("NDUFB9 falls to z = -40.4 (2 datasets); its promoter lies 38 bp away");
+  expect(suspectText(report.suspects[1])).toBe("ATP6AP1 falls to z = -10.7 (1 dataset); its own knock-down looks the same (score 18.6)");
+  expect(suspectText(report.suspects[2])).toBe("G3 falls to z = -6.0 (2 datasets); its own knock-down looks the same");
   expect(suspectText({ gene: "N", kind: "neighbour", minZ: -5, datasets: [] })).toContain("within 5 kb");
   expect(suspectText(null)).toBe("");
 });

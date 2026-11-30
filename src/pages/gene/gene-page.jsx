@@ -14,7 +14,8 @@ import { GeneDrugs } from "./gene-drugs";
 import { GeneInteractions } from "./gene-interactions";
 import { GeneRegulators } from "./gene-regulators";
 import styles from "./gene-page.module.scss";
-import { DivergingValue } from "../../components/ui";
+import { DivergingValue, SectionNav } from "../../components/ui";
+import { GeneOverview } from "./gene-overview";
 
 const EXAMPLES = ["ATF4", "MED12", "HSPA5", "TP53", "MYC", "EIF2AK4"];
 
@@ -252,8 +253,11 @@ const GenePage = () => {
                   )}
                 </p>
               )}
-              {info?.aliases?.length > 0 && (
-                <p className={styles.muted}>Also known as: {info.aliases.slice(0, 10).join(", ")}</p>
+              {(info?.aliases?.length > 0 || summaryText) && (
+                <p className={styles.muted}>
+                  {info?.aliases?.length > 0 && <>Also known as: {info.aliases.slice(0, 10).join(", ")}. </>}
+                  {summaryText && <span className={styles.source}>Description: NCBI RefSeq, through mygene.info.</span>}
+                </p>
               )}
               <div className={styles.links}>
                 {geneLinks(summary.symbol, info).map((link) => (
@@ -276,14 +280,45 @@ const GenePage = () => {
               </p>
             </header>
 
-            <GeneConsensus symbol={summary.symbol} datasetNames={names} />
+            <SectionNav
+              sections={[
+                { id: "gene-overview", label: "At a glance" },
+                { id: "gene-consensus", label: "All datasets combined" },
+                { id: "gene-atlas", label: "Function atlas" },
+                { id: "gene-interactions", label: "Genetic interactions" },
+                { id: "gene-datasets", label: "Per dataset" },
+                { id: "gene-conservation", label: "Conservation" },
+                { id: "gene-drugs", label: "Drugs" },
+                { id: "gene-regulators", label: "Transcription factors" },
+                current && { id: "gene-details", label: "Details in one dataset" },
+              ]}
+            />
 
-            <GeneAtlas symbol={summary.symbol} />
+            <div id="gene-overview" className={styles.anchor}>
+              <GeneOverview
+                summary={summary}
+                selected={selected}
+                onSelect={(id) => {
+                  setSelected(id);
+                  window.setTimeout(() => document.getElementById("gene-details")?.scrollIntoView({ behavior: "smooth" }), 50);
+                }}
+              />
+            </div>
 
-            <GeneInteractions symbol={summary.symbol} />
+            <div id="gene-consensus" className={styles.anchor}>
+              <GeneConsensus symbol={summary.symbol} datasetNames={names} />
+            </div>
 
-            <section className={styles.section}>
-              <h2>Across datasets</h2>
+            <div id="gene-atlas" className={styles.anchor}>
+              <GeneAtlas symbol={summary.symbol} />
+            </div>
+
+            <div id="gene-interactions" className={styles.anchor}>
+              <GeneInteractions symbol={summary.symbol} />
+            </div>
+
+            <section className={`${styles.section} ${styles.anchor}`} id="gene-datasets">
+              <h2>Per dataset</h2>
               <p className={styles.help}>
                 “Own expression” is the z-score of {summary.symbol} itself when it is perturbed (strongly negative
                 means an efficient knock-down
@@ -359,18 +394,24 @@ const GenePage = () => {
               </div>
             </section>
 
-            <Conservation
-              conservation={summary.conservation}
-              names={names}
-              gainIds={summary.datasets.filter(isGainDataset).map((d) => d.dataset)}
-            />
+            <div id="gene-conservation" className={styles.anchor}>
+              <Conservation
+                conservation={summary.conservation}
+                names={names}
+                gainIds={summary.datasets.filter(isGainDataset).map((d) => d.dataset)}
+              />
+            </div>
 
-            <GeneDrugs symbol={summary.symbol} datasetNames={names} />
+            <div id="gene-drugs" className={styles.anchor}>
+              <GeneDrugs symbol={summary.symbol} datasetNames={names} />
+            </div>
 
-            <GeneRegulators symbol={summary.symbol} datasetNames={names} />
+            <div id="gene-regulators" className={styles.anchor}>
+              <GeneRegulators symbol={summary.symbol} datasetNames={names} />
+            </div>
 
             {current && (
-              <section className={styles.section}>
+              <section className={`${styles.section} ${styles.anchor}`} id="gene-details">
                 <h2>Details in {current.name || current.dataset}</h2>
                 <div className={styles.datasetChips} role="tablist" aria-label="Dataset">
                   {summary.datasets.map((d) => (
@@ -390,17 +431,17 @@ const GenePage = () => {
                 <div className={styles.openIn}>
                   <span className={styles.muted}>Open in:</span>
                   <button type="button" className={styles.action} onClick={() => open("geneRegulation", [symbol], current.dataset)}>
-                    Gene Regulation
+                    Gene regulation
                   </button>
                   <button type="button" className={styles.action} onClick={() => open("expressionAnalyzer", [symbol], current.dataset)}>
-                    Expression Analyzer
+                    Expression analyzer
                   </button>
                   <button type="button" className={styles.action} onClick={() => open("multidataset", [symbol])}>
-                    Multi-Dataset Comparison
+                    Multi-dataset comparison
                   </button>
                   {current.perturbed && (
                     <button type="button" className={styles.action} onClick={() => open("deregulated", [symbol], current.dataset)}>
-                      Deregulated Genes
+                      Deregulated genes
                     </button>
                   )}
                   {neighbourhood.length > 2 && (

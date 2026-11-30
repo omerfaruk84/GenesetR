@@ -9,7 +9,7 @@
 
   h1 {
     margin: 0 0 6px;
-    font-size: 26px;
+    font-size: var(--gs-fs-h1);
   }
 }
 
@@ -21,7 +21,7 @@
 
   code {
     padding: 1px 5px;
-    border-radius: 3px;
+    border-radius: var(--gs-radius-sm);
     background: var(--gs-surface-alt);
     font-size: 0.92em;
   }
@@ -33,7 +33,7 @@
   gap: 8px;
   padding: 12px 14px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface-alt);
 }
 
@@ -43,11 +43,11 @@
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
 }
 
 .chipGroup {
@@ -59,7 +59,7 @@
 
 .chipLabel {
   min-width: 92px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   color: var(--gs-muted);
 }
@@ -73,14 +73,14 @@
 }
 
 .chipCount {
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
   opacity: 0.75;
 }
 
 .count {
   margin: 14px 0 8px;
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .textButton {
@@ -97,7 +97,7 @@
   margin: 30px 0;
   padding: 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
   text-align: center;
 }
@@ -113,7 +113,7 @@
   flex-direction: column;
   padding: 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
@@ -130,7 +130,7 @@
 
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--gs-fs-lg);
     line-height: 1.3;
   }
 }
@@ -138,24 +138,24 @@
 .badge {
   flex: none;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-surface-alt);
   border: 1px solid var(--gs-border);
   color: var(--gs-muted);
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
   white-space: nowrap;
 }
 
 .id {
   margin-top: 2px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--gs-mono);
+  font-size: var(--gs-fs-sm);
   color: var(--gs-muted);
 }
 
 .description {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -166,7 +166,7 @@
   margin: 12px 0;
 
   dt {
-    font-size: 11px;
+    font-size: var(--gs-fs-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -175,14 +175,14 @@
 
   dd {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
     font-variant-numeric: tabular-nums;
   }
 }
 
 .citation {
   margin: 0 0 12px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   line-height: 1.4;
   color: var(--gs-muted);
 
@@ -205,12 +205,12 @@
 // Cell-line tables of the drug collection, inside its card
 .lines {
   margin: 0 0 12px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 
   summary {
     cursor: pointer;
     color: var(--gs-link);
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
   }
 }
 
@@ -221,17 +221,17 @@
   margin: 8px 0 6px;
   padding: 0 8px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-surface);
   color: var(--gs-text);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .linesScroll {
   max-height: 260px;
   overflow: auto;
   border: 1px solid var(--gs-border);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
 }
 
 .linesTable {
@@ -252,7 +252,7 @@
     top: 0;
     background: var(--gs-surface-alt);
     color: var(--gs-muted);
-    font-size: 11px;
+    font-size: var(--gs-fs-xs);
     font-weight: 600;
   }
 
@@ -279,10 +279,10 @@
   padding: 0 8px;
   height: 20px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-surface);
   color: var(--gs-text);
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
   cursor: pointer;
 
   &:hover {
@@ -296,4 +296,26 @@
 
 .factNote {
   color: var(--gs-muted);
+}
+
+// "How it was processed": the method text of the registry, folded away
+.processing {
+  margin: 0 0 12px;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-sm);
+  line-height: 1.5;
+
+  summary {
+    color: var(--gs-link);
+    cursor: pointer;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: var(--gs-text);
+  }
+
+  code {
+    font-family: var(--gs-mono);
+  }
 }

@@ -12,6 +12,9 @@ import { UrlStateSync } from "../url-state-sync";
 import { Tour } from "../tour";
 import { ResultBadges, RunError } from "../result-badges";
 import { lazyPage } from "../../utils/lazyPage";
+import { PageTitle } from "../page-title";
+import { ModulePreview } from "../ui";
+import { usePageResult } from "../../store/results/usePageResult";
 
 // Every page except the start page is a chunk of its own, downloaded when it
 // is first opened, so one page does not load the libraries of all the others.
@@ -63,6 +66,7 @@ const ScreenPage = chartPage(() => import("../../pages/screen/screen-page"), "Sc
 const InteractionsPage = chartPage(() => import("../../pages/interactions/interactions-page"), "InteractionsPage");
 // Pages without charts
 const AboutPage = lazyPage(() => import("../../pages/aboutus/about"));
+const MethodsPage = lazyPage(() => import("../../pages/methods/methods-page"));
 const UploadDatasetPage = lazyPage(() => import("../../pages/upload-dataset/upload-dataset-page"));
 const AskPage = lazyPage(() => import("../../pages/ask/ask-page"), "AskPage");
 const PermalinkPage = lazyPage(() => import("../../pages/permalink/permalink-page"), "PermalinkPage");
@@ -86,6 +90,24 @@ const PageBoundary = ({ children }) => {
   );
 };
 
+// The page of a module and, before its first run, a picture of an example
+// result under it. Without a result the page gives up the height it reserves
+// for its chart, so the picture follows the instructions directly.
+const ModuleArea = () => {
+  const { hasResult, running, previewKey } = usePageResult();
+  const empty = !!previewKey && !hasResult && !running;
+  return (
+    <>
+      <div className={empty ? styles.emptyModule : styles.filledModule}>
+        <PageBoundary>
+          <Outlet />
+        </PageBoundary>
+      </div>
+      <ModulePreview />
+    </>
+  );
+};
+
 const SideBarLayout = () => (
   <div className={styles.contentWrapper}>
     <UrlStateSync />
@@ -95,9 +117,7 @@ const SideBarLayout = () => (
       <div className={styles.routeContent}>
         <RunError />
         <ResultBadges />
-        <PageBoundary>
-          <Outlet />
-        </PageBoundary>
+        <ModuleArea />
       </div>
     </div>
   </div>
@@ -107,6 +127,7 @@ const MainView = () => {
   return (
     <Router>
       <div className={styles.mainView}>
+        <PageTitle />
         <TopBar />
         <Tour />
         <Routes>
@@ -121,6 +142,7 @@ const MainView = () => {
             }
           />
           <Route path={ROUTES.ABOUTUS} element={<PageBoundary><AboutPage /></PageBoundary>} />
+          <Route path={ROUTES.METHODS} element={<PageBoundary><MethodsPage /></PageBoundary>} />
           <Route path={ROUTES.GENE} element={<PageBoundary><GenePage /></PageBoundary>} />
           <Route path={ROUTES.DRUG} element={<PageBoundary><DrugPage /></PageBoundary>} />
           <Route path={ROUTES.PERMALINK} element={<PageBoundary><PermalinkPage /></PageBoundary>} />

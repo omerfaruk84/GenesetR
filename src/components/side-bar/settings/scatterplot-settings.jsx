@@ -51,7 +51,7 @@ const ScatterPlotSettings = ({scatterplotSettings,
           })}       
         />
      </Field>
-    <Field label='Highlight Clusters' labelLeft labelWidth="130px" helpText="Highlight cluster backgrounds with distinct colors.">
+    <Field label='Highlight Clusters' labelLeft labelWidth="130px" helpText="Highlight cluster backgrounds with distinct colours.">
       <Toggle     
        onChange={({ target: { checked } }) => scatterplotSettingsChanged({
         settingName: ScatterPlotSettingsTypes.HIGHLIGHT_CLUSTERS,

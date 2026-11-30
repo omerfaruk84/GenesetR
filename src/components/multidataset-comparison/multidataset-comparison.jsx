@@ -2,7 +2,6 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from "react"
 import { safeJsonParse } from "../../utils/jsonUtils";
 import {
   Spacer,
-  Tabs,
   Card,
   Text,
   Toggle,
@@ -21,7 +20,7 @@ import {
 import { EnrichmentPanel } from "../local-enrichment";
 import { withErrorBoundary } from "../error-boundary";
 import styles from "./multidataset-comparison.module.scss";
-import { EmptyState, Notice, ToolbarButton } from "../ui";
+import { EmptyState, Notice, ToolbarButton, PillTabs as Tabs } from "../ui";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
 import { mergeLabelValues, scaleFactorOf, scaledAverage } from "../../utils/datasetJoin";
 
@@ -49,7 +48,7 @@ const MultiDatasetComparison = ({ data }) => {
   
   // Enrichment tab state
   const [enrichmentTab, setEnrichmentTab] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
   
@@ -77,7 +76,7 @@ const MultiDatasetComparison = ({ data }) => {
   // Tab options for enrichment
   const tabOptions = [
     {
-      label: "Geneset Enrichment",
+      label: "Gene-set enrichment",
       value: "gsea",
     },
   ];
@@ -668,7 +667,7 @@ const MultiDatasetComparison = ({ data }) => {
   );
 
   if (!parsedData) {
-    return <EmptyState title="No data available" />;
+    return <EmptyState title="No result to show" hint="Select a gene in the sidebar and press Compare datasets." />;
   }
   // An answer without the compared datasets is not a comparison (for example
   // an error object): say so instead of showing empty tables
@@ -860,7 +859,7 @@ const MultiDatasetComparison = ({ data }) => {
           </>
         ) : (
           <EmptyState
-            title="No data available for this combination"
+            title="None of the selected datasets has this gene in this view"
             hint={
               apiWarnings.length > 0
                 ? "See the warnings above for the datasets that could not be used."

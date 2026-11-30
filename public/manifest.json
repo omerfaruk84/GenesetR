@@ -1,7 +1,7 @@
 {
   "short_name": "GeneSetR",
   "name": "GeneSetR",
-  "description": "Analysis of Perturb-Seq screens",
+  "description": "Published Perturb-seq screens in one place",
   "icons": [
     {
       "src": "favicon.ico",
@@ -26,6 +26,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#3d1a8f",
+  "theme_color": "#a63648",
   "background_color": "#ffffff"
 }

@@ -81,7 +81,7 @@ const ExpressionAnalyzerSettings = ({
   }, [coreSettings.cellLine.id]);
   return (
     <>
-      <Field label="Select a gene" helpText="Choose a gene of interest to analyze its expression regulation patterns and discover upstream/downstream regulatory relationships.">
+      <Field label="Gene" helpText="Choose a gene of interest to analyse its expression regulation patterns and discover upstream/downstream regulatory relationships.">
         <Select
           onChange={({ target: { value } }) => {
             expressionanalyzerSettingsChanged({
@@ -97,7 +97,7 @@ const ExpressionAnalyzerSettings = ({
         />
       </Field>
       <Field
-        label="Correlation Algorithm"
+        label="Correlation"
         labelLeft
         labelWidth={150}
         helpText="Pearson measures a linear relationship and is sensitive to outliers; Spearman works on ranks and measures whether two profiles move in the same direction."
@@ -117,7 +117,7 @@ const ExpressionAnalyzerSettings = ({
       </Field>
       <AdvancedSection>
         <Field
-          label="Correlation Filter"
+          label="Correlation filter"
           labelLeft
           labelWidth="130px"
           helpText={`Restricts the two correlation tabs: "Perturbation correlation" compares knock-down profiles over these genes only, "Expression correlation" compares gene responses over the knock-downs of these genes only. The Upstream and Downstream tabs are not affected. With fewer than ${MIN_TARGET_GENES} genes found the list is ignored and the precomputed genome-wide correlations are shown.`}
@@ -152,7 +152,7 @@ const ExpressionAnalyzerSettings = ({
       </AdvancedSection>
 
       <Field
-        label="Highlight Perturbations"
+        label="Highlight perturbations"
         labelLeft
         labelWidth="130px"
         helpText="Select the perturbations that you would like to highlight"

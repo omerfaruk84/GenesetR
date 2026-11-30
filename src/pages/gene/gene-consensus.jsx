@@ -4,6 +4,7 @@ import { CollateralNotice } from "../../components/collateral-notice";
 import { ConsensusTable } from "../../components/regulator-table/consensus-table";
 import { fetchIntegratedGene, fetchIntegratedPerturbation, fetchIntegratedSummary } from "../../store/api/integrated";
 import { coverageText, datasetContexts, fdrCountText, integratedPath } from "../../utils/integrated";
+import { Explainer } from "../../components/ui";
 import styles from "./gene-page.module.scss";
 
 const TOP = 5;
@@ -46,18 +47,25 @@ const GeneConsensus = ({ symbol, datasetNames = {} }) => {
 
   return (
     <section className={styles.section} data-testid="gene-consensus">
-      <h2>Across all datasets (consensus)</h2>
+      <h2>All datasets combined (consensus)</h2>
       <p className={styles.help}>
-        All knock-down and knock-out datasets combined: meta z is the sum of the z-scores of the datasets that have
-        the pair, divided by the square root of their number. “Contexts” counts the distinct cell types that show the
-        effect on their own, of those that have the pair.{" "}
+        All knock-down and knock-out datasets combined into one answer.{" "}
         {[perturbation && coverageText("Perturbed", perturbation), measured && coverageText("measured", measured)]
           .filter(Boolean)
           .join("; ")}
-        . Open a row for the value in each dataset. The values are corrected for technical variation and rescaled per
-        dataset, so they can differ slightly from the per-dataset numbers above; q is the false discovery rate of a
-        meta z.
+        . Open a row for the value in each dataset.
       </p>
+      <Explainer summary="How the columns are calculated">
+        <p>
+          Meta z is the sum of the z-scores of the datasets that have the pair, divided by the square root of their
+          number. “Contexts” counts the distinct cell types that show the effect on their own, of those that have the
+          pair. q is the false discovery rate of a meta z.
+        </p>
+        <p>
+          The values are corrected for technical variation and rescaled per dataset, so they can differ slightly from
+          the per-dataset numbers further down. More on the <Link to="/methods#integrated">Methods</Link> page.
+        </p>
+      </Explainer>
       {perturbation && <CollateralNotice symbol={symbol} style={{ margin: "0 0 10px" }} />}
       {(fdrCountText(perturbation?.targets) || fdrCountText(measured?.regulators)) && (
         <p className={styles.help} data-testid="gene-consensus-fdr">

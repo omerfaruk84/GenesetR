@@ -96,7 +96,6 @@ const CoverageView = ({ datasets, onOpen }) => {
           </li>
           <li>
             The cells and perturbations are exactly those behind the dataset&apos;s z-score tables.
-            Code: <code>Data Analysis/pertseq/cellcycle2.py</code> and <code>API/utils/cellcycle.py</code>.
           </li>
         </ul>
       </section>

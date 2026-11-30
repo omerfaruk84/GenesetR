@@ -1,0 +1,99 @@
+// Footer of the pages without the sidebar (start page, help, methods, datasets)
+
+.footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px 32px;
+  align-items: center;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--gs-border);
+  color: var(--gs-text);
+  font-size: var(--gs-fs-md);
+  text-align: left;
+
+  a {
+    color: var(--gs-link);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.title {
+  margin-bottom: 4px;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cite {
+  line-height: 1.5;
+}
+
+.note {
+  margin-top: 2px;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-base);
+}
+
+.logos {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+// The logos are drawn for a white page: they sit on a white tile in both themes
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 6px 12px;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: #ffffff;
+
+  img {
+    display: block;
+    width: auto;
+    max-width: 190px;
+    height: auto;
+    max-height: 38px;
+    object-fit: contain;
+  }
+}
+
+.links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  font-size: var(--gs-fs-base);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.version {
+  margin-left: auto;
+  color: var(--gs-faint);
+}
+
+@media (max-width: 700px) {
+  .footer {
+    grid-template-columns: 1fr;
+  }
+
+  .version {
+    margin-left: 0;
+  }
+}

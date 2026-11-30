@@ -40,7 +40,7 @@
   align-items: center;
   height: 36px;
   padding: 0 18px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-accent);
   color: var(--gs-on-accent);
   font-weight: 600;

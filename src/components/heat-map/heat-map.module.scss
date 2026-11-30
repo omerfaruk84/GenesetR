@@ -18,7 +18,7 @@
   gap: 8px 12px;
   padding: 8px 12px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface-alt);
 }
 
@@ -45,7 +45,7 @@
   height: 100vh;
   overflow: auto;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-bg);
 }
 
@@ -73,7 +73,7 @@
   max-width: 280px;
   padding: 6px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   box-shadow: var(--gs-shadow-pop);
 }
@@ -86,11 +86,11 @@
   gap: 8px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: transparent;
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   cursor: pointer;
 }
 
@@ -126,10 +126,10 @@
   z-index: 10001;
   padding: 10px 14px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   color: var(--gs-text);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   box-shadow: var(--gs-shadow-pop);
 }
 
@@ -157,7 +157,7 @@
   background: var(--gs-surface-alt);
   border-bottom: 1px solid var(--gs-border);
   color: var(--gs-text);
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
 }
 
 .panelActions {
@@ -168,7 +168,7 @@
 
 .panelNote {
   margin: 8px 12px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   line-height: 1.4;
   color: var(--gs-muted);
 }
@@ -177,7 +177,7 @@
   width: calc(100% - 24px);
   margin: 0 12px 12px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 
   th,
   td {
@@ -190,7 +190,7 @@
   }
 
   th {
-    font-size: 12px;
+    font-size: var(--gs-fs-sm);
     font-weight: 600;
     white-space: nowrap;
     color: var(--gs-muted);
@@ -219,11 +219,11 @@
     width: 150px;
     padding: 0 8px;
     border: 1px solid var(--gs-border-strong);
-    border-radius: 6px;
+    border-radius: var(--gs-radius);
     background: var(--gs-surface);
     color: var(--gs-text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
 
     &::placeholder {
       color: var(--gs-faint);
@@ -245,7 +245,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   white-space: nowrap;
   color: var(--gs-text);
 
@@ -261,7 +261,7 @@
     height: 32px;
     padding: 0 4px;
     border: 1px solid var(--gs-border-strong);
-    border-radius: 6px;
+    border-radius: var(--gs-radius);
     background: var(--gs-surface);
     color: var(--gs-text);
     font: inherit;
@@ -284,11 +284,11 @@
   overflow: auto;
   padding: 8px 10px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   color: var(--gs-text);
   box-shadow: var(--gs-shadow-pop);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 
   label {
     display: flex;

@@ -108,7 +108,7 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
 
   return (
     <>
-      <Field label="Color Scale" helpText="Configure the color gradient and range for the heatmap visualization. Adjust the slider to set the data range that will be mapped to colors.">
+      <Field label="Colour scale" helpText="Configure the color gradient and range for the heatmap visualization. Adjust the slider to set the data range that will be mapped to colors.">
         <ColorGradientSelector
           colorScale={inchlibSettings.color_scale}
           onChange={(value) =>
@@ -183,7 +183,7 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
               })
             }
             checked={inchlibSettings?.show_cell_values}
-            label="Cell Values"
+            label="Cell values"
           />
 
           <CheckBox
@@ -238,7 +238,7 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
               })
             }
             checked={inchlibSettings?.show_row_dendrogram}
-            label="Row Dendrogram"
+            label="Row dendrogram"
           />
 
           <CheckBox
@@ -249,11 +249,11 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
               })
             }
             checked={inchlibSettings?.show_column_dendrogram}
-            label="Column Dendrogram"
+            label="Column dendrogram"
           />
         </Flex>
       </Field>
-      <Field label="Dendrogram Line Width" labelLeft labelWidth="130px" helpText="Thickness of lines in the dendrogram visualization. Thicker lines are easier to see but may clutter the display.">
+      <Field label="Dendrogram line width" labelLeft labelWidth="130px" helpText="Thickness of lines in the dendrogram visualization. Thicker lines are easier to see but may clutter the display.">
         <Slider
           max={8}
           min={1}
@@ -266,7 +266,7 @@ const InchlibSettings = ({ inchlibSettings, inchlibSettingsChanged }) => {
           }
         />
       </Field>
-      <Field label="Dendrogram Width" labelLeft labelWidth="130px" helpText="Maximum width allocated for dendrogram display. Larger values provide more detail but reduce space for the heatmap.">
+      <Field label="Dendrogram width" labelLeft labelWidth="130px" helpText="Maximum width allocated for dendrogram display. Larger values provide more detail but reduce space for the heatmap.">
         <Slider
           max={300}
           min={50}

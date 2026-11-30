@@ -31,7 +31,7 @@ const ANALYSIS_ROUTES = [
   "/genelists",
 ];
 
-const OTHER_ROUTES = ["/", "/datasets", "/drug", "/project-signature", "/tf-regulators", "/integrated", "/atlas", "/interactions", "/ask", "/upload-dataset", "/about"];
+const OTHER_ROUTES = ["/", "/methods", "/datasets", "/drug", "/project-signature", "/tf-regulators", "/integrated", "/atlas", "/interactions", "/ask", "/upload-dataset", "/about"];
 
 test("start page shows the five question groups", async ({ page }) => {
   await mockApi(page);
@@ -374,7 +374,7 @@ test("gene page has a consensus block; the TF regulators page links to the integ
   const errors = watchErrors(page);
   await page.goto("/gene?symbol=ATF4");
   const block = page.getByTestId("gene-consensus");
-  await expect(block.getByRole("heading", { level: 2, name: "Across all datasets (consensus)" })).toBeVisible();
+  await expect(block.getByRole("heading", { level: 2, name: "All datasets combined (consensus)" })).toBeVisible();
   await expect(block.getByRole("heading", { level: 3, name: "Go down when ATF4 is knocked down" })).toBeVisible();
   await expect(block.getByRole("heading", { level: 3, name: "Needed for ATF4: knock-down lowers it" })).toBeVisible();
   expect(api.requests).toContain("GET /api/v1/integrated/perturbation/ATF4");
@@ -463,9 +463,9 @@ test("function atlas: clicking a point of the map chooses that gene", async ({ p
   await expect(canvas).toBeVisible();
   await page.waitForTimeout(500);
   const box = await canvas.boundingBox();
-  // the chart shows a hand over a point: look for one on a grid
+  // the chart shows a hand over a point: look for one on a grid (below the export buttons in the corner)
   let found = false;
-  for (let y = box.y + 20; y < box.y + box.height - 20 && !found; y += 9) {
+  for (let y = box.y + 44; y < box.y + box.height - 20 && !found; y += 9) {
     for (let x = box.x + 20; x < box.x + box.width - 20 && !found; x += 9) {
       await page.mouse.move(x, y);
       found = await page.evaluate(([px, py]) => getComputedStyle(document.elementFromPoint(px, py)).cursor === "pointer", [x, y]);

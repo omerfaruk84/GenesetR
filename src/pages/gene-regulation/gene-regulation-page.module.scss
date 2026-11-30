@@ -19,7 +19,7 @@
 // second list inside the module introduction (enhanced module)
 .introListTitle {
   margin: 12px 0 4px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -29,7 +29,7 @@
 .introList {
   margin: 0;
   padding: 0 0 0 18px;
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
   color: var(--gs-text);
 
   li {
@@ -44,14 +44,14 @@
 
   h2 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 650;
+    font-size: var(--gs-fs-xl);
+    font-weight: 600;
     color: var(--gs-text);
   }
 
   p {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
     color: var(--gs-muted);
   }
 }
@@ -80,11 +80,11 @@
   transform: translateX(-50%);
   padding: 10px 16px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   color: var(--gs-text);
   box-shadow: var(--gs-shadow-pop);
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
   font-weight: 600;
   text-align: center;
 

@@ -298,7 +298,7 @@ const RegulationSettings = ({
 
         <Divider align="left">Applied at once</Divider>
         <Field
-          label="Hide nonspecific genes and perturbations"
+          label="Hide broad-effect genes and perturbations"
           labelLeft
           labelWidth="190px"
           helpText="Perturbations that change a large part of the transcriptome, and genes that respond to most perturbations, in the dataset(s). The gene of interest is never hidden."

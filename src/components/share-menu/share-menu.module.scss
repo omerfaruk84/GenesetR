@@ -9,7 +9,7 @@
   background: none;
   color: var(--gs-link);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   cursor: pointer;
 
   &:hover:not(:disabled) {
@@ -26,7 +26,7 @@
   max-width: 240px;
   padding: 4px 16px 6px;
   color: var(--gs-muted);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .methods {
@@ -35,11 +35,11 @@
   padding: 12px 14px;
   overflow: auto;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-family: var(--gs-mono);
+  font-size: var(--gs-fs-base);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;

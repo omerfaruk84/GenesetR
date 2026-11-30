@@ -4,7 +4,7 @@
   height: 74vh;
   min-height: 480px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-bg);
   overflow: hidden;
 }

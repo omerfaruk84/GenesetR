@@ -29,7 +29,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
 
   return (
     <>
-      <Field label="Preprocessing Method" helpText="Determines the embedding objective. 'Preserve Neighbors' maintains local structure, 'Preserve Distances' maintains global distances.">
+      <Field label="Preprocessing method" helpText="Determines the embedding objective. 'Preserve Neighbors' maintains local structure, 'Preserve Distances' maintains global distances.">
         <Select
           onChange={({ target: { value } }) =>
             mdeSettingsChanged({
@@ -41,7 +41,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
           value={mdeSettings?.preprocessingMethod}
         />
       </Field>
-      <Field label="MDE Constraint" helpText="Data preprocessing constraint. 'Standardized' gives every axis unit variance; 'Centered' only centres the embedding.">
+      <Field label="MDE constraint" helpText="Data preprocessing constraint. 'Standardized' gives every axis unit variance; 'Centered' only centres the embedding.">
         <Select
           onChange={({ target: { value } }) =>
             mdeSettingsChanged({
@@ -54,7 +54,7 @@ const MdeSettings = ({ mdeSettings, coreSettings, mdeSettingsChanged }) => {
         />
       </Field>
       {mdeSettings?.preprocessingMethod !== "preserve_distances" && (
-      <Field label="Repulsive Fraction" helpText="Controls the balance between attractive and repulsive forces. Higher values increase repulsion between distant points.">
+      <Field label="Repulsive fraction" helpText="Controls the balance between attractive and repulsive forces. Higher values increase repulsion between distant points.">
         <div className={styles.inputRange}>
           <Slider
             label={mdeSettings?.repulsiveFraction}

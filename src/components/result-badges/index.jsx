@@ -23,10 +23,11 @@ const PARAMETER_LABELS = {
   average_method: "average",
   direction_mode: "direction",
   gene: "gene",
-  combine: "combine",
+  combine: "combined by",
   depth: "depth",
 };
 const LIST_FIELDS = { geneList: "perturbations", targetList: "genes", perturbation_list: "perturbations" };
+const VALUE_NAMES = { weighted_mean: "weighted mean", mean: "mean", median: "median", stouffer: "meta z", upstream: "upstream", downstream: "downstream" };
 const DATA_TYPE_NAMES = { 1: "perturbations", 2: "gene expression", pert: "perturbations", genes: "gene expression" };
 
 const wrap = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "0 0 12px" };
@@ -64,7 +65,8 @@ const ResultBadges = () => {
   Object.entries(PARAMETER_LABELS).forEach(([field, label]) => {
     const value = request[field];
     if (value === undefined || value === null || value === "") return;
-    parameters.push([label, field === "dataType" ? DATA_TYPE_NAMES[value] || value : String(value)]);
+    if (field === "combine" && names.length < 2) return;
+    parameters.push([label, field === "dataType" ? DATA_TYPE_NAMES[value] || value : VALUE_NAMES[value] || String(value)]);
   });
 
   return (

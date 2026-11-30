@@ -9,17 +9,17 @@
 
   h1 {
     margin: 0 0 6px;
-    font-size: 26px;
+    font-size: var(--gs-fs-h1);
   }
 
   h2 {
     margin: 18px 0 6px;
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
   }
 
   code {
     padding: 1px 5px;
-    border-radius: 3px;
+    border-radius: var(--gs-radius-sm);
     background: var(--gs-surface-alt);
     font-size: 0.92em;
   }
@@ -50,7 +50,7 @@
 .placeholder {
   padding: 16px 18px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
@@ -60,7 +60,7 @@
 
 .muted {
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -70,11 +70,11 @@
   margin-top: 8px;
   padding: 8px 10px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-family: var(--gs-mono);
+  font-size: var(--gs-fs-base);
   resize: vertical;
   box-sizing: border-box;
 }
@@ -110,11 +110,11 @@
 
 .parseStatus {
   margin-top: 10px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .errorText {
-  color: #c0392b;
+  color: var(--gs-danger);
 }
 
 .inline {
@@ -122,7 +122,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .small {
@@ -130,7 +130,7 @@
   height: 26px;
   padding: 0 6px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-surface);
   color: var(--gs-text);
 }
@@ -152,7 +152,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   cursor: pointer;
 }
 
@@ -161,11 +161,11 @@
   height: 40px;
   margin-top: 18px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-accent);
   color: var(--gs-on-accent);
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--gs-fs-lead);
   font-weight: 600;
   cursor: pointer;
 
@@ -188,7 +188,7 @@
     margin: 0 0 10px;
     padding-left: 20px;
     line-height: 1.5;
-    font-size: 14px;
+    font-size: var(--gs-fs-md);
   }
 }
 
@@ -196,14 +196,14 @@
 .warning {
   padding: 14px 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
 }
 
 .warning {
   margin: 8px 0;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
 }
 
@@ -235,7 +235,7 @@
 
   h3 {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
   }
 }
 
@@ -268,7 +268,7 @@
   display: inline-block;
   min-width: 58px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: var(--gs-radius-sm);
   text-align: right;
 }
 

@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useRef } from "react";
 import * as echarts from "echarts/core";
 import { ScatterChart } from "echarts/charts";
 import { CanvasRenderer } from "echarts/renderers";
-import { DataZoomComponent, GridComponent, TooltipComponent } from "echarts/components";
+import { DataZoomComponent, GridComponent, ToolboxComponent, TooltipComponent } from "echarts/components";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { mapColorGroups, mapExtent, moduleColor, modulePoints, moduleSeries } from "../../utils/atlas";
 import { rgba } from "../../utils/chartStyle";
-import { haloLabel, useChartTheme } from "../../utils/chartTheme";
+import { exportToolbox, haloLabel, useChartTheme } from "../../utils/chartTheme";
 import { escapeHtml } from "../../utils/escapeHtml";
 
-echarts.use([ScatterChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
+echarts.use([ScatterChart, GridComponent, TooltipComponent, ToolboxComponent, DataZoomComponent, CanvasRenderer]);
 
 /**
  * One map of the atlas as a scatter chart. The points are grouped into one
@@ -28,6 +28,33 @@ echarts.use([ScatterChart, GridComponent, TooltipComponent, DataZoomComponent, C
  */
 const NO_POINTS = [];
 const LIST_LABELS = 60;
+// Names written on the map: the largest modules that are named after a gene set
+const MODULE_LABELS = 24;
+const LABEL_LENGTH = 30;
+
+const middle = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
+
+/** [[x, y, name]] at the centre of the largest named modules of a map. */
+const moduleLabelPoints = (map) => {
+  const members = {};
+  (map.module || []).forEach((id, index) => {
+    if (!id) return;
+    (members[id] = members[id] || []).push(index);
+  });
+  return (map.modules || [])
+    .filter((entry) => entry.name && entry.named !== false && !entry.name.includes(" / ") && members[entry.id]?.length >= 8)
+    .sort((a, b) => members[b.id].length - members[a.id].length)
+    .slice(0, MODULE_LABELS)
+    .map((entry) => {
+      // "M2: mitochondrial translation" -> "mitochondrial translation"
+      const full = entry.name.replace(/^M\d+:\s*/, "");
+      const name = full.length > LABEL_LENGTH ? `${full.slice(0, LABEL_LENGTH - 1)}…` : full;
+      return [middle(members[entry.id].map((i) => map.x[i])), middle(members[entry.id].map((i) => map.y[i])), name, entry.id];
+    });
+};
 
 const AtlasMap = ({ map, geneIndex = -1, moduleId = 0, view = null, onPick, height = 600, understudied = null, listed = NO_POINTS }) => {
   const chart = useChartTheme();
@@ -47,6 +74,7 @@ const AtlasMap = ({ map, geneIndex = -1, moduleId = 0, view = null, onPick, heig
     return names;
   }, [map]);
   const placeholders = useMemo(() => new Set(map.placeholder || []), [map]);
+  const labelPoints = useMemo(() => moduleLabelPoints(map), [map]);
 
   const option = useMemo(() => {
     const none = rgba(p.otherRgb, 1);
@@ -127,10 +155,31 @@ const AtlasMap = ({ map, geneIndex = -1, moduleId = 0, view = null, onPick, heig
       }),
       z: 5,
     };
+    // names of the largest modules, while nothing else is highlighted
+    const names = {
+      id: "module-names",
+      type: "scatter",
+      data: dimmed || geneIndex >= 0 ? NO_POINTS : labelPoints,
+      symbolSize: 2,
+      silent: true,
+      // an invisible point that carries the name (an opacity of 0 would hide the name too)
+      itemStyle: { color: "transparent" },
+      label: haloLabel(p, {
+        show: true,
+        position: "inside",
+        fontSize: 11,
+        fontWeight: 600,
+        formatter: (params) => params.data[2],
+      }),
+      labelLayout: { hideOverlap: true },
+      tooltip: { show: false },
+      z: 6,
+    };
     const hidden = { show: false, type: "value", scale: true };
     return {
       animation: false,
       grid: { left: 4, right: 4, top: 4, bottom: 4 },
+      toolbox: exportToolbox(p, "genesetr-function-atlas-map"),
       xAxis: { ...hidden, min: whole.x[0], max: whole.x[1] },
       yAxis: { ...hidden, min: whole.y[0], max: whole.y[1] },
       tooltip: {
@@ -153,9 +202,9 @@ const AtlasMap = ({ map, geneIndex = -1, moduleId = 0, view = null, onPick, heig
         { id: "zoom-x", type: "inside", xAxisIndex: 0, filterMode: "none" },
         { id: "zoom-y", type: "inside", yAxisIndex: 0, filterMode: "none" },
       ],
-      series: [...background, members, noGo, placeholder, list, gene],
+      series: [...background, members, noGo, placeholder, list, gene, names],
     };
-  }, [map, groups, colors, whole, moduleNames, placeholders, moduleId, geneIndex, understudied, listed, p]);
+  }, [map, groups, colors, whole, moduleNames, placeholders, labelPoints, moduleId, geneIndex, understudied, listed, p]);
 
   // The chart is rebuilt when the events object changes: keep it the same
   const events = useMemo(

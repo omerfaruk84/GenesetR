@@ -177,8 +177,8 @@ const Genelist = ({
           message: {
             type: "Error",
             icon: true,
-            heading: "Genelist Retrival",
-            content: "Failed to get genelists." + error,
+            heading: "Gene lists",
+            content: "The saved gene lists could not be loaded. " + (error?.message || error),
           },
           autoClose: 2000,
         });
@@ -363,7 +363,7 @@ const Genelist = ({
             heading: "Genelist",
             content: existing
               ? "Genelist updated successfully"
-              : "Genelist saved successfully",
+              : "Gene list saved",
           },
           autoClose: 2000,
         });
@@ -378,8 +378,8 @@ const Genelist = ({
           message: {
             type: "Error",
             icon: true,
-            heading: "Genelist",
-            content: "Failed to save the genelist. " + error,
+            heading: "Gene lists",
+            content: "The gene list could not be saved. " + (error?.message || error),
           },
           autoClose: 3000,
         });
@@ -483,7 +483,6 @@ const Genelist = ({
                   <SendToMenu
                     genes={() => currentGenes}
                     label="Send to"
-                    style={{ height: 24, padding: "0 8px", fontSize: 12 }}
                   />
                 )}
                 {exampleVisible && (
@@ -500,6 +499,8 @@ const Genelist = ({
                     styles={styles.buttonMargin}
                     colored
                     icon={<FaTimesCircle />}
+                    testId="genelist-close"
+                    title="Close"
                     onClick={() => setVisible(false)}
                   />
                 )}
@@ -511,7 +512,7 @@ const Genelist = ({
             <Row spacing={0} width="100%" height="15%">
               <Button
                 width={"100%"}
-                label="Search Online Gene Signatures"
+                label="Search published signatures"
                 small
                 styles={styles.buttonMargin}
                 colored
@@ -526,13 +527,13 @@ const Genelist = ({
                 <Field
                   label={
                     "Saved " +
-                    (isGeneSignature ? "gene signatures" : "genelists")
+                    (isGeneSignature ? "gene signatures" : "gene lists")
                   }
                   labelLeft
                   labelWidth="90px"
                   helpText={
                     "Your locally saved " +
-                    (isGeneSignature ? "gene signatures" : "genelists")
+                    (isGeneSignature ? "gene signatures" : "gene lists")
                   }
                   className={styles.mainView}
                 >
@@ -670,7 +671,7 @@ const Genelist = ({
                     newGeneListName !== selectedGeneList
                   }
                   icon={<FaTrash />}
-                  label="DELETE"
+                  label="Delete"
                   onClick={() => {
                     removeGenelistById(selectedGeneList);
                   }}
@@ -680,7 +681,7 @@ const Genelist = ({
                     label={
                       newGeneListName === selectedGeneList
                         ? "Update the list"
-                        : "Add to my genelists"
+                        : "Add to my gene lists"
                     }
                     onChange={() => setsaveListChecked(!saveListChecked)}
                     checked={saveListChecked}
@@ -786,7 +787,7 @@ const Genelist = ({
                     <Button
                       small
                       colored
-                      label="SAVE LIST"
+                      label="Save list"
                       icon={<FaSave />}
                       disabled={numberOfGenesEntered === 0}
                     />

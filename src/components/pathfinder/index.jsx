@@ -259,7 +259,7 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
             return (
               formatGeneTooltip(symbol, info, parsed) +
               (parsed.nonspecific
-                ? "<br /><i>Nonspecific in this dataset: broad knock-down effect or responds to many knock-downs.</i>"
+                ? "<br /><i>Broad-effect in this dataset: its knock-down changes very many genes, or it responds to very many knock-downs.</i>"
                 : "")
             );
           },
@@ -340,7 +340,7 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
   } else if (someMissing) {
     emptyHint = "Some genes of the first list are not perturbed in the selected dataset(s) (see above). Try other genes, another dataset, a lower z cutoff or depth 2.";
   } else if (hiddenNonspecific > 0) {
-    emptyHint = "Switch off \"Hide nonspecific intermediates\", or try a lower z cutoff or depth 2.";
+    emptyHint = "Switch off \"Hide broad-effect intermediates\", or try a lower z cutoff or depth 2.";
   }
 
   return (
@@ -405,7 +405,7 @@ const PathFinder = ({ pathFinderGraph, pathfinderSettings, coreSettings, selecte
                 : [{ label: "BioGRID interaction", color: colors.interaction, line: "dashed" }]),
               { label: "Hub (more than 6 links)", color: colors.hub },
               { label: "Other gene", color: colors.node },
-              { label: "Nonspecific gene (dashed outline)", color: colors.neutral, line: "dashed" },
+              { label: "Broad-effect gene (dashed outline)", color: colors.neutral, line: "dashed" },
             ]}
             note="Thicker, darker links have stronger effects; fainter nodes a weaker knock-down of their own gene"
           />

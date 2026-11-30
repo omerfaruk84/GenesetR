@@ -7,7 +7,7 @@ import ReactEChartsCore from "echarts-for-react/lib/core";
 import { rgba } from "../../utils/chartStyle";
 import { haloLabel, saveImageFeature, useChartTheme } from "../../utils/chartTheme";
 import { escapeHtml } from "../../utils/escapeHtml";
-import { svgToolboxFeature } from "../../utils/exporters";
+import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import { expectedObservedPoints, kindLabel, sharedExtent } from "../../utils/interactions";
 import { useNarrow } from "./parts";
 
@@ -82,6 +82,7 @@ const PairChart = ({ pair, height = 480 }) => {
         feature: {
           saveAsImage: saveImageFeature(p, `genesetr-interaction-${pair.a}-${pair.b}`),
           mySvg: svgToolboxFeature(`genesetr-interaction-${pair.a}-${pair.b}`),
+          myPdf: pdfToolboxFeature(`genesetr-interaction-${pair.a}-${pair.b}`),
         },
       },
       xAxis: axis(`Expected: ${pair.a} alone + ${pair.b} alone${unit}`, 30),

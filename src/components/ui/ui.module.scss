@@ -18,11 +18,11 @@
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -58,7 +58,7 @@
 .small {
   height: 28px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .ghost {
@@ -83,10 +83,10 @@
   padding: 7px 12px;
   margin-bottom: 8px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }
 
 .legendItem {
@@ -128,13 +128,13 @@
 }
 
 .emptyTitle {
-  font-size: 15px;
+  font-size: var(--gs-fs-lead);
   font-weight: 600;
   color: var(--gs-text);
 }
 
 .emptyHint {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   max-width: 460px;
   line-height: 1.5;
 }
@@ -149,8 +149,8 @@
   padding: 10px 14px;
   border: 1px solid transparent;
   border-left-width: 3px;
-  border-radius: 6px;
-  font-size: 13.5px;
+  border-radius: var(--gs-radius);
+  font-size: var(--gs-fs-md);
   line-height: 1.5;
   color: var(--gs-text);
 
@@ -209,7 +209,7 @@
 .panel {
   margin: 0 0 14px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   color: var(--gs-text);
 }
@@ -228,14 +228,14 @@
 
 .panelTitle {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   font-weight: 600;
   color: var(--gs-text);
 }
 
 .panelSubtitle {
   margin-left: 8px;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   font-weight: 400;
   color: var(--gs-muted);
 }
@@ -265,7 +265,7 @@
 
 .introTitle {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--gs-fs-h1);
   font-weight: 700;
   line-height: 1.2;
   color: var(--gs-text);
@@ -274,14 +274,14 @@
 .introLead {
   max-width: 980px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   line-height: 1.5;
   color: var(--gs-muted);
 }
 
 .introMore {
   max-width: 980px;
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
   line-height: 1.5;
   color: var(--gs-text);
 
@@ -316,7 +316,7 @@
 .tableScroll {
   overflow: auto;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
@@ -344,14 +344,14 @@
 
 .sectionTitle {
   margin: 18px 0 8px;
-  font-size: 16px;
+  font-size: var(--gs-fs-lg);
   font-weight: 600;
   color: var(--gs-text);
 }
 
 .muted {
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .badge {
@@ -360,10 +360,10 @@
   gap: 4px;
   padding: 2px 9px;
   border: 1px solid var(--gs-border);
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -397,7 +397,140 @@
 .chartFrame {
   position: relative;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-bg);
   overflow: hidden;
+}
+
+// One tab style for every page: pills, the selected one filled
+.pillTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.pillTab {
+  @include page.chip;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.pillTabActive {
+  @include page.chip-active;
+}
+
+.sectionNav {
+  @include page.section-nav;
+}
+
+.explainer {
+  max-width: 1000px;
+  margin: 0 0 14px;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-base);
+  line-height: 1.5;
+
+  > summary {
+    display: inline-block;
+    color: var(--gs-link);
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: "B8";
+      display: inline-block;
+      width: 14px;
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &[open] > summary::before {
+    content: "BE";
+  }
+}
+
+.explainerBody {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gs-border-strong);
+  background: var(--gs-surface-alt);
+  border-radius: 0 var(--gs-radius) var(--gs-radius) 0;
+  color: var(--gs-text);
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Header of a module page once a result is on screen: the title only
+.introCompact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+
+  > * + * {
+    margin-top: 0;
+  }
+
+  .introTitle {
+    font-size: var(--gs-fs-h2);
+  }
+
+  .introMore {
+    font-size: var(--gs-fs-base);
+  }
+
+  .introMore[open] {
+    flex-basis: 100%;
+  }
+}
+
+// Shown on small screens only, where the settings are behind a drawer
+.openSettings {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .openSettings {
+    display: inline-flex;
+  }
+}
+
+// Picture of an example result on a module page before the first run
+.preview {
+  max-width: 980px;
+  margin: 18px 0 0;
+
+  figcaption {
+    margin-bottom: 8px;
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-base);
+    line-height: 1.45;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--gs-border);
+    border-radius: var(--gs-radius-lg);
+    opacity: 0.75;
+  }
 }

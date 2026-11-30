@@ -5,7 +5,7 @@
   max-width: 1100px;
   margin: 0 0 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   overflow: hidden;
 }
@@ -21,7 +21,7 @@
 }
 
 .caption {
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -29,7 +29,7 @@
 }
 
 .note {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   color: var(--gs-muted);
 }
 
@@ -47,6 +47,6 @@
   max-width: 100%;
   height: min(70vh, 640px);
   border: 1px solid var(--gs-border);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-surface);
 }

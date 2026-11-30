@@ -202,7 +202,7 @@ const CorrelationSettings = ({
       <Field
         labelLeft
         labelWidth={165}
-        label="Trim Low Correlations"
+        label="Trim low correlations"
         helpText="Remove rows and columns that don't have any meaningful correlation values above the threshold. Ignores perfect correlations (±1) to focus on significant partial correlations and reduces heatmap size."
       >
         <CheckBox
@@ -219,7 +219,7 @@ const CorrelationSettings = ({
       
       {correlationSettings?.trimEnabled && (
         <Field
-          label="Trim Threshold"
+          label="Trim threshold"
           labelLeft
           labelWidth={150}
           helpText={`Remove rows/columns with no meaningful correlations above ${localTrimThreshold.toFixed(2)} (excludes ±1 values). Range: 0.05 - 0.2`}

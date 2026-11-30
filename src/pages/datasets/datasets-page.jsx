@@ -9,6 +9,7 @@ import { fetchCorumBenchmark } from "../../store/api/enrichment";
 import { complexRecovery } from "../../utils/integrated";
 import { genePagePath } from "../../utils/geneLinks";
 import { isDrugDataset, isGainDataset, perturbationCountLabel } from "../../utils/perturbationKind";
+import { SiteFooter } from "../../components/site-footer";
 import styles from "./datasets-page.module.scss";
 
 const formatCount = (value) => (typeof value === "number" ? value.toLocaleString("en-US") : "–");
@@ -125,6 +126,14 @@ const ChipGroup = ({ label, options, value, onChange }) => (
     ))}
   </div>
 );
+
+/** Numbers a card shows on their own, read from the processing text of the registry. */
+const processingFacts = (text) => {
+  const value = String(text || "");
+  const cells = value.match(/([\d,]{4,}) cells/);
+  const knockdown = value.match(/median knock-down (?:of )?(\d+(?:\.\d+)?) ?%/i);
+  return { cells: cells ? cells[1] : null, knockdown: knockdown ? `${knockdown[1]} %` : null };
+};
 
 const DatasetsPage = () => {
   const dispatch = useDispatch();
@@ -269,19 +278,22 @@ const DatasetsPage = () => {
             const drug = isDrugDataset(dataset);
             const ownLines = drug ? lineTables.filter((d) => d.parent === dataset.id) : [];
             const recovery = complexRecovery(benchmark?.datasets?.[dataset.id]);
+            const facts = processingFacts(dataset.processing);
             return (
               <article key={dataset.id} className={`${styles.card} ${selected ? styles.cardSelected : ""}`}>
                 <header className={styles.cardHeader}>
                   <h2>{dataset.name || dataset.id}</h2>
                   <span className={styles.badge}>{KIND_LABEL[datasetKind(dataset)]}</span>
                 </header>
-                <div className={styles.id}>{dataset.id}</div>
                 {dataset.description && <p className={styles.description}>{dataset.description}</p>}
 
                 <dl className={styles.facts}>
                   <div>
                     <dt>Cell line</dt>
-                    <dd>{dataset.cellLine || "–"}</dd>
+                    <dd>
+                      {dataset.cellLine || "–"}
+                      {dataset.organ && !drug && <span className={styles.factNote}> · {dataset.organ}</span>}
+                    </dd>
                   </div>
                   <div>
                     <dt>Perturbation</dt>
@@ -306,8 +318,20 @@ const DatasetsPage = () => {
                   </div>
                   <div>
                     <dt>Licence</dt>
-                    <dd>{dataset.license || "–"}</dd>
+                    <dd>{dataset.license || "Not stated by the source"}</dd>
                   </div>
+                  {facts.cells && (
+                    <div>
+                      <dt>Cells</dt>
+                      <dd>{facts.cells}</dd>
+                    </div>
+                  )}
+                  {facts.knockdown && (
+                    <div title="Median fall of the mRNA of the perturbed gene itself, over the perturbations whose target is measured">
+                      <dt>Median knock-down</dt>
+                      <dd>{facts.knockdown}</dd>
+                    </div>
+                  )}
                   {recovery && (
                     <div
                       className={styles.factWide}
@@ -351,6 +375,17 @@ const DatasetsPage = () => {
                   )}
                 </p>
 
+                {(dataset.processing || !dataset.isUserUploaded) && (
+                  <details className={styles.processing} data-testid="dataset-processing">
+                    <summary>How it was processed</summary>
+                    {dataset.processing && <p>{dataset.processing}</p>}
+                    <p>
+                      Name in the API and in exported files: <code>{dataset.id}</code>. The steps common to all
+                      datasets are on the <Link to={ROUTES.METHODS}>Methods</Link> page.
+                    </p>
+                  </details>
+                )}
+
                 {ownLines.length > 0 && (
                   <LineTables
                     lines={cellLine ? [] : matchingLines.filter((d) => d.parent === dataset.id)}
@@ -366,7 +401,7 @@ const DatasetsPage = () => {
                     Correlation
                   </button>
                   <button type="button" className={styles.action} onClick={() => use(dataset, ROUTES.DR)}>
-                    Clustering
+                    Dimensionality reduction
                   </button>
                   {drug ? (
                     <button type="button" className={styles.action} onClick={() => navigate(ROUTES.DRUG)}>
@@ -389,6 +424,8 @@ const DatasetsPage = () => {
         {datasets.length > 0 && shown.length === 0 && (
           <div className={styles.status}>No dataset matches these filters.</div>
         )}
+
+        <SiteFooter />
       </div>
     </div>
   );

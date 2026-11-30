@@ -28,6 +28,12 @@ export const geneLinks = (symbol, info = null) => {
     { label: "Reactome", href: `https://reactome.org/content/query?q=${s}&species=Homo+sapiens` },
     { label: "Harmonizome", href: `https://maayanlab.cloud/Harmonizome/gene/${s}` },
     { label: "Protein Atlas", href: `https://www.proteinatlas.org/search/${s}` },
+    {
+      label: "Open Targets",
+      href: info?.ensembl ? `https://platform.opentargets.org/target/${info.ensembl}` : `https://platform.opentargets.org/search?q=${s}`,
+    },
+    { label: "GTEx", href: `https://gtexportal.org/home/gene/${s}` },
+    { label: "PubMed", href: `https://pubmed.ncbi.nlm.nih.gov/?term=${s}%5BTitle%2FAbstract%5D` },
   ];
 };
 

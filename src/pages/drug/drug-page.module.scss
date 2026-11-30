@@ -7,8 +7,8 @@
   align-items: center;
   height: 24px;
   padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--gs-radius-pill);
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
 }
 
@@ -24,8 +24,8 @@
 }
 
 .id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--gs-mono);
+  font-size: var(--gs-fs-sm);
   color: var(--gs-muted);
 }
 
@@ -40,7 +40,7 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   background: transparent;
 
   // The UI library gives table cells a light background and striping; this table
@@ -66,7 +66,7 @@
     // rows that scroll under it
     background: var(--gs-bg);
     padding-bottom: 4px;
-    font-size: 11px;
+    font-size: var(--gs-fs-xs);
     font-weight: 600;
     text-align: left;
     color: var(--gs-muted);
@@ -113,11 +113,11 @@
 .smallTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 
   th {
     padding: 2px 4px 4px;
-    font-size: 11px;
+    font-size: var(--gs-fs-xs);
     font-weight: 600;
     text-align: left;
     color: var(--gs-muted);
@@ -132,5 +132,5 @@
 
 .mechanism {
   color: var(--gs-muted) !important;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 }

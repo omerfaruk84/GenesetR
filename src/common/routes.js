@@ -25,6 +25,7 @@ const ROUTES = Object.freeze({
   CELL_CYCLE: "/cell-cycle",
   UPLOAD_DATASET: "/upload-dataset",
   ABOUTUS: "/about",
+  METHODS: "/methods",
 });
 
 /**
@@ -75,4 +76,4 @@ export const isActiveTab = (currentPath, navPath) => {
   );
 };
 
-export { ROUTES, DR_METHOD_KEYS, drMethodKey };
+export { ROUTES, DR_METHOD_KEYS, drMethodKey, normalizePath };

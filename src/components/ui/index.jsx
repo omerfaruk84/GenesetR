@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   FaCheckCircle,
   FaExclamationCircle,
@@ -8,7 +8,8 @@ import {
 import { Link } from "react-router-dom";
 import styles from "./ui.module.scss";
 import { divergingStyle } from "../../utils/palette";
-import { usePalette } from "../../utils/theme";
+import { usePalette, useTheme } from "../../utils/theme";
+import { usePageResult } from "../../store/results/usePageResult";
 
 const cx = (...names) => names.filter(Boolean).join(" ");
 
@@ -152,13 +153,18 @@ export const Panel = ({ title, subtitle, actions, flush = false, className, body
 export const ModuleIntro = ({ title, description, features = [], expanded, onChange, defaultExpanded, children }) => {
   const [lead, ...more] = [].concat(description || []).filter(Boolean);
   const hasMore = more.length > 0 || features.length > 0;
+  // With a result on screen the header shrinks to its title, so the chart or
+  // table starts near the top; the description moves into the folded block.
+  const { hasResult, running, previewKey } = usePageResult();
+  const compact = hasResult && !running;
   return (
-    <header className={styles.intro}>
+    <header className={cx(styles.intro, compact && styles.introCompact)} data-compact={compact || undefined}>
       <h1 className={styles.introTitle}>{title}</h1>
-      {lead && <p className={styles.introLead}>{lead}</p>}
-      {hasMore && (
+      {lead && !compact && <p className={styles.introLead}>{lead}</p>}
+      {(hasMore || (compact && lead)) && (
         <details className={styles.introMore}>
-          <summary>More about this page</summary>
+          <summary>{compact ? "About this page" : "More about this page"}</summary>
+          {compact && lead && <p>{lead}</p>}
           {more.map((text, index) => (
             <p key={index}>{text}</p>
           ))}
@@ -171,8 +177,59 @@ export const ModuleIntro = ({ title, description, features = [], expanded, onCha
           )}
         </details>
       )}
+      {!hasResult && !running && previewKey && (
+        <button
+          type="button"
+          className={cx(styles.button, styles.primary, styles.openSettings)}
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT))}
+        >
+          Open the settings
+        </button>
+      )}
       {children}
     </header>
+  );
+};
+
+/** Name of the window event that opens the settings sidebar on a small screen. */
+export const OPEN_SETTINGS_EVENT = "genesetr:open-settings";
+
+const PREVIEW_CAPTIONS = {
+  correlation: "Correlation map of the Mediator complex in K562: subunits of one module cluster together.",
+  dr: "The Mediator subunits on a PCA map, with the clusters found on it.",
+  heatmap: "z-scores of the Mediator genes under the knock-down of each subunit.",
+  genesignature: "Every knock-down scored by an unfolded-protein-response signature; HSPA5 stands out.",
+  "deregulated-genes": "Genes that the knock-downs of the Mediator subunits change in common.",
+  expressionanalyzer: "One gene from both sides: what its knock-down changes and what changes it.",
+  "multidataset-comparison": "The effects of one gene side by side in the genome-wide datasets.",
+  pathfinder: "Knock-down paths between the subunits of the Mediator complex.",
+  "gene-regulation": "The network around ATF4: the knock-downs that change it and the genes it changes.",
+};
+
+/**
+ * What a result of this page looks like, shown before the first run: a
+ * screenshot of the page's own example (one picture per theme). Nothing is
+ * shown when the picture is missing.
+ */
+export const ModulePreview = () => {
+  const { hasResult, running, previewKey } = usePageResult();
+  const theme = useTheme() === "dark" ? "dark" : "light";
+  const [missing, setMissing] = useState(false);
+  if (missing || hasResult || running || !previewKey) return null;
+  return (
+    <figure className={styles.preview} data-testid="module-preview">
+      <figcaption>
+        <strong>Example result.</strong> {PREVIEW_CAPTIONS[previewKey]} Load it with the Example button of the gene
+        list in the settings.
+      </figcaption>
+      <img
+        key={theme}
+        src={`${process.env.PUBLIC_URL}/images/modules/${previewKey}-${theme}.jpg`}
+        alt=""
+        loading="lazy"
+        onError={() => setMissing(true)}
+      />
+    </figure>
   );
 };
 
@@ -210,4 +267,81 @@ export const Badge = ({ tone = "default", label, title, children }) => (
     {label && <span className={styles.badgeKey}>{label}:</span>}
     {children}
   </span>
+);
+
+/**
+ * The one tab style of the application: a row of pills, the selected one
+ * filled. Takes the same props as the UI library's `Tabs`
+ * (`value` = { value, label } or a plain value, `options`, `onChange` with an
+ * event-like `{ target: { value, label } }`), so it can replace it in place.
+ */
+export const PillTabs = ({ name, value, options = [], onChange, label, className }) => {
+  const current = value && typeof value === "object" ? value.value : value;
+  return (
+    <div className={cx(styles.pillTabs, className)} role="tablist" aria-label={label || name}>
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          role="tab"
+          disabled={option.disabled}
+          aria-selected={option.value === current}
+          className={cx(styles.pillTab, option.value === current && styles.pillTabActive)}
+          onClick={() => onChange && onChange({ target: { name, value: option.value, label: option.label } })}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Menu of the sections of a long page; it stays in view while the page
+ * scrolls. sections: [{ id, label }] - `id` is the id of the section element.
+ */
+export const SectionNav = ({ sections = [], label = "Sections of this page" }) => {
+  const [present, setPresent] = useState(null);
+  const key = sections.filter(Boolean).map((section) => section.id).join("|");
+  useEffect(() => {
+    // Sections that fetch their own data appear later, or not at all
+    const check = () => {
+      const ids = key.split("|").filter((id) => {
+        const element = document.getElementById(id);
+        return element && element.offsetHeight > 0;
+      });
+      setPresent((before) => (before && before.join("|") === ids.join("|") ? before : ids));
+    };
+    check();
+    const timer = window.setInterval(check, 1000);
+    return () => window.clearInterval(timer);
+  }, [key]);
+  const visible = sections.filter(Boolean).filter((section) => !present || present.includes(section.id));
+  if (visible.length < 2) return null;
+  const go = (event, id) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  return (
+    <nav className={styles.sectionNav} aria-label={label}>
+      {visible.map((section) => (
+        <a key={section.id} href={`#${section.id}`} onClick={(event) => go(event, section.id)}>
+          {section.label}
+        </a>
+      ))}
+    </nav>
+  );
+};
+
+/**
+ * Text that is folded away under a one-line summary: the method behind a
+ * table, how a number is calculated. Keeps pages short above their controls.
+ */
+export const Explainer = ({ summary = "How this is calculated", children, className }) => (
+  <details className={cx(styles.explainer, className)}>
+    <summary>{summary}</summary>
+    <div className={styles.explainerBody}>{children}</div>
+  </details>
 );

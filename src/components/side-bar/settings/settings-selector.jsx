@@ -269,7 +269,7 @@ const SettingsSelector = ({ pathname }) => {
         ),
       },
       {
-        settingsName: "Deregulated Genes Settings",
+        settingsName: "Deregulated genes",
         settings: <DeregulatedGenesSettings />,
       },
     ],

@@ -39,7 +39,7 @@ div.edgeArea div[class*="labelLeft"] {
 
   > summary {
     cursor: pointer;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
     font-weight: 600;
     color: var(--gs-muted);
     padding: 4px 0;

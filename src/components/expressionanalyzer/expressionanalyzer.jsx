@@ -1,5 +1,5 @@
 import { PlotHelp } from "../plot-help";
-import { ChartLegend, EmptyState, Notice, Panel, Toolbar } from "../ui";
+import { ChartLegend, EmptyState, Notice, Panel, Toolbar, PillTabs as Tabs } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
 import { useChartTheme, haloLabel, exportToolbox } from "../../utils/chartTheme";
 
@@ -9,7 +9,6 @@ import { safeJsonParse } from "../../utils/jsonUtils";
 import {
   Spacer,
   ButtonGroup,
-  Tabs,
   Field,
   Select,
 } from "@oliasoft-open-source/react-ui-library";
@@ -1100,11 +1099,10 @@ const ExpressionAnalyzer = ({
             markLine: {
               symbol: ["none", "none"],
               data: [
-                { xAxis: meanC, name: "mean (ctrl)" },
-                { xAxis: medC, name: "median (ctrl)" },
+                { xAxis: meanC, name: "control mean", label: { formatter: "{b}", position: "insideEndBottom" } },
+                { xAxis: medC, name: "control median", lineStyle: { type: "dotted" }, label: { show: false } },
               ],
               lineStyle: { color: controlColor, type: "dashed" },
-              label: { formatter: "{b}" },
             },
           },
           {
@@ -1119,11 +1117,10 @@ const ExpressionAnalyzer = ({
             markLine: {
               symbol: ["none", "none"],
               data: [
-                { xAxis: meanT, name: "mean (pert)" },
-                { xAxis: medT, name: "median (pert)" },
+                { xAxis: meanT, name: "perturbation mean", label: { formatter: "{b}", position: "insideEndTop" } },
+                { xAxis: medT, name: "perturbation median", lineStyle: { type: "dotted" }, label: { show: false } },
               ],
               lineStyle: { color: targetColor, type: "dashed" },
-              label: { formatter: "{b}" },
             },
           },
         ],
@@ -1208,15 +1205,16 @@ const ExpressionAnalyzer = ({
               data: [
                 {
                   xAxis: meanC,
-                  name: "mean (ctrl)",
+                  name: "control mean",
                   lineStyle: { color: controlColor, type: "dashed" },
-                  label: { formatter: "{b}" },
+                  // the two means are often close: one label at each end of its line
+                  label: { formatter: "{b}", position: "start", distance: 4 },
                 },
                 {
                   xAxis: meanT,
-                  name: "mean (pert)",
+                  name: "perturbation mean",
                   lineStyle: { color: targetColor, type: "dashed" },
-                  label: { formatter: "{b}" },
+                  label: { formatter: "{b}", position: "end", distance: 4 },
                 },
                 {
                   yAxis: 0,

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { fetchAtlasGene } from "../../store/api/atlas";
 import { ATLAS_AXES, AXIS_TEXT, atlasPath, evidenceName, libraryName, percent, visiblePredictions } from "../../utils/atlas";
 import { shortSetName } from "../../utils/integrated";
+import { Explainer } from "../../components/ui";
 import styles from "./gene-page.module.scss";
 
 const TOP = 5;
@@ -39,10 +40,15 @@ const GeneAtlas = ({ symbol }) => {
       <h2>Function atlas</h2>
       <p className={styles.help}>
         Where {gene.symbol} sits among all genes: on the knock-down map with the genes whose loss has the same
-        consequences, on the co-regulation map with the genes that respond to the same perturbations. A predicted
-        function says that {gene.symbol} behaves like the genes of a set, not that it is a member; the confidence is
-        the share of equally strong predictions that are an existing annotation (a lower bound).
+        consequences, on the co-regulation map with the genes that respond to the same perturbations.
       </p>
+      <Explainer summary="How to read a predicted function">
+        <p>
+          A predicted function says that {gene.symbol} behaves like the genes of a set, not that it is a member. The
+          confidence is the share of equally strong predictions that are an existing annotation (a lower bound). More
+          on the <Link to="/methods#atlas">Methods</Link> page.
+        </p>
+      </Explainer>
       <div className={styles.openIn}>
         <Link className={styles.action} to={atlasPath({ tab: "map", axis: firstAxis, gene: gene.symbol, module: places[0]?.side.position.module?.id })}>
           Open in the Function atlas

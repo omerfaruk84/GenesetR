@@ -20,7 +20,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
 
   return (
     <>
-      <Field label="Distance Metric" helpText="Method for calculating distances between data points. Euclidean works well for most cases, while correlation is useful for gene expression data.">
+      <Field label="Distance metric" helpText="Method for calculating distances between data points. Euclidean works well for most cases, while correlation is useful for gene expression data.">
         <Select
           onChange={({ target: { value } }) =>
             tsneSettingsChanged({
@@ -51,7 +51,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
       </Field>
 
       <AdvancedSection>
-      <Field label="Learning Rate" helpText="Step size of the optimisation. Automatic (sample count / 12) suits most data.">
+      <Field label="Learning rate" helpText="Step size of the optimisation. Automatic (sample count / 12) suits most data.">
         <Select
           onChange={({ target: { value } }) =>
             tsneSettingsChanged({
@@ -67,7 +67,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
         />
       </Field>
 
-      <Field label="Number Of Iterations" helpText="Maximum number of optimization iterations. More iterations may improve quality but increase computation time. Typical range: 1000-5000.">
+      <Field label="Number of iterations" helpText="Maximum number of optimization iterations. More iterations may improve quality but increase computation time. Typical range: 1000-5000.">
         <div className={styles.inputRange}>
           <Slider
             label={tsneSettings?.n_iter}
@@ -83,7 +83,7 @@ const TsneSettings = ({ tsneSettings, coreSettings, tsneSettingsChanged }) => {
           />
         </div>
       </Field>
-      <Field label="Early Exaggeration" helpText="How strongly clusters are pulled apart in the first iterations (factor; default 12).">
+      <Field label="Early exaggeration" helpText="How strongly clusters are pulled apart in the first iterations (factor; default 12).">
         <div className={styles.inputRange}>
           <Slider
             label={tsneSettings?.earlyExaggeration}

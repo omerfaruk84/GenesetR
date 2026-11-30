@@ -69,7 +69,7 @@ const GeneDrugs = ({ symbol, datasetNames = {} }) => {
     <section className={styles.section} data-testid="gene-drugs">
       <h2>Drugs</h2>
       <p className={styles.help}>
-        From the Tahoe-100M drug screen (379 small molecules in 47 cancer cell lines). Drug names open the drug page.
+        From the Tahoe-100M screen of small molecules in cancer cell lines. Drug names open the drug page.
       </p>
       <div className={styles.columns}>
         <div className={styles.card}>

@@ -20,7 +20,7 @@
   text-align: center;
 
   h1 {
-    font-size: 26px;
+    font-size: var(--gs-fs-h1);
     margin-bottom: 10px;
   }
 
@@ -45,7 +45,7 @@
   margin: 40px auto;
   padding: 16px 20px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
   text-align: center;
 }
@@ -68,7 +68,7 @@
 }
 
 .geneName {
-  font-size: 17px;
+  font-size: var(--gs-fs-xl);
   color: var(--gs-muted);
 }
 
@@ -89,14 +89,14 @@
 
 .muted {
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .help {
   max-width: 980px;
   margin: 4px 0 10px;
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -127,7 +127,7 @@
 
   h2 {
     margin: 0 0 4px;
-    font-size: 19px;
+    font-size: var(--gs-fs-h2);
   }
 }
 
@@ -168,7 +168,7 @@
   display: inline-block;
   min-width: 52px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: var(--gs-radius-sm);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -184,7 +184,7 @@
 
 .matrix {
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
 
   th {
     padding: 4px 8px;
@@ -245,12 +245,12 @@
   overflow-x: auto;
   padding: 14px 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 
   h3 {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
   }
 }
 
@@ -262,7 +262,7 @@
 
 .rankedTitle {
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -281,9 +281,88 @@
   justify-content: space-between;
   gap: 8px;
   padding: 2px 0;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 }
 
 .cardActions {
   margin: 0 0 10px;
+}
+
+// Targets of the section menu: leave room for the menu when scrolled to
+.anchor {
+  scroll-margin-top: 52px;
+}
+
+.source {
+  color: var(--gs-faint);
+  font-size: var(--gs-fs-sm);
+}
+
+// The gene at a glance: numbers and one chart above the tables
+.overview {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 14px;
+  align-items: start;
+  margin-top: 6px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+
+.tile {
+  padding: 10px 12px;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+
+  dt {
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 4px 0 0;
+  }
+
+  strong {
+    display: block;
+    color: var(--gs-text);
+    font-size: var(--gs-fs-xl);
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-sm);
+    line-height: 1.35;
+  }
+}
+
+.overviewChart {
+  min-width: 0;
+  padding: 10px 12px 4px;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+
+  h3 {
+    margin: 0;
+    color: var(--gs-text);
+    font-size: var(--gs-fs-md);
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 900px) {
+  .overview {
+    grid-template-columns: 1fr;
+  }
 }

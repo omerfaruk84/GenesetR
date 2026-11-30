@@ -43,6 +43,32 @@
   --gs-warning-soft: #fdf3dc;
   --gs-danger: #b3261e;
   --gs-danger-soft: #fdecea;
+
+  /* Type, radius and spacing scales. Pages use these instead of pixel values,
+     so sizes stay on one scale (no 12.5px or 13.5px in between). */
+  --gs-font: Inter, "Noto Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gs-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --gs-fs-xs: 11px;
+  --gs-fs-sm: 12px;
+  --gs-fs-base: 13px;
+  --gs-fs-md: 14px;
+  --gs-fs-lead: 15px;
+  --gs-fs-lg: 16px;
+  --gs-fs-xl: 18px;
+  --gs-fs-h2: 20px;
+  --gs-fs-h1: 26px;
+  --gs-radius-sm: 4px;
+  --gs-radius: 6px;
+  --gs-radius-lg: 8px;
+  --gs-radius-pill: 999px;
+  --gs-space-1: 4px;
+  --gs-space-2: 8px;
+  --gs-space-3: 12px;
+  --gs-space-4: 16px;
+  --gs-space-5: 24px;
+  --gs-space-6: 32px;
+  --gs-control-h: 32px;
+  --gs-control-h-sm: 28px;
 }
 
 html[data-gs-theme="dark"] {
@@ -85,6 +111,23 @@ html[data-gs-theme="dark"] {
 body {
   background: var(--gs-bg);
   color: var(--gs-text);
+}
+
+/* An error in a status box of a page without the sidebar (class "status" of
+   its stylesheet, role="alert"): the danger colours, as in Notice. */
+[class*="_status__"][role="alert"],
+[class*="_warning__"][role="alert"] {
+  border: 1px solid var(--gs-danger);
+  border-left-width: 3px;
+  border-radius: var(--gs-radius);
+  background: var(--gs-danger-soft);
+  color: var(--gs-text);
+}
+
+/* Keyboard focus is always visible, also on elements that define no focus style */
+:where(a, button, select, summary, [role="button"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--gs-focus);
+  outline-offset: 2px;
 }
 
 /* The UI library (sidebar, inputs, selects, buttons) has its own variables.

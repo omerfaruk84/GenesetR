@@ -9,17 +9,17 @@
 
   h1 {
     margin: 0 0 6px;
-    font-size: 26px;
+    font-size: var(--gs-fs-h1);
   }
 
   h2 {
     margin: 0;
-    font-size: 21px;
+    font-size: var(--gs-fs-h2);
   }
 
   h3 {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
   }
 }
 
@@ -36,7 +36,7 @@
 }
 
 .citation {
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .toolbar,
@@ -68,7 +68,7 @@
   align-items: center;
   gap: 4px;
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .input,
@@ -76,11 +76,11 @@
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 
   &:focus {
     border-color: var(--gs-accent);
@@ -126,15 +126,15 @@
   align-items: center;
   padding: 2px 10px;
   border: 1px solid var(--gs-border);
-  border-radius: 999px;
+  border-radius: var(--gs-radius-pill);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 }
 
 .muted {
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -142,7 +142,7 @@
   margin-top: 12px;
   padding: 14px 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
 }
 
@@ -166,7 +166,7 @@
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
@@ -177,7 +177,7 @@
 .chartNote {
   padding: 0 6px;
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 }
 
@@ -197,7 +197,7 @@
 .pairsScroll {
   max-height: 452px;
   overflow: auto;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
 
   .table {
     font-size: inherit;
@@ -272,7 +272,7 @@
 
 .secondaryLink {
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   text-decoration: none;
   white-space: nowrap;
 
@@ -289,7 +289,7 @@
   background: none;
   color: var(--gs-link);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   cursor: pointer;
 
   &:hover {
@@ -334,7 +334,7 @@
 .reading {
   max-width: 1000px;
   margin: 8px 0 12px;
-  font-size: 14.5px;
+  font-size: var(--gs-fs-md);
   line-height: 1.55;
 }
 
@@ -364,12 +364,12 @@
 
   dt {
     color: var(--gs-muted);
-    font-size: 12px;
+    font-size: var(--gs-fs-sm);
   }
 
   dd {
     margin: 2px 0 0;
-    font-size: 14px;
+    font-size: var(--gs-fs-md);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -387,13 +387,13 @@
 .how {
   margin-top: 22px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 
   summary {
     padding: 10px 16px;
     color: var(--gs-text);
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
     font-weight: 600;
     cursor: pointer;
   }
@@ -411,7 +411,7 @@
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 6px 14px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   line-height: 1.45;
 
   dt {

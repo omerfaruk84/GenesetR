@@ -399,7 +399,7 @@ const PrecomputedDrSettings = ({
                     type: "Warning",
                     icon: true,
                     content: "Result computed but could not be auto-loaded. Please try 'Load Selected Result'.",
-                    details: error.message || "Unknown error",
+                    details: error.message || "The server gave no reason. Try again in a moment.",
                   },
                 });
               } finally {
@@ -462,8 +462,8 @@ const PrecomputedDrSettings = ({
         message: {
           type: "Error",
           icon: true,
-          content: "Error computing data",
-          details: error.message || "Unknown error",
+          content: "The map could not be computed",
+          details: error.message || "The server gave no reason. Try again in a moment.",
         },
       });
     } finally {
@@ -548,7 +548,7 @@ const PrecomputedDrSettings = ({
           message: {
             type: "Error",
             icon: true,
-            content: "Error loading data",
+            content: "The map could not be loaded",
             details: errorMessage,
           },
         });
@@ -644,7 +644,7 @@ const PrecomputedDrSettings = ({
       {precomputedDrSettings?.concatenationMode !== "genes" && (
       <>
       <Field
-        label="HVG Strategy"
+        label="HVG strategy"
         labelLeft
         labelWidth="130px"
         helpText="Select how to combine HVGs across cell lines"
@@ -708,7 +708,7 @@ const PrecomputedDrSettings = ({
       </>
       )}
       <Field
-        label="DR Method"
+        label="DR method"
         labelLeft
         labelWidth="130px"
         helpText="Dimensionality reduction method"
@@ -730,7 +730,7 @@ const PrecomputedDrSettings = ({
       </Field>
 
       <Field
-        label="Cell Lines"
+        label="Cell lines"
         labelLeft
         labelWidth="130px"
         helpText="Select cell lines to include (multi-select)"
@@ -786,7 +786,7 @@ const PrecomputedDrSettings = ({
       </Field>
 
       <Field
-        label="View Mode"
+        label="View mode"
         labelLeft
         labelWidth="130px"
         helpText="Choose between 2D and 3D visualization (3D requires PC3 data)"
@@ -809,7 +809,7 @@ const PrecomputedDrSettings = ({
       </Field>
 
       <Field
-        label="Color By"
+        label="Colour by"
         labelLeft
         labelWidth="130px"
         helpText={
@@ -824,7 +824,7 @@ const PrecomputedDrSettings = ({
               ? "cluster" // Force cluster mode in 'genes' mode
               : (precomputedDrSettings?.colorBy || "cellLine")
           }
-          placeholder="Select color mode..."
+          placeholder="Select what to colour by..."
           options={
             precomputedDrSettings?.concatenationMode === "genes"
               ? [{ label: "Cluster", value: "cluster" }] // Only show cluster option in 'genes' mode
@@ -852,7 +852,7 @@ const PrecomputedDrSettings = ({
       </Field>
 
       <Field
-        label="Concatenation Mode"
+        label="Concatenation mode"
         labelLeft
         labelWidth="130px"
         helpText="How to combine datasets: 'samples' (original) or 'genes' (new gene_cellline approach)"
@@ -879,7 +879,7 @@ const PrecomputedDrSettings = ({
       {precomputedDrSettings?.concatenationMode === "genes" && (
         <>
           <Field
-            label="Use Common Perturbations Only"
+            label="Use common perturbations only"
             labelLeft
             labelWidth="130px"
             helpText="If enabled, use only perturbations present in ALL cell lines (recommended). Avoids zeros that can affect DR quality."
@@ -911,7 +911,7 @@ const PrecomputedDrSettings = ({
           </Field>
 
           <Field
-            label="Top Gene_Celllines"
+            label="Top genes per cell line"
             labelLeft
             labelWidth="130px"
             helpText="Number of most variable gene_cellline combinations to use"
@@ -951,7 +951,7 @@ const PrecomputedDrSettings = ({
       {precomputedDrSettings?.concatenationMode === "samples" && (
         <>
           <Field
-            label="Batch Correction (Harmony)"
+            label="Batch correction (Harmony)"
             labelLeft
             labelWidth="130px"
             helpText="Enable Harmony batch correction to align perturbations across cell lines. Removes cell line batch effects while preserving biological variation."
@@ -989,7 +989,7 @@ const PrecomputedDrSettings = ({
           {precomputedDrSettings?.useBatchCorrection && (
             <>
               <Field
-                label="Harmony Theta"
+                label="Harmony theta"
                 labelLeft
                 labelWidth="130px"
                 helpText="Diversity clustering penalty (higher = more aggressive batch correction). Default: 1.0"
@@ -1025,7 +1025,7 @@ const PrecomputedDrSettings = ({
               </Field>
 
               <Field
-                label="Harmony Max Iterations"
+                label="Harmony max iterations"
                 labelLeft
                 labelWidth="130px"
                 helpText="Maximum iterations for Harmony convergence. Default: 10"

@@ -36,7 +36,7 @@
     height: 30px;
     border-radius: 2px; //$border-radius-base;
     outline-offset: -2px;
-    font-size: 12px;
+    font-size: var(--gs-fs-sm);
     resize: none;
     margin: 0px 3px;
     line-height: 18px;
@@ -45,7 +45,7 @@
 
   textarea.studyViewFocus {
     height: 5em;
-    font-size: 13px;
+    font-size: var(--gs-fs-base);
   }
 }
 
@@ -93,7 +93,7 @@
     background: var(--gs-warning-soft);
     color: var(--gs-warning);
     white-space: nowrap;
-    border-radius: 15px;
+    border-radius: var(--gs-radius-lg);
     padding-right:8px;
     
     .icon {
@@ -109,7 +109,7 @@
     background: var(--gs-success-soft);
     color: var(--gs-success);
     white-space: nowrap;
-    border-radius: 15px;
+    border-radius: var(--gs-radius-lg);
     padding-right:8px;
     
     .icon {
@@ -125,7 +125,7 @@
     background: var(--gs-up-soft);
     color: var(--gs-up);
     white-space: nowrap;
-    border-radius: 15px;
+    border-radius: var(--gs-radius-lg);
     padding-right:8px;
     
     .icon {

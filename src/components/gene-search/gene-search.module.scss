@@ -5,7 +5,7 @@
   width: 100%;
   max-width: 520px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
 
   &:focus-within {
@@ -29,7 +29,7 @@
   outline: 0;
   background: transparent;
   color: var(--gs-text);
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   font-family: inherit;
 }
 
@@ -38,10 +38,10 @@
   margin-right: 4px;
   padding: 0 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-accent);
   color: var(--gs-on-accent);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   font-weight: 600;
   cursor: pointer;
 
@@ -56,13 +56,13 @@
 
   .input {
     height: 46px;
-    font-size: 16px;
+    font-size: var(--gs-fs-lg);
   }
 
   .go {
     height: 36px;
     padding: 0 18px;
-    font-size: 14px;
+    font-size: var(--gs-fs-md);
   }
 }
 
@@ -76,7 +76,7 @@
   padding: 4px;
   list-style: none;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
   max-height: 320px;
@@ -90,7 +90,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 7px 10px;
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
   cursor: pointer;
 }
 
@@ -104,7 +104,7 @@
 }
 
 .meta {
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   color: var(--gs-muted);
   white-space: nowrap;
 }

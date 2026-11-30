@@ -142,7 +142,7 @@ describe("gain-of-function datasets", () => {
     expect(effectParticiple(TFATLAS)).toBe("overexpressed");
     expect(effectParticiple(K562)).toBe("knocked down");
     expect(effectLabel(TFATLAS)).toBe("Overexpression");
-    expect(effectLabel(undefined)).toBe("Knockdown");
+    expect(effectLabel(undefined)).toBe("Knock-down");
   });
 
   test("the effect travels with the selected dataset", () => {

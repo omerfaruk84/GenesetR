@@ -132,7 +132,7 @@ const SimilarityMatrix = ({ lists, colors, overlaps, background, onBackgroundCha
                           className={active ? styles.matrixActive : undefined}
                           style={{
                             background: `rgba(${highlightRgb}, ${0.08 + strength * 0.72})`,
-                            color: strength > 0.55 ? "#fff" : undefined,
+                            color: strength > 0.55 ? "var(--gs-bg)" : undefined,
                           }}
                           onClick={() => onSelectPair(p, pairKey(p))}
                           title={`${p.a} ∩ ${p.b}\n${p.overlap} shared (expected ${p.expected.toFixed(1)})\nJaccard ${p.jaccard.toFixed(3)}\nP ${formatP(p.pValue)}, q ${formatP(p.qValue)}\nClick to list the shared genes`}

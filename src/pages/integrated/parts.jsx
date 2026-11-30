@@ -17,7 +17,7 @@ import {
   rowName,
   shortSetName,
 } from "../../utils/integrated";
-import { DivergingValue } from "../../components/ui";
+import { DivergingValue, Explainer } from "../../components/ui";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import styles from "./integrated-page.module.scss";
 
@@ -139,8 +139,10 @@ export const Explain = ({ summary, children }) => {
   const contexts = summary ? Object.keys(summary.contexts || {}).length : 0;
   const corrected = correctedCount(summary);
   return (
-    <p className={styles.explain} data-testid="integrated-explain">
-      {children}{" "}
+    <div data-testid="integrated-explain">
+      <p className={styles.explain}>{children} Open a row for the value in each dataset.</p>
+      <Explainer summary="How the columns are calculated">
+      <p>
       <strong>Meta z</strong> combines the z-scores of the loss-of-function datasets (CRISPRi and knock-out
       {datasets ? `; ${datasets} datasets in ${contexts} cell contexts` : ""}) that have the pair: their sum divided by
       the square root of their number. <strong>Datasets</strong> is how many have the pair, <strong>Supporting</strong>{" "}
@@ -148,11 +150,16 @@ export const Explain = ({ summary, children }) => {
       <strong>Contexts</strong> in how many distinct cell types the supporting datasets are, out of the cell types that
       have the pair. Several datasets share a cell type, so the number of contexts is the honest count of
       reproductions. An effect that is missing in a small screen is not evidence of absence: small screens perturb and
-      measure fewer genes. Open a row for the value in each dataset. The values here are corrected for technical
+      measure fewer genes.
+      </p>
+      <p>
+      The values here are corrected for technical
       variation{corrected ? ` (${corrected.corrected} of the ${corrected.total} datasets have enough knock-downs of unexpressed genes to estimate it)` : ""} and rescaled per
       dataset, so they can differ slightly from the per-dataset pages. <strong>q</strong> is the false discovery rate
-      of a meta z.
-    </p>
+      of a meta z. More on the <Link to="/methods#integrated">Methods</Link> page.
+      </p>
+      </Explainer>
+    </div>
   );
 };
 

@@ -3,7 +3,7 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   filter: true,
   genesTolabel: "",
-  selectedGene: "AAAS",
+  selectedGene: "ATF4",
   corrType: "spearman",
   targetList: "",
   //absoluteZScore,

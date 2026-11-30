@@ -8,7 +8,7 @@
 }
 
 .searchLabel {
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   font-weight: 600;
   color: var(--gs-text);
 }
@@ -20,11 +20,11 @@
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--gs-border-strong);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface);
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
 
   &::placeholder {
     color: var(--gs-faint);

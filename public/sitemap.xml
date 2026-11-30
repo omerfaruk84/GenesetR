@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://genesetr.uio.no/</loc></url>
+  <url><loc>https://genesetr.uio.no/gene</loc></url>
+  <url><loc>https://genesetr.uio.no/drug</loc></url>
+  <url><loc>https://genesetr.uio.no/datasets</loc></url>
+  <url><loc>https://genesetr.uio.no/integrated</loc></url>
+  <url><loc>https://genesetr.uio.no/atlas</loc></url>
+  <url><loc>https://genesetr.uio.no/screen</loc></url>
+  <url><loc>https://genesetr.uio.no/interactions</loc></url>
+  <url><loc>https://genesetr.uio.no/cell-cycle</loc></url>
+  <url><loc>https://genesetr.uio.no/tf-regulators</loc></url>
+  <url><loc>https://genesetr.uio.no/project-signature</loc></url>
+  <url><loc>https://genesetr.uio.no/upload-dataset</loc></url>
+  <url><loc>https://genesetr.uio.no/correlation</loc></url>
+  <url><loc>https://genesetr.uio.no/dr</loc></url>
+  <url><loc>https://genesetr.uio.no/heatmap</loc></url>
+  <url><loc>https://genesetr.uio.no/genesignature</loc></url>
+  <url><loc>https://genesetr.uio.no/deregulated-genes</loc></url>
+  <url><loc>https://genesetr.uio.no/expressionanalyzer</loc></url>
+  <url><loc>https://genesetr.uio.no/multidataset-comparison</loc></url>
+  <url><loc>https://genesetr.uio.no/pathfinder</loc></url>
+  <url><loc>https://genesetr.uio.no/gene-regulation</loc></url>
+  <url><loc>https://genesetr.uio.no/genelists</loc></url>
+  <url><loc>https://genesetr.uio.no/methods</loc></url>
+  <url><loc>https://genesetr.uio.no/about</loc></url>
+</urlset>

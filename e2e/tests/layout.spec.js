@@ -83,7 +83,7 @@ test("the start page has no release pop-up and loads its images from the app fol
   await mockApi(page);
   const errors = watchErrors(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "GeneSetR" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What does a gene do, and what controls it?" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   for (const img of await page.locator("img").all()) {
     await expect.poll(() => img.evaluate((node) => node.complete && node.naturalWidth > 0)).toBe(true);

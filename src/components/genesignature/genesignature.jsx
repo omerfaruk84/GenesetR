@@ -3,7 +3,6 @@ import React, { useState, useMemo, useCallback, useRef } from "react";
 import {
   Spacer,
   ButtonGroup,
-  Tabs,
   Toggle,
 } from "@oliasoft-open-source/react-ui-library";
 import { FaChartBar, FaTable, FaSortAmountUpAlt, FaSortAmountDownAlt } from "react-icons/fa";
@@ -43,7 +42,7 @@ import { trimmedMeanSd } from "../../utils/robustStats";
 import { isDrugDataset } from "../../utils/perturbationKind";
 import { mergeLabelValues, scaleFactorOf, scaledAverage } from "../../utils/datasetJoin";
 import { withErrorBoundary } from "../error-boundary";
-import { Toolbar, ToolbarButton, ChartLegend, EmptyState, Notice } from "../ui";
+import { Toolbar, ToolbarButton, ChartLegend, EmptyState, Notice, PillTabs as Tabs } from "../ui";
 import { rgba, stableUnit } from "../../utils/chartStyle";
 import { formatQ } from "../../utils/integrated";
 import { SIGNIFICANCE_NOTE, multiSignificance, significanceAt, significanceTitle, RANDOM_Z_KEY, Q_KEY } from "../../utils/signatureSignificance";
@@ -244,26 +243,26 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   );
   
   const [selectedTab, setSelectedTab] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
   const [genelists, setGeneLists] = useState([]);
   
   // Enrichment tabs for table views
   const [enrichmentTabTable, setEnrichmentTabTable] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
   const [enrichmentTabSimilar, setEnrichmentTabSimilar] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
   const [enrichmentTabMulti, setEnrichmentTabMulti] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
   const [enrichmentTabMultiSimilar, setEnrichmentTabMultiSimilar] = useState({
-    label: "Geneset Enrichment",
+    label: "Gene-set enrichment",
     value: "gsea",
   });
 
@@ -1344,7 +1343,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
   //For tabs under the table
   const tabOptions = [
     {
-      label: "Geneset Enrichment",
+      label: "Gene-set enrichment",
       value: "gsea",
     },
     /*    {
@@ -1986,7 +1985,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               )}
               {multiMissingDatasets.length > 0 && (
                 <div>
-                  Missing datasets: {multiMissingDatasets.join(", ")}{Object.keys(cacheForFormula || {}).length > 0 ? " (will auto-calculate shortly)" : " (click Calculate to run)"}.
+                  Missing datasets: {multiMissingDatasets.join(", ")}{Object.keys(cacheForFormula || {}).length > 0 ? " (will auto-calculate shortly)" : " (press Score signature to run)"}.
                 </div>
               )}
               {multiErroredDatasets.length > 0 && (
@@ -2048,7 +2047,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
             <EmptyState
               title={
                 Object.keys(cacheForFormula || {}).length === 0
-                  ? "Click Calculate to compute gene signature for the selected datasets."
+                  ? 'Press "Score signature" to score the signature in the selected datasets.'
                   : "No multi-dataset rows match the current filters/settings."
               }
             />
@@ -2126,7 +2125,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
               )}
               {multiMissingDatasets.length > 0 && (
                 <div>
-                  Missing datasets: {multiMissingDatasets.join(", ")}{Object.keys(cacheForFormula || {}).length > 0 ? " (will auto-calculate shortly)" : " (click Calculate to run)"}.
+                  Missing datasets: {multiMissingDatasets.join(", ")}{Object.keys(cacheForFormula || {}).length > 0 ? " (will auto-calculate shortly)" : " (press Score signature to run)"}.
                 </div>
               )}
               {multiErroredDatasets.length > 0 && (
@@ -2184,7 +2183,7 @@ const GeneSignature = ({ coreSettings, genesignatureSettings, geneSignatureCache
           )}
 
           {(!Array.isArray(keyedDataMultiSimilar) || keyedDataMultiSimilar.length === 0) && !multiDatasetRunning && Object.keys(cacheForFormula || {}).length === 0 && (
-            <EmptyState title="Click Calculate to compute gene signature for the selected datasets." />
+            <EmptyState title='Press "Score signature" to score the signature in the selected datasets.' />
           )}
         </>
       )}

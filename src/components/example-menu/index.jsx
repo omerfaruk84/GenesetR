@@ -1,21 +1,9 @@
 import React, { useState } from "react";
 import { Divider, Menu, MenuItem } from "@mui/material";
 import { EXAMPLE_GENE_SETS, EXAMPLE_SIGNATURES } from "../../utils/examples";
+import { uiStyles } from "../ui";
 
-const triggerStyle = {
-  height: 24,
-  padding: "0 10px",
-  border: "1px solid var(--gs-success)",
-  borderRadius: 4,
-  background: "var(--gs-success-soft)",
-  color: "var(--gs-success)",
-  fontFamily: "inherit",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
-const aboutStyle = { display: "block", color: "var(--gs-muted)", fontSize: 11.5, whiteSpace: "normal", maxWidth: 300 };
+const aboutStyle = { display: "block", color: "var(--gs-muted)", fontSize: 12, whiteSpace: "normal", maxWidth: 300 };
 
 /**
  * "Example" button of a gene list box: curated gene sets (or signature
@@ -39,7 +27,7 @@ const ExampleMenu = ({ kind = "list", onPick, onRandom }) => {
     <>
       <button
         type="button"
-        style={triggerStyle}
+        className={`${uiStyles.button} ${uiStyles.small}`}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         data-tour="example"

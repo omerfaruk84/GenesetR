@@ -4,6 +4,7 @@ import { RegulatorTable } from "../../components/regulator-table";
 import { fetchRegulatorsOfGene } from "../../store/api/regulators";
 import { ROUTES } from "../../common/routes";
 import { callDirection, callEvidence } from "../../utils/regulators";
+import { Explainer } from "../../components/ui";
 import styles from "./gene-page.module.scss";
 
 const SHORT = 8;
@@ -50,11 +51,15 @@ const GeneRegulators = ({ symbol, datasetNames = {} }) => {
       <h2>Transcription factors that regulate {symbol}</h2>
       <p className={styles.help}>
         z-score of {symbol} when a TF is overexpressed (TF Atlas, human stem cells) and when the same TF is knocked
-        down or knocked out (combined over the datasets that perturb it). A TF that raises {symbol} when overexpressed
-        and lowers it when knocked down is a supported activator; the reverse is a supported repressor. The{" "}
-        {data.tested} “TFs” are the genes of the TF Atlas library; hits seen only after knock-down are often essential
-        genes whose loss stresses the cell. Open a row for the value in each dataset.
+        down or knocked out (combined over the datasets that perturb it). Open a row for the value in each dataset.
       </p>
+      <Explainer summary="How activators and repressors are called">
+        <p>
+          A TF that raises {symbol} when overexpressed and lowers it when knocked down is a supported activator; the
+          reverse is a supported repressor. The {data.tested} “TFs” are the genes of the TF Atlas library; hits seen
+          only after knock-down are often essential genes whose loss stresses the cell.
+        </p>
+      </Explainer>
       {!hasGain && (
         <p className={styles.help}>
           {symbol} is not measured in the TF Atlas, so only knock-down evidence is available.

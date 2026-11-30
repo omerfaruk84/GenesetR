@@ -14,7 +14,7 @@
   background: var(--gs-surface);
   border-bottom: 1px solid var(--gs-border);
   color: var(--gs-text);
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
 }
 
 .brand {
@@ -65,11 +65,11 @@
   height: 36px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: none;
   color: var(--gs-text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
@@ -99,7 +99,7 @@
   width: 360px;
   padding: 8px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
 }
@@ -107,7 +107,7 @@
 .question {
   padding: 6px 10px 8px;
   color: var(--gs-muted);
-  font-size: 12.5px;
+  font-size: var(--gs-fs-base);
   font-style: italic;
 }
 
@@ -116,7 +116,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   color: var(--gs-text);
   text-decoration: none;
 
@@ -131,12 +131,12 @@
 
 .itemName {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: var(--gs-fs-md);
 }
 
 .itemAbout {
   color: var(--gs-muted);
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   line-height: 1.35;
 }
 
@@ -145,7 +145,7 @@
   padding: 6px 10px 2px;
   border-top: 1px solid var(--gs-border);
   color: var(--gs-muted);
-  font-size: 11px;
+  font-size: var(--gs-fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -169,7 +169,7 @@
   width: 38px;
   height: 38px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: none;
   color: var(--gs-text);
   cursor: pointer;
@@ -228,7 +228,7 @@
   border: 0;
   background: none;
   color: var(--gs-text);
-  font-size: 22px;
+  font-size: var(--gs-fs-h2);
   cursor: pointer;
 }
 
@@ -240,7 +240,7 @@
 
 .drawerTitle {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--gs-fs-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -250,7 +250,7 @@
 .drawerLink {
   display: block;
   padding: 9px 10px;
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   color: var(--gs-text);
   font-weight: 600;
   text-decoration: none;

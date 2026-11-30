@@ -20,6 +20,7 @@ import {
 import { genePagePath } from "../../utils/geneLinks";
 import { shortSetName } from "../../utils/integrated";
 import { Choice, Confidence, CollateralMark, NeighbourMark, plural, useDebounced } from "./parts";
+import { Explainer } from "../../components/ui";
 import styles from "./atlas-page.module.scss";
 
 const SUPPORT_SHOWN = 6;
@@ -123,18 +124,25 @@ const PredictionsTab = ({ query, summary }) => {
 
   return (
     <>
-      <p className={styles.explain} data-testid="atlas-predictions-explain">
+      <div data-testid="atlas-predictions-explain">
+      <p className={styles.explain}>
         For every gene, its closest partners on the two maps vote for the gene sets they belong to. A prediction says
         that the gene <strong>behaves like</strong> the genes of a set, not that it is a member: a knock-down that
         copies the loss of a complex can also be a regulator of it. <strong>Confidence</strong> is the share of equally
         strong predictions that turned out to be an existing annotation when tested on annotated genes. Annotation is
-        incomplete, so it is a lower bound. Listed are functions that are not yet an annotation of the gene
+        incomplete, so it is a lower bound.
+      </p>
+      <Explainer summary="What is listed, and which predictions are hidden">
+      <p>
+        Listed are functions that are not yet an annotation of the gene
         {counts ? ` (${counts.predictions.toLocaleString("en-US")} predictions for ${counts.genes.toLocaleString("en-US")} genes in total)` : ""}.
         CRISPRi can also silence a gene that shares the promoter region, so a knock-down may copy its neighbour (KIAA0586
         and TIMM9), and a guide can lower a gene elsewhere in the genome (TMEM214 guides lower LAMTOR1): predictions that rest on a
         partner whose promoter lies within 5 kb of the gene's, or whose own mRNA falls under the knock-down, are hidden unless you
         include them.
       </p>
+      </Explainer>
+      </div>
       {counts?.calibration && <Calibration calibration={counts.calibration} />}
 
       <div className={styles.controls} data-testid="atlas-prediction-filters">

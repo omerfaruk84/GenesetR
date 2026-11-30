@@ -68,7 +68,7 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
 
       <AdvancedSection title="Text size">
       <Field //chartfontsize
-        label="Chart Font Size"
+        label="Chart font size"
         labelLeft
         labelWidth={150}
         helpText="Text size of the UpSet plot."
@@ -89,7 +89,7 @@ const GenelistCompareSettings = ({ genelistcompareSettings: rawSettings, genelis
         </div>
       </Field>
       <Field //venndiagramfontsize
-        label="Venn Diagram Font Size"
+        label="Venn diagram font size"
         labelLeft
         labelWidth={150}
         helpText="Set font size for Venn diagram text"

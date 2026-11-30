@@ -5,7 +5,12 @@
 }
 
 .inner {
-  @include page.inner(1040px);
+  @include page.inner(1120px);
+
+  > h1 {
+    margin: 0 0 12px;
+    font-size: var(--gs-fs-h1);
+  }
 
   a {
     color: var(--gs-link);
@@ -51,13 +56,13 @@
 .card {
   padding: 16px 20px;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
   line-height: 1.55;
 
   h2 {
     margin: 0 0 8px;
-    font-size: 18px;
+    font-size: var(--gs-fs-xl);
   }
 
   p {
@@ -75,9 +80,9 @@
 
   code {
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--gs-radius-sm);
     background: var(--gs-surface-alt);
-    font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-family: var(--gs-mono);
     font-size: 0.92em;
   }
 }
@@ -86,12 +91,12 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--gs-border);
-  border-radius: 6px;
+  border-radius: var(--gs-radius);
   background: var(--gs-surface-alt);
   color: var(--gs-text);
   overflow-x: auto;
-  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
-  font-size: 13px;
+  font-family: var(--gs-mono);
+  font-size: var(--gs-fs-base);
 }
 
 // Updates: a date column and the text, separated by hairlines
@@ -100,7 +105,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--gs-border);
-  border-radius: 8px;
+  border-radius: var(--gs-radius-lg);
   background: var(--gs-surface);
 }
 
@@ -119,7 +124,7 @@
 .updateDate {
   padding-top: 2px;
   color: var(--gs-muted);
-  font-size: 13px;
+  font-size: var(--gs-fs-base);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -127,12 +132,12 @@
 
 .updateBody {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--gs-fs-md);
   line-height: 1.55;
 
   h3 {
     margin: 0 0 6px;
-    font-size: 15px;
+    font-size: var(--gs-fs-lead);
   }
 
   p {
@@ -190,5 +195,169 @@
 
   .contact {
     grid-template-columns: 1fr;
+  }
+}
+
+// Guide: how to start, then one card per page in the groups of the navigation
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--gs-border);
+  border-left: 4px solid var(--gs-accent);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  line-height: 1.55;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: var(--gs-fs-xl);
+  }
+
+  ol {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  li {
+    margin: 4px 0;
+  }
+}
+
+.startActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.primaryButton {
+  @include page.button;
+  border-color: var(--gs-accent);
+  background: var(--gs-accent);
+  color: var(--gs-on-accent);
+
+  &:hover:not(:disabled) {
+    background: var(--gs-accent-hover);
+  }
+}
+
+.guideGroup {
+  margin-top: 26px;
+
+  h2 {
+    margin: 0;
+    color: var(--gs-accent);
+    font-size: var(--gs-fs-xl);
+  }
+}
+
+.guideQuestion {
+  margin: 2px 0 10px;
+  color: var(--gs-muted);
+}
+
+.guideGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.guideCard {
+  padding: 14px 16px;
+  border: 1px solid var(--gs-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  font-size: var(--gs-fs-base);
+  line-height: 1.5;
+  scroll-margin-top: 12px;
+
+  h3 {
+    margin: 0 0 2px;
+    font-size: var(--gs-fs-lead);
+  }
+
+  dl {
+    margin: 8px 0 0;
+  }
+
+  dt {
+    margin-top: 6px;
+    color: var(--gs-muted);
+    font-size: var(--gs-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.guideAbout {
+  margin: 0;
+  color: var(--gs-muted);
+}
+
+.guideDemo {
+  display: inline-block;
+  margin-top: 8px;
+}
+
+.kicker {
+  color: var(--gs-accent);
+  font-size: var(--gs-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.card + .card {
+  margin-top: 14px;
+}
+
+.card {
+  scroll-margin-top: 12px;
+}
+
+.steps {
+  margin: 0 0 10px;
+  padding-left: 22px;
+
+  li {
+    margin: 6px 0;
+  }
+}
+
+.outcome {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface-alt);
+}
+
+.faq {
+  max-width: 860px;
+}
+
+.faqItem {
+  border-bottom: 1px solid var(--gs-border);
+
+  summary {
+    padding: 12px 0;
+    color: var(--gs-text);
+    font-size: var(--gs-fs-lead);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0 0 14px;
+    line-height: 1.55;
   }
 }

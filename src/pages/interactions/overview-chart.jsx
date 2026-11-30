@@ -6,7 +6,7 @@ import { GridComponent, MarkLineComponent, ToolboxComponent, TooltipComponent } 
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { haloLabel, saveImageFeature, useChartTheme } from "../../utils/chartTheme";
 import { escapeHtml } from "../../utils/escapeHtml";
-import { svgToolboxFeature } from "../../utils/exporters";
+import { pdfToolboxFeature, svgToolboxFeature } from "../../utils/exporters";
 import { CLASS_LABELS, CLASS_MARKS, INTERACTION_CLASSES, classColor } from "../../utils/interactions";
 import { PLUS_PATH, useNarrow } from "./parts";
 
@@ -90,6 +90,7 @@ const OverviewChart = ({ pairs, visible, chosen = "", labels = CLASS_LABELS, onP
         feature: {
           saveAsImage: saveImageFeature(p, "genesetr-genetic-interactions"),
           mySvg: svgToolboxFeature("genesetr-genetic-interactions"),
+          myPdf: pdfToolboxFeature("genesetr-genetic-interactions"),
         },
       },
       xAxis: {
