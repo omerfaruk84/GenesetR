@@ -18,6 +18,7 @@ import { PairPanel } from "./pair-panel";
 import { PairsTable } from "./pairs-table";
 import { ClassMark, HowToRead, count, plural } from "./parts";
 import styles from "./interactions-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 /**
  * "Genetic interactions": for pairs of genes that were perturbed together,
@@ -214,7 +215,9 @@ const InteractionsPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Genetic interactions</h1>
+        <TitleRow>
+          <h1>Genetic interactions</h1>
+        </TitleRow>
         <p className={styles.lead} data-testid="interactions-lead">
           What do two genes do together that neither does alone? When two genes are perturbed in the same cell, the
           simplest outcome is that their effects add up. A genetic interaction is what the pair does beyond that sum: more

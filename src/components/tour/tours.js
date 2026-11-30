@@ -4,9 +4,10 @@ import { ROUTES } from "../../common/routes";
  * Guided tours. A step has a `target` (CSS selector; elements carry
  * `data-tour` attributes), a title and a text; `route` opens a page first.
  * A step whose target is not on the page is shown centred, without a
- * highlight. Module tours leave out the steps whose target the page does not
- * have (for example the gene-list box on a page that starts from one gene),
- * except the steps marked `always`.
+ * highlight. Tours of the pages with the settings sidebar leave out the steps
+ * whose target the page does not have (for example the gene-list box on a
+ * page that starts from one gene), except the steps marked `always`.
+ * Every page of the navigation has a tour: e2e/tests/tours.spec.js checks it.
  */
 export const SITE_TOUR = "site";
 
@@ -171,7 +172,7 @@ export const MODULE_TOURS = {
         "Gene signature",
         "Finds the perturbations that switch a set of genes on or off: every perturbation is scored by how it moves your signature.",
       ],
-      input: [
+      settings: [
         "2. Write the signature",
         "Write it as a formula such as HSPA5+DDIT3-TUBB: genes after + should go up, genes after − should go down. “Search published signatures” finds named sets.",
       ],
@@ -222,9 +223,11 @@ export const MODULE_TOURS = {
         "Multi-dataset comparison",
         "Puts the effects of one gene in several genome-wide datasets side by side, to see what holds in every cell type and what is specific to one.",
       ],
-      datasets: "Tick the datasets to compare. Only datasets that hold the gene contribute.",
-      settings: ["2. Choose the gene", "Select the gene and what to compare: the genes it changes, or the perturbations that change it."],
-      run: ["3. Compare", "“Compare datasets” loads the values from each dataset."],
+      settings: [
+        "1. Choose the datasets and the gene",
+        "Tick the genome-wide datasets to compare, select the gene, and choose what to compare: the genes it changes, or the perturbations that change it.",
+      ],
+      run: ["2. Compare", "“Compare datasets” loads the values from each dataset."],
       result: [
         "Read the comparison",
         "Each column is a dataset; the average and the rank in each dataset show whether an effect is shared. Values of different datasets are on different scales, so compare ranks first.",
@@ -254,6 +257,147 @@ export const MODULE_TOURS = {
   [ROUTES.GENE_REGULATION]: { title: "Gene regulation", steps: GENE_REGULATION_STEPS },
   [ROUTES.GENE_REGULATION_ENHANCED]: { title: "Gene regulation", steps: GENE_REGULATION_STEPS, listed: false },
 };
+
+// ---- pages without the settings sidebar. `example` is opened when the page
+// would otherwise be empty, so the tour has a result to point at.
+const INTRO = '[data-tour="intro"]';
+const SEARCH = '[data-tour="search"]';
+const tab = (label) => `[role="tablist"][aria-label="${label}"]`;
+const testId = (id) => `[data-testid="${id}"]`;
+
+const PAGE_TOURS = {
+  [ROUTES.GENE]: {
+    title: "Gene page",
+    about: "Everything the datasets say about one gene, on one page.",
+    example: `${ROUTES.GENE}?symbol=ATF4`,
+    steps: [
+      { target: SEARCH, title: "1. Type a gene", text: "Type a symbol and pick it from the list. Previous names of a gene are accepted. The tour shows ATF4 as an example." },
+      { target: '[data-tour="summary"]', title: "What the gene is", text: "The name and a short description of the gene, with links to other resources and to the pages of GeneSetR that continue from here." },
+      { target: 'nav[aria-label="Sections of this page"]', title: "Jump to a section", text: "The page is long. This menu stays in view and moves to a section; sections without data for this gene are left out." },
+      { target: "#gene-overview", title: "At a glance", text: "In how many datasets the gene is perturbed and measured, and how many genes its perturbation changes in each dataset." },
+      { target: "#gene-consensus", title: "All datasets combined", text: "The effects that reproduce: genes that change when this gene is knocked down, and knock-downs that change this gene, each with the number of cell contexts that agree." },
+      { target: "#gene-datasets", title: "Per dataset", text: "The same questions answered one dataset at a time. “Open in” loads the gene into the full analysis page for that dataset." },
+    ],
+  },
+  [ROUTES.DRUG]: {
+    title: "Explore a drug",
+    about: "One drug of the Tahoe-100M screen across cancer cell lines.",
+    example: `${ROUTES.DRUG}?id=BORTEZOMIB`,
+    steps: [
+      { target: SEARCH, title: "1. Find a drug", text: "Search by the name of the drug, by a target gene or by a mechanism. The tour shows bortezomib as an example." },
+      { target: '[data-tour="summary"]', title: "What the drug is", text: "Mechanism and target genes, with links to ChEMBL, DrugBank, clinical trials and the gene pages of the targets." },
+      { target: testId("drug-response"), title: "Response by cell line and dose", text: "How strongly each cell line responds at each of the three doses. A drug that changes little in a cell line tells you little about that line." },
+      { title: "Further down the page", text: "The genes the drug changes, the drugs with the most similar profile, and the gene knock-downs that mimic or reverse it. Each table can be exported or sent to another page." },
+    ],
+  },
+  [ROUTES.INTEGRATED]: {
+    title: "Integrated analysis",
+    about: "One answer from all knock-down and knock-out datasets instead of one dataset at a time.",
+    example: `${ROUTES.INTEGRATED}?mode=gene&symbol=ATF4`,
+    steps: [
+      { target: INTRO, title: "Integrated analysis", text: "Combines every knock-down and knock-out dataset into one answer and says in how many datasets and cell contexts each effect is seen." },
+      { target: tab("Mode"), title: "1. Choose what you start from", text: "One gene, a signature (genes that go up and genes that go down), or a set of perturbed genes whose common effect you want." },
+      { target: SEARCH, title: "2. Enter the gene", text: "Type a symbol. The tour shows ATF4. In the other two modes you paste gene lists here instead." },
+      { target: '[role="tablist"][aria-label^="Views of"]', title: "3. Choose the side", text: "“As a perturbation” lists what the knock-down of the gene changes; “As a measured gene” lists the knock-downs that change the gene." },
+      { target: testId("integrated-coverage"), title: "Check the coverage", text: "The cell contexts that contribute. An effect seen in one context only is not a consensus, whatever its size." },
+      { title: "Read the table", text: "Meta z is the combined effect, q its false discovery rate, and “contexts” the number of cell contexts that agree. “Minimum contexts” keeps only effects seen in several." },
+    ],
+  },
+  [ROUTES.ATLAS]: {
+    title: "Function atlas",
+    about: "Maps of genes that act together, their modules and predicted functions.",
+    steps: [
+      { target: INTRO, title: "Function atlas", text: "Places genes on two maps, by what their knock-down does and by how they are regulated. Genes that lie together usually work together." },
+      { target: tab("Part of the atlas"), title: "Five parts", text: "Map, the modules found on it, predicted functions of genes, pathways and the knock-downs that move them, and a comparison of your own gene list." },
+      { target: testId("atlas-map"), title: "The map", text: "Each point is a gene, coloured by module. Zoom with the wheel; click a point to open the gene with its partners and predicted functions." },
+      { target: testId("atlas-module-list"), title: "Modules of the map", text: "Each module is named after its most enriched gene set. Click one to see its members and how stable the module is." },
+      { title: "Predicted functions", text: "On the “Predicted functions” tab every prediction has a confidence measured on genes of known function. Predictions that may come from a neighbouring gene are hidden unless you ask for them." },
+    ],
+  },
+  [ROUTES.SCREEN]: {
+    title: "In silico screen",
+    about: "Knock-downs that switch a pathway or your own gene list on or off.",
+    example: `${ROUTES.SCREEN}?lib=hallmark&set=Cholesterol%20Homeostasis`,
+    steps: [
+      { target: INTRO, title: "In silico screen", text: "Ranks every perturbed gene by how far its knock-down raises or lowers a gene programme. The readout is the mRNA of the programme’s genes." },
+      { target: tab("Input"), title: "1. Choose what you start from", text: "A pathway from the libraries, your own list of genes that go up and down, or a differential-expression table from your experiment." },
+      { target: tab("Scope"), title: "2. Choose where to score", text: "All datasets combined gives the knock-downs that work in several cell contexts; one dataset gives the full ranking in that cell line." },
+      { target: testId("atlas-pathway"), title: "Read the ranking", text: "Knock-downs that lower the programme are needed for it; those that raise it normally hold it down. The tour shows cholesterol homeostasis as an example." },
+    ],
+  },
+  [ROUTES.CELL_CYCLE]: {
+    title: "Cell cycle",
+    about: "Perturbations that push cells into G1, S or G2/M.",
+    steps: [
+      { target: INTRO, title: "Cell cycle", text: "Shows which perturbations change the share of cells in G1, S or G2/M, compared with control cells of the same batches." },
+      { target: tab("Cell-cycle views"), title: "1. Choose a view", text: "Explore one dataset, follow one gene through all datasets, compare datasets, or read how the phases were called and which datasets have them." },
+      { target: testId("cc-dataset-view"), title: "2. Read the dataset", text: "Each point is a perturbation; its position gives the shift in the phases. The tables list the strongest shifts with their false discovery rate. Click a row for the detail." },
+    ],
+  },
+  [ROUTES.INTERACTIONS]: {
+    title: "Genetic interactions",
+    about: "What two genes do together beyond the sum of the two.",
+    steps: [
+      { target: INTRO, title: "Genetic interactions", text: "For pairs of genes perturbed in the same cell: what the pair does that the two genes alone do not add up to." },
+      { target: testId("interaction-classes"), title: "1. Filter by class", text: "Each pair is put in a class: more than the sum, less than the sum, one gene dominates, or something new. Click a class to show only its pairs." },
+      { target: testId("interaction-overview"), title: "2. Pick a pair", text: "Each point is a pair. Its position says how far it departs from the sum of the two genes. Click a point to open the pair." },
+      { target: testId("interaction-pairs-card"), title: "Or choose from the list", text: "The same pairs as a table, with a search for a gene. An opened pair shows the genes that respond differently from the sum." },
+    ],
+  },
+  [ROUTES.TF_REGULATORS]: {
+    title: "TF regulators",
+    about: "Transcription factors that switch a gene set on or off.",
+    steps: [
+      { target: INTRO, title: "TF regulators", text: "Scores every transcription factor twice, by overexpression and by knock-down, for its effect on your genes." },
+      { target: '[data-tour="input"]', title: "1. Enter your signature", text: "Genes that go up in the first box, genes that go down in the second. Either may be empty. The examples below the boxes load a known signature." },
+      { target: '[data-tour="start"]', title: "2. Find the regulators", text: "The button is enabled once enough genes are entered." },
+      { title: "Read the result", text: "A TF that raises your signature when overexpressed and lowers it when knocked down is a supported activator; the reverse is a supported repressor. TFs with one kind of evidence are listed apart." },
+    ],
+  },
+  [ROUTES.GENELISTCOMPARE]: {
+    title: "Gene lists",
+    about: "Your saved gene lists and their overlaps.",
+    steps: [
+      { target: INTRO, title: "Gene lists", text: "Holds the gene lists you saved anywhere on the site and compares them with each other." },
+      { target: '[data-tour="lists"]', title: "1. Choose the lists", text: "Tick the lists to compare. You can also create a list here or import one from a text, CSV or GMT file." },
+      { target: testId("genelist-summary"), title: "2. Read the overlap", text: "With two or more lists ticked: how many genes all share, and UpSet and Venn diagrams below. Click a part of a diagram to select its genes." },
+      { title: "Use an overlap", text: "A selected overlap can be saved as a new list, tested for enrichment or sent to another page." },
+    ],
+  },
+  [ROUTES.PROJECT_SIGNATURE]: {
+    title: "Project my signature",
+    about: "Perturbations that mimic or reverse your own result.",
+    steps: [
+      { target: INTRO, title: "Project my signature", text: "Compares a differential-expression result of your own with every perturbation profile and finds those that look the same or the opposite." },
+      { target: '[data-tour="input"]', title: "1. Signature, datasets, measure", text: "Paste or upload a DESeq2, edgeR, limma or Seurat table, tick the datasets to compare with and keep the suggested similarity measure for a first run." },
+      { target: '[data-tour="start"]', title: "2. Find matching perturbations", text: "The line under the button says what is missing while it is disabled." },
+      { target: '[data-tour="output"]', title: "Read the result", text: "Perturbations at the top mimic your condition, those at the bottom reverse it. A strong mimic suggests that your condition acts through that gene or its pathway." },
+    ],
+  },
+  [ROUTES.DATASETS]: {
+    title: "Datasets",
+    about: "Every dataset with its cell line, size, processing, citation and licence.",
+    steps: [
+      { target: INTRO, title: "Datasets", text: "The catalogue of everything GeneSetR holds: genetic screens and the drug screen." },
+      { target: '[data-tour="filters"]', title: "Find a dataset", text: "Search by name, cell line or organ, or narrow the list by scope, cell line and perturbation type." },
+      { target: '[data-tour="cards"] article', title: "Read a card", text: "Cell line, perturbation type, numbers of perturbations, genes and cells, and how well known complexes are recovered. “How it was processed” gives the details; citation and licence are at the bottom. The buttons open the dataset in an analysis page." },
+    ],
+  },
+  [ROUTES.UPLOAD_DATASET]: {
+    title: "Upload a dataset",
+    about: "Analyse your own matrix with every module.",
+    steps: [
+      { target: INTRO, title: "Upload a dataset", text: "Brings your own Perturb-seq matrix into GeneSetR. The file is processed on the server and deleted after 48 hours." },
+      { target: '[data-tour="requirements"]', title: "1. Check the format", text: "Open this line for what the file must look like: which rows and columns, which file types and how large." },
+      { target: '[aria-label="Choose a file to upload"]', title: "2. Choose the file", text: "Drop the file here or click to choose it, then give the dataset a name. Progress is shown while it is processed." },
+      { title: "3. Use it", text: "When processing has finished, the dataset appears in the dataset list of every analysis page of this browser session." },
+    ],
+  },
+};
+
+Object.entries(PAGE_TOURS).forEach(([route, tour]) => {
+  MODULE_TOURS[route] = { ...tour, standalone: true };
+});
 
 /** The tour with this id: "site" or the route of a module page. */
 export const tourOf = (id) =>

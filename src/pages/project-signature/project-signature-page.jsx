@@ -12,6 +12,7 @@ import { baseSymbol, genePagePath } from "../../utils/geneLinks";
 import { describe as describeDrug, loadDrugLabels, useDrugLabelsVersion } from "../../utils/drugLabels";
 import { drugPagePath, isDrugDataset } from "../../utils/perturbationKind";
 import styles from "./project-signature-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const METHODS = [
   { id: "cosine", label: "Cosine similarity", about: "Default. Uses the size of the changes." },
@@ -252,7 +253,9 @@ const ProjectSignaturePage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Project my signature</h1>
+        <TitleRow>
+          <h1>Project my signature</h1>
+        </TitleRow>
         <p className={styles.lead}>
           Bring a differential-expression result from your own experiment and find the perturbations whose effect on
           the transcriptome looks the same (they <em>mimic</em> your condition) or the opposite (they <em>reverse</em>{" "}
@@ -260,7 +263,7 @@ const ProjectSignaturePage = () => {
         </p>
 
         <div className={styles.layout}>
-          <section className={styles.inputCard}>
+          <section className={styles.inputCard} data-tour="input">
             <h2>1. Your signature</h2>
             <p className={styles.muted}>
               Paste or upload a DESeq2, edgeR, limma or Seurat table (gene plus log fold change or test statistic), two
@@ -360,7 +363,7 @@ const ProjectSignaturePage = () => {
               ))}
             </div>
 
-            <button type="button" className={styles.run} disabled={!canRun} onClick={run}>
+            <button type="button" className={styles.run} data-tour="start" disabled={!canRun} onClick={run}>
               {state === "running" ? "Comparing…" : "Find matching perturbations"}
             </button>
             {!canRun && state !== "running" && (
@@ -370,7 +373,7 @@ const ProjectSignaturePage = () => {
             )}
           </section>
 
-          <section className={styles.results}>
+          <section className={styles.results} data-tour="output">
             {state === "idle" && (
               <div className={styles.placeholder}>
                 <h2>How it works</h2>

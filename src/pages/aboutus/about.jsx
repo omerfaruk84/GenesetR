@@ -4,7 +4,7 @@ import { ROUTES } from "../../common/routes";
 import styles from "./about.module.scss";
 import { SERVER_ADDRESS } from "../../store/api/config";
 import { SiteFooter } from "../../components/site-footer";
-import { NAV_GROUPS } from "../../components/top-bar/navigation";
+import { NAV_GROUPS, NAV_LINKS } from "../../components/top-bar/navigation";
 import { startTour } from "../../components/tour";
 import { MODULE_TOURS } from "../../components/tour/tours";
 import { CASE_STUDIES } from "../../utils/caseStudies";
@@ -153,13 +153,16 @@ const Questions = () => (
 );
 
 // Tours that open a page and point at its controls in the order of the work
-const TOURS = Object.entries(MODULE_TOURS).filter(([, tour]) => tour.listed !== false);
+// in the order of the navigation, each page once
+const TOURS = [...new Set([...NAV_GROUPS.flatMap((group) => group.items.map((item) => item.to)), ...NAV_LINKS.map((link) => link.to)])]
+  .filter((route) => MODULE_TOURS[route])
+  .map((route) => [route, MODULE_TOURS[route]]);
 
 const Tours = () => (
   <>
     <p className={styles.lead}>
       A guided tour opens the page and points at its controls one after the other: what to choose, what to enter, what
-      the button does and how to read the result. Nothing is run or changed; leave a tour at any step with Esc. The same
+      the button does and how to read the result. A tour runs no analysis; on a page that is still empty it opens an example, so there is a result to point at. Leave a tour at any step with Esc. The same
       tour starts from “Show me how” next to the title of each of these pages.
     </p>
     <ul className={styles.tourList}>
@@ -176,7 +179,7 @@ const Tours = () => (
         <li key={route} data-testid={`tour-${route.replace("/", "")}`}>
           <div>
             <strong>{tour.title}</strong>
-            <span>{tour.steps[0].text}</span>
+            <span>{tour.about || tour.steps[0].text}</span>
           </div>
           <button type="button" className={styles.secondaryButton} onClick={() => startTour(route)}>
             Start

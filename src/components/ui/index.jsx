@@ -264,6 +264,17 @@ export const TourLink = ({ children = "Show me how" }) => {
   );
 };
 
+/**
+ * Title of a page without the settings sidebar: the H1 given as child and,
+ * when the page has a guided tour, "Show me how" beside it.
+ */
+export const TitleRow = ({ children }) => (
+  <div className={styles.introHead} data-tour="intro">
+    {children}
+    <TourLink />
+  </div>
+);
+
 /** Small rounded label. tone: "default" | "accent" | "up" | "down"; `label` is a muted prefix. */
 export const Badge = ({ tone = "default", label, title, children }) => (
   <span

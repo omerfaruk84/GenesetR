@@ -9,6 +9,7 @@ import { addUserDataset, coreSettingsChanged, fetchDatasetsFromBackend } from '.
 import { correlationSettingsChanged } from '../../store/settings/correlation-settings';
 import { ROUTES } from '../../common/routes';
 import { afterPollError, POLL_INTERVAL_MS } from './upload-polling';
+import { TitleRow } from "../../components/ui";
 
 const REQUIREMENTS = [
   "CSV or TSV with genes in the rows and perturbations in the columns (or the other way round), or an aggregated AnnData .h5ad with perturbations in the rows",
@@ -309,12 +310,14 @@ const UploadDatasetPage = ({ sessionId, dispatch }) => {
   return (
     <div className={styles.shell}>
       <div className={styles.uploadPage}>
-        <h1>Upload a dataset</h1>
+        <TitleRow>
+          <h1>Upload a dataset</h1>
+        </TitleRow>
         <p className={styles.lead}>
           Analyse your own Perturb-seq matrix with every module of GeneSetR. The file is processed on our server and
           deleted after 48 hours.
         </p>
-        <details className={styles.requirements}>
+        <details className={styles.requirements} data-tour="requirements">
           <summary>What the file must look like</summary>
           <ul>
             {REQUIREMENTS.map((req) => (

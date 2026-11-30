@@ -16,6 +16,7 @@ import { GeneRegulators } from "./gene-regulators";
 import styles from "./gene-page.module.scss";
 import { DivergingValue, SectionNav } from "../../components/ui";
 import { GeneOverview } from "./gene-overview";
+import { TitleRow, TourLink } from "../../components/ui";
 
 const EXAMPLES = ["ATF4", "MED12", "HSPA5", "TP53", "MYC", "EIF2AK4"];
 
@@ -184,13 +185,15 @@ const GenePage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <div className={styles.searchRow}>
+        <div className={styles.searchRow} data-tour="search">
           <GeneSearch size="lg" autoFocus={!symbol} initialValue={symbol} />
         </div>
 
         {state === "idle" && (
           <div className={styles.intro}>
-            <h1>Explore a gene</h1>
+            <TitleRow>
+          <h1>Explore a gene</h1>
+        </TitleRow>
             <p>
               Everything the Perturb-seq datasets in GeneSetR say about one gene: what happens when it is knocked down,
               which perturbations change its expression, which perturbations look most like it, and whether its effect
@@ -238,9 +241,10 @@ const GenePage = () => {
 
         {state === "ready" && summary && (
           <>
-            <header className={styles.header}>
+            <header className={styles.header} data-tour="summary">
               <div className={styles.titleRow}>
                 <h1>{summary.symbol}</h1>
+                <TourLink />
                 {info?.name && <span className={styles.geneName}>{info.name}</span>}
               </div>
               {summaryText && (

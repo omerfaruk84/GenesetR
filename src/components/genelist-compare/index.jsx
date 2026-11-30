@@ -299,7 +299,7 @@ const GenelistCompare = ({ settings, settingChanged }) => {
         onChange={setIntroOpen}
       />
 
-      <div className={styles.topGrid}>
+      <div className={styles.topGrid} data-tour="lists">
         <ListLibrary
           lists={library || []}
           selected={selectedIds}

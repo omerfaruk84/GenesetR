@@ -11,6 +11,7 @@ import { sendGenesTo } from "../../utils/sendTo";
 import styles from "../gene/gene-page.module.scss";
 import own from "./drug-page.module.scss";
 import { DivergingValue } from "../../components/ui";
+import { TitleRow, TourLink } from "../../components/ui";
 
 const EXAMPLES = ["BORTEZOMIB", "TRAMETINIB", "PANOBINOSTAT", "DEXAMETHASONE", "PALBOCICLIB"];
 
@@ -296,13 +297,15 @@ const DrugPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <div className={styles.searchRow}>
+        <div className={styles.searchRow} data-tour="search">
           <DrugSearch size="lg" autoFocus={!drugId} initialValue={drug?.name || ""} />
         </div>
 
         {state === "idle" && (
           <div className={styles.intro}>
-            <h1>Explore a drug</h1>
+            <TitleRow>
+          <h1>Explore a drug</h1>
+        </TitleRow>
             <p>
               Everything the Tahoe-100M drug screen in GeneSetR says about one drug: how strongly each cancer
               cell line responds at three doses, which genes it changes, which drugs act like it, and which gene
@@ -340,9 +343,10 @@ const DrugPage = () => {
 
         {state === "ready" && drug && (
           <>
-            <header className={styles.header}>
+            <header className={styles.header} data-tour="summary">
               <div className={styles.titleRow}>
                 <h1>{drug.name || drug.id}</h1>
+                <TourLink />
                 {(drug.moaFine || drug.moaBroad) && (
                   <span className={styles.geneName}>
                     {drug.moaFine && drug.moaFine !== "unclear" ? drug.moaFine : "Mechanism unclear"}

@@ -263,7 +263,7 @@ const GeneMode = ({ query, summary, names, contextOf }) => {
         Type a gene once and see it from both sides: what its knock-down changes in every dataset that perturbs it,
         and which knock-downs change its expression in every dataset that measures it.
       </Explain>
-      <div className={styles.searchRow}>
+      <div className={styles.searchRow} data-tour="search">
         <GeneSearch
           size="lg"
           autoFocus={!symbol}

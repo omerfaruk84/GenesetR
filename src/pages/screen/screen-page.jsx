@@ -17,6 +17,7 @@ import { SignatureMode } from "../integrated/signature-mode";
 import atlasStyles from "../atlas/atlas-page.module.scss";
 import pageStyles from "../integrated/integrated-page.module.scss";
 import styles from "./screen-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const INPUTS = [
   { id: "pathway", label: "A pathway", about: "A gene set from Hallmark, Reactome, GO, CORUM or GeneSetR's own modules" },
@@ -324,7 +325,9 @@ const ScreenPage = () => {
   return (
     <div className={pageStyles.page}>
       <div className={pageStyles.inner}>
-        <h1>In silico screen</h1>
+        <TitleRow>
+          <h1>In silico screen</h1>
+        </TitleRow>
         <p className={pageStyles.lead}>
           Which genes, when knocked down, switch a gene programme on or off? Pick a pathway, paste your own gene list
           or bring a differential-expression result: GeneSetR ranks every perturbed gene by how far it moves the

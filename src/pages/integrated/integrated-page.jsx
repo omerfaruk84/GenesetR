@@ -7,6 +7,7 @@ import { GeneMode } from "./gene-mode";
 import { SetMode } from "./set-mode";
 import { SignatureMode } from "./signature-mode";
 import styles from "./integrated-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const MODES = [
   { id: "gene", label: "Gene", about: "One gene as a perturbation and as a measured gene" },
@@ -56,7 +57,9 @@ const IntegratedPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Integrated analysis</h1>
+        <TitleRow>
+          <h1>Integrated analysis</h1>
+        </TitleRow>
         <p className={styles.lead}>
           One answer from all knock-down and knock-out datasets instead of one dataset at a time
           {datasets ? `: ${datasets} datasets in ${contexts} cell contexts` : ""}. Every result says in how many

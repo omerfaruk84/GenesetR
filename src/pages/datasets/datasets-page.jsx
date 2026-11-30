@@ -11,6 +11,7 @@ import { genePagePath } from "../../utils/geneLinks";
 import { isDrugDataset, isGainDataset, perturbationCountLabel } from "../../utils/perturbationKind";
 import { SiteFooter } from "../../components/site-footer";
 import styles from "./datasets-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const formatCount = (value) => (typeof value === "number" ? value.toLocaleString("en-US") : "–");
 
@@ -222,7 +223,9 @@ const DatasetsPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Datasets</h1>
+        <TitleRow>
+          <h1>Datasets</h1>
+        </TitleRow>
         <p className={styles.lead}>
           The datasets available in GeneSetR: Perturb-seq screens, in which genes are knocked down, knocked out or overexpressed, and a drug
           screen, in which cells are treated with small molecules. Each holds z-scored expression changes for every
@@ -230,7 +233,7 @@ const DatasetsPage = () => {
           <code>/api/v1/datasets</code>.
         </p>
 
-        <div className={styles.filters}>
+        <div className={styles.filters} data-tour="filters">
           <input
             type="search"
             className={styles.search}
@@ -271,7 +274,7 @@ const DatasetsPage = () => {
           </p>
         )}
 
-        <div className={styles.grid}>
+        <div className={styles.grid} data-tour="cards">
           {shown.map((dataset) => {
             const doi = doiLink(dataset.citation);
             const selected = core.cellLine?.id === dataset.id;

@@ -8,6 +8,7 @@ import { ModulesTab } from "./modules-tab";
 import { PathwaysTab } from "./pathways-tab";
 import { PredictionsTab } from "./predictions-tab";
 import styles from "./atlas-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const TABS = [
   { id: "map", label: "Map", about: "Genes placed by what their knock-down does, or by how they are regulated" },
@@ -47,7 +48,9 @@ const AtlasPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Function atlas</h1>
+        <TitleRow>
+          <h1>Function atlas</h1>
+        </TitleRow>
         <p className={styles.lead}>
           What a gene does, read from all knock-down datasets at once. Genes are placed on two maps, by what their
           knock-down does and by how they are regulated; the modules of the maps, the predicted functions and the

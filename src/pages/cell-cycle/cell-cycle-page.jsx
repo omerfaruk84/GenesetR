@@ -8,6 +8,7 @@ import { DatasetView } from "./dataset-view";
 import { GeneView } from "./gene-view";
 import { DatasetPicker } from "./parts";
 import styles from "./cell-cycle-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const TABS = [
   { key: "dataset", label: "Explore a dataset" },
@@ -74,7 +75,9 @@ const CellCyclePage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>Cell cycle</h1>
+        <TitleRow>
+          <h1>Cell cycle</h1>
+        </TitleRow>
         <p className={styles.lead}>
           Which perturbations push cells into G1, S or G2/M? Every cell of {withPhase || "the"} single-cell datasets
           was assigned a phase from its expression and compared with control cells of the same batches; every other

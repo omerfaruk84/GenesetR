@@ -22,6 +22,7 @@ import {
 } from "../../utils/regulators";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import styles from "./tf-regulators-page.module.scss";
+import { TitleRow } from "../../components/ui";
 
 const GROUPS = [
   { key: "supportedByBoth", title: "Supported by both directions" },
@@ -232,7 +233,9 @@ const TfRegulatorsPage = () => {
   return (
     <div className={styles.page}>
       <div className={styles.inner}>
-        <h1>TF regulators</h1>
+        <TitleRow>
+          <h1>TF regulators</h1>
+        </TitleRow>
         <p className={styles.lead}>
           Which transcription factors switch a set of genes on or off? Each of {tfCount.toLocaleString("en-US")} TFs is
           scored twice: by what happens to your genes when the TF is overexpressed (TF Atlas, human stem cells) and by
@@ -242,7 +245,7 @@ const TfRegulatorsPage = () => {
         </p>
 
         <div className={styles.layout}>
-          <section className={styles.inputCard}>
+          <section className={styles.inputCard} data-tour="input">
             <h2>Your signature</h2>
             <p className={styles.muted}>
               Gene symbols separated by spaces, commas, semicolons or new lines. Either list may be empty; at least{" "}
@@ -289,7 +292,7 @@ const TfRegulatorsPage = () => {
               ))}
             </div>
 
-            <button type="button" className={styles.run} disabled={!canRun} onClick={run}>
+            <button type="button" className={styles.run} data-tour="start" disabled={!canRun} onClick={run}>
               {state === "running" ? "Scoring the TFs…" : "Find TF regulators"}
             </button>
             {total < MIN_SIGNATURE_GENES && (

@@ -5,12 +5,20 @@ import styles from "./tour.module.scss";
 
 const PADDING = 6;
 
+// Height of the top bar, which stays over the page
+const BAR = 62;
+
+// The part of the target that is on screen (below the top bar)
 const rectOf = (selector) => {
   const element = selector ? document.querySelector(selector) : null;
   if (!element) return null;
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return null;
-  return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
+  const inBar = rect.bottom <= BAR;
+  const top = inBar ? rect.top : Math.max(rect.top, BAR);
+  const bottom = Math.min(rect.bottom, window.innerHeight - 4);
+  if (bottom - top < 8) return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
+  return { top, left: rect.left, width: rect.width, height: bottom - top };
 };
 
 /** Guided tour overlay. Rendered once (in the main view); start it with startTour(). */
@@ -42,31 +50,44 @@ const Tour = () => {
     return () => window.removeEventListener("genesetr:start-tour", onStart);
   }, []);
 
-  // A module tour: open its page, wait for the settings, then keep the steps
-  // whose target this page has
+  // A page tour: open the page (with its example when the page would be
+  // empty), wait for it, then keep the steps whose target this page has
+  const { search } = useLocation();
   useEffect(() => {
     if (!pending) return undefined;
     if (pending.route !== pathname) {
-      navigate(pending.route);
+      navigate(pending.example || pending.route);
+      return undefined;
+    }
+    if (pending.example && !search && !pending.opened) {
+      setPending({ ...pending, opened: true });
+      navigate(pending.example);
       return undefined;
     }
     let attempts = 0;
     let timer = null;
     const begin = () => {
       attempts += 1;
-      if (!document.querySelector('[data-tour="datasets"], [data-tour="run"]') && attempts < 40) {
+      if (!document.querySelector('[data-tour="intro"], [data-tour="search"], [data-tour="datasets"], [data-tour="run"]') && attempts < 40) {
         timer = setTimeout(begin, 150);
         return;
       }
       // on a phone the settings are in a drawer: open it
       window.dispatchEvent(new CustomEvent("genesetr:open-settings"));
-      setSteps(pending.steps.filter((item) => item.always || !item.target || document.querySelector(item.target)));
-      setIndex(0);
-      setPending(null);
+      // Pages with the settings sidebar have everything on screen at once;
+      // the other pages load their parts, so every step is kept there
+      // (a moment later, so that a drawer that just opened has its size)
+      timer = setTimeout(() => {
+        setSteps(
+          pending.standalone ? pending.steps : pending.steps.filter((item) => item.always || !item.target || rectOf(item.target))
+        );
+        setIndex(0);
+        setPending(null);
+      }, 250);
     };
     timer = setTimeout(begin, 60);
     return () => clearTimeout(timer);
-  }, [pending, pathname, navigate]);
+  }, [pending, pathname, search, navigate]);
 
   // Open the page a step belongs to
   useEffect(() => {
@@ -78,13 +99,20 @@ const Tour = () => {
     if (!step) return undefined;
     let attempts = 0;
     let timer = null;
+    let scrolled = false;
     const locate = () => {
       const element = step.target ? document.querySelector(step.target) : null;
-      if (element && attempts === 0) element.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (element && !scrolled) {
+        scrolled = true;
+        // a part taller than the window is shown from its top
+        const tall = element.getBoundingClientRect().height > window.innerHeight * 0.7;
+        element.scrollIntoView({ block: tall ? "start" : "nearest", inline: "nearest" });
+      }
       const found = rectOf(step.target);
       setRect(found);
       attempts += 1;
-      if (!found && attempts < 20) timer = setTimeout(locate, 150);
+      // a part of the page that is still loading appears a moment later
+      if (!found && attempts < 40) timer = setTimeout(locate, 150);
     };
     setRect(null);
     timer = setTimeout(locate, 60);
