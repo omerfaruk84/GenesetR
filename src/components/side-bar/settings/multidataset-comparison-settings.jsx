@@ -47,7 +47,7 @@ const MultiDatasetComparisonSettings = ({
         }
 
         // Get genes from all whole genome datasets
-        // The compared screens: merged datasets (intersect, Union) only repeat them
+        // The compared screens; a derived dataset would only repeat them
         const wholeGenomeDatasets = coreSettings.datasetList
           .filter(dataset => dataset.isWholeGenome && !dataset.derived)
           .map(dataset => dataset.id);
@@ -107,7 +107,7 @@ const MultiDatasetComparisonSettings = ({
 
   return (
     <>
-      <Field label="Gene" labelLeft labelWidth="130px" helpText="A gene to compare across the whole-genome screens (merged datasets such as intersect and Union are left out, so no screen counts twice)">
+      <Field label="Gene" labelLeft labelWidth="130px" helpText="A gene to compare across the whole-genome screens">
         <Select
           value={multidatasetComparisonSettings?.selectedGene}
           isSearchable
@@ -126,7 +126,7 @@ const MultiDatasetComparisonSettings = ({
 
       <Field
         label="Datasets"
-        helpText="The whole-genome screens to compare (merged datasets are left out, so no screen counts twice). None ticked: all of them. Applied when you run the comparison."
+        helpText="The whole-genome screens to compare. None ticked: all of them. Applied when you run the comparison."
       >
         <div>
           {comparisonDatasetIds(coreSettings?.datasetList).map((id) => {

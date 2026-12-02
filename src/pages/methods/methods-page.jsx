@@ -105,11 +105,6 @@ const MethodsPage = () => {
             complex from other pairs by the correlation of their profiles (0.5 is chance), together with the share
             of true pairs among the 1,000 most similar pairs. It is also a release gate of the processing pipeline.
           </p>
-          <p>
-            Merged tables (“Genome-wide screens merged”) combine the K562, HCT116 and HEK293 genome-wide screens after
-            putting each on the same scale. They are for the per-dataset modules; the integrated analyses below use
-            the original datasets instead.
-          </p>
         </section>
 
         <section id="modules" className={styles.section}>

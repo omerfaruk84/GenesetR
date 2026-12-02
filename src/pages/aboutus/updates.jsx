@@ -6,6 +6,16 @@ const Em = ({ children }) => <strong className={styles.em}>{children}</strong>;
 // Newest first. `body` is a paragraph, `items` a list of lines.
 const UPDATES = [
   {
+    date: "2026-12-02",
+    title: "Reprocessed datasets and sharper maps",
+    items: [
+      "All datasets processed from raw counts were processed again with a correction for rarely detected genes, whose increases were called too often; knock-downs of the targeted genes now stand out more clearly",
+      "Maps of knock-downs use the z-scores corrected for technical variation, which puts members of the same complex or pathway closer together",
+      "Function atlas maps are laid out with t-SNE, which keeps the neighbours of each gene better than the earlier layout",
+      "The merged genome-wide tables (“Genome-wide screens merged: shared genes / all genes”) are gone: the Integrated analysis combines all knock-down datasets and does it better",
+    ],
+  },
+  {
     date: "2026-11-28",
     title: "GeneSetR v3: a clearer site",
     items: [

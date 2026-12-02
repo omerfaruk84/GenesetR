@@ -564,7 +564,7 @@ const fetchWholeGenomeDatasets = async () => {
 
 /**
  * Whole-genome screens of the dataset list, without the merged ones
- * (`derived`: intersect, Union), which would count the same screens twice.
+ * (`derived` in the registry), which would count the same screens twice.
  */
 export const comparisonDatasetIds = (datasetList) =>
   (Array.isArray(datasetList) ? datasetList : [])

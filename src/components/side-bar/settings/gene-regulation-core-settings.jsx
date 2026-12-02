@@ -116,7 +116,7 @@ const RegulationSettings = ({
     if (mode === "single") return undefined;
     let cancelled = false;
     fetchWholeGenomeDatasets().then((list) => {
-      // merged datasets repeat the others, drug screens have no gene perturbations
+      // derived datasets repeat the others, drug screens have no gene perturbations
       if (!cancelled) setAvailable((list || []).filter((d) => !d.derived && d.perturbationKind !== "drug"));
     });
     return () => {
