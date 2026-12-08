@@ -157,19 +157,21 @@ test("integrated analysis: a predicted effect is offered where the held-out test
   await expect(section.getByRole("heading", { level: 3 })).toContainText("prediction, not a measurement");
 
   // only datasets that did not perturb ATF4 can be chosen: three with reliable predictions, seven without
-  const offered = section.getByTestId("integrated-prediction-datasets");
-  await expect(offered.getByRole("link")).toHaveText(["HepG2Essential", "HipSciTargeted", "SC00037"]);
+  // the datasets are options of one list, in two groups
+  const picker = section.getByTestId("integrated-prediction-datasets").getByLabel("Dataset");
+  const offered = picker.locator('optgroup[label="Prediction offered"] option');
+  await expect(offered).toHaveText([/^HepG2Essential/, /^HipSciTargeted/, /^SC00037/]);
   const withheld = section.getByTestId("integrated-prediction-withheld");
   await expect(withheld).toContainText("No prediction is offered for 7 other datasets");
-  await expect(withheld.getByRole("link")).toHaveCount(7);
-  await expect(section.getByRole("link", { name: "K562 Whole Genome" })).toHaveCount(0);
+  await expect(picker.locator('optgroup[label^="No prediction offered"] option')).toHaveCount(7);
+  await expect(picker.locator("option", { hasText: "K562 Whole Genome" })).toHaveCount(0);
   // nothing is predicted until a dataset is chosen
   await expect(section.getByTestId("integrated-prediction-result")).toHaveCount(0);
   expect(api.integratedRequests.filter((entry) => entry.path.endsWith("/prediction"))).toHaveLength(0);
 
-  await offered.getByRole("link", { name: "HepG2Essential" }).click();
+  await picker.selectOption("HepG2Essential");
   await expect(page).toHaveURL(/\/integrated\?mode=gene&symbol=ATF4&predict=HepG2Essential$/);
-  await expect(offered.getByRole("link", { name: "HepG2Essential" })).toHaveAttribute("aria-current", "true");
+  await expect(picker).toHaveValue("HepG2Essential");
   await expect(section.getByTestId("integrated-prediction-accuracy")).toHaveText(
     "Predicted for HepG2Essential (HepG2). In a held-out test on 364 strong knock-downs of this dataset, 72 % of the 50 genes predicted to change most did change in that direction; the dataset's mean profile gets 30 %."
   );
@@ -188,12 +190,12 @@ test("integrated analysis: a predicted effect is offered where the held-out test
   expect(lines).toHaveLength(41);
 
   // the controls keep the chosen dataset
-  await page.getByRole("button", { name: "Rows 50" }).click();
+  await page.getByRole("button", { name: "Rows per page 50" }).click();
   await expect(page).toHaveURL(/symbol=ATF4&predict=HepG2Essential&rows=50$/);
   await expect(section.getByTestId("integrated-prediction-accuracy")).toBeVisible();
 
   // a dataset whose predictions did not beat its mean profile: no prediction, the reason and the numbers
-  await withheld.getByRole("link", { name: "SC00039" }).click();
+  await picker.selectOption("SC00039");
   await expect(page).toHaveURL(/predict=SC00039/);
   const none = section.getByTestId("integrated-prediction-none");
   await expect(none).toContainText("No prediction is offered for SC00039.");
@@ -231,6 +233,59 @@ test("integrated analysis: a predicted effect is offered where the held-out test
   await expect(page).toHaveURL(/symbol=ATF4&view=measured$/);
   await expect(section).toHaveCount(0);
   expect(api.unmocked.filter((request) => request.includes("/integrated"))).toEqual([]);
+  expect(await errors()).toEqual([]);
+});
+
+test("integrated analysis: the tables ask for 200 rows and page through them; the rows per page are in the address", async ({ page }) => {
+  await mockApi(page);
+  const errors = watchErrors(page);
+  // the answer of the API with 45 genes going up: the fixture's 20 and 25 more
+  const answer = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "integrated_perturbation_ATF4.json"), "utf-8"));
+  const data = answer.data || answer;
+  const extra = Array.from({ length: 25 }, (_, i) => ({ ...data.targets.up[19], gene: `EXTRA${i + 1}`, metaZ: 3 - i / 100 }));
+  data.targets.up = [...data.targets.up, ...extra];
+  const asked = [];
+  await page.route(/\/api\/v1\/integrated\/perturbation\/ATF4(\?|$)/, (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("top_n"));
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
+  });
+  await page.goto("/integrated?mode=gene&symbol=ATF4");
+  const up = page.getByTestId("integrated-targets-up");
+  await expect(up.locator("tbody tr")).toHaveCount(20);
+  expect(asked).toContain("200");
+
+  const pages = up.getByRole("navigation", { name: /Pages of the genes/ });
+  await expect(pages).toContainText("1–20 of 45 genes");
+  await pages.getByRole("button", { name: "Next page" }).click();
+  await expect(pages).toContainText("21–40 of 45 genes");
+  await expect(up.locator("tbody tr").first().locator("td").first()).toHaveText("21");
+  await pages.getByRole("button", { name: "Page 3" }).click();
+  await expect(up.locator("tbody tr")).toHaveCount(5);
+  await expect(up.locator('a[href*="symbol=EXTRA25&view=measured"]')).toBeVisible();
+  await expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
+  // enrichment and "Send to" take every row, not only the page
+  await expect(up.getByRole("button", { name: "Enrichment of these 45 genes" })).toBeVisible();
+
+  // more rows per page: one page, no page buttons, and the request is not repeated
+  const before = asked.length;
+  await page.getByRole("button", { name: "Rows per page 50" }).click();
+  await expect(page).toHaveURL(/symbol=ATF4&rows=50$/);
+  await expect(up.locator("tbody tr")).toHaveCount(45);
+  await expect(up.getByRole("navigation", { name: /Pages of the genes/ })).toHaveCount(0);
+  expect(asked.length).toBe(before);
+  expect(await errors()).toEqual([]);
+});
+
+test("gene page: the dataset of the details is chosen from a list", async ({ page }) => {
+  await mockApi(page);
+  const errors = watchErrors(page);
+  await page.goto("/gene?symbol=ATF4");
+  const picker = page.getByTestId("gene-details-dataset").getByLabel("Dataset");
+  await expect(picker).toBeVisible();
+  const second = await picker.locator("option").nth(1).getAttribute("value");
+  const secondName = (await picker.locator("option").nth(1).textContent()).trim();
+  await picker.selectOption(second);
+  await expect(page.getByRole("heading", { level: 2, name: `Details in ${secondName}` })).toBeVisible();
   expect(await errors()).toEqual([]);
 });
 

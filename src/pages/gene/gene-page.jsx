@@ -7,6 +7,7 @@ import { fetchGeneInfo, fetchGeneSummary, resolveGeneAlias } from "../../store/a
 import { baseSymbol, geneLinks, genePagePath } from "../../utils/geneLinks";
 import { sendGenesTo } from "../../utils/sendTo";
 import { SendToMenu } from "../../components/send-to";
+import { DatasetSelect } from "../../components/dataset-picker";
 import { effectNoun, isGainDataset } from "../../utils/perturbationKind";
 import { GeneAtlas } from "./gene-atlas";
 import { GeneConsensus } from "./gene-consensus";
@@ -417,20 +418,14 @@ const GenePage = () => {
             {current && (
               <section className={`${styles.section} ${styles.anchor}`} id="gene-details">
                 <h2>Details in {current.name || current.dataset}</h2>
-                <div className={styles.datasetChips} role="tablist" aria-label="Dataset">
-                  {summary.datasets.map((d) => (
-                    <button
-                      key={d.dataset}
-                      type="button"
-                      role="tab"
-                      aria-selected={d.dataset === selected}
-                      className={`${styles.chip} ${d.dataset === selected ? styles.chipActive : ""}`}
-                      onClick={() => setSelected(d.dataset)}
-                    >
-                      {d.name || d.dataset}
-                    </button>
-                  ))}
-                </div>
+                <DatasetSelect
+                  label="Dataset"
+                  testId="gene-details-dataset"
+                  className={styles.datasetPicker}
+                  value={selected}
+                  onChange={setSelected}
+                  options={summary.datasets.map((d) => ({ id: d.dataset, name: d.name || d.dataset }))}
+                />
 
                 <div className={styles.openIn}>
                   <span className={styles.muted}>Open in:</span>

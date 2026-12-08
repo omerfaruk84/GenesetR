@@ -6,6 +6,15 @@ const Em = ({ children }) => <strong className={styles.em}>{children}</strong>;
 // Newest first. `body` is a paragraph, `items` a list of lines.
 const UPDATES = [
   {
+    date: "2026-12-06",
+    title: "Longer result tables, tidier dataset choices",
+    items: [
+      "Integrated analysis and In silico screen: every table holds up to 200 rows with page buttons underneath; “Rows per page” sets how many are shown at once, and “Send to” and enrichment take the whole table",
+      "Datasets are chosen from a list instead of a row of buttons: one searchable list with check boxes in Cell cycle (compare datasets) and Project my signature, a drop-down list in the gene page, the drug page and the predicted effects",
+      "The arrow of folded explanations (“How the columns are calculated”) shows again",
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "Reprocessed datasets and sharper maps",
     items: [

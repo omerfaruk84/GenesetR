@@ -153,26 +153,6 @@
   @include page.chip-active;
 }
 
-// a ticked dataset among many: outlined, not filled, so a row of them stays calm
-.chipOn {
-  border-color: var(--gs-accent);
-  background: var(--gs-accent-soft);
-  color: var(--gs-text);
-
-  &::before {
-    content: "✓";
-    font-size: var(--gs-fs-xs);
-    color: var(--gs-accent);
-  }
-}
-
-.chipRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 14px;
-}
-
 .action {
   @include page.button;
   text-decoration: none;
@@ -514,6 +494,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
+  margin-bottom: 14px;
 }
 
 .heatCell {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FaExternalLinkAlt } from "react-icons/fa";
+import { DatasetSelect } from "../../components/dataset-picker";
 import { DrugSearch } from "../../components/drug-search";
 import { fetchDrugSummary } from "../../store/api/drugs";
 import { coreSettingsChanged } from "../../store/settings/core-settings";
@@ -520,20 +521,16 @@ const DrugPage = () => {
                     <div className={styles.muted}>No genetic dataset to compare with.</div>
                   ) : (
                     <>
-                      <div className={styles.datasetChips} role="tablist" aria-label="Genetic dataset">
-                        {knockdowns.map((k) => (
-                          <button
-                            key={k.dataset}
-                            type="button"
-                            role="tab"
-                            aria-selected={k.dataset === knockdownDataset}
-                            className={`${styles.chip} ${k.dataset === knockdownDataset ? styles.chipActive : ""}`}
-                            onClick={() => setKnockdownDataset(k.dataset)}
-                          >
-                            {datasetNames[k.dataset] || k.dataset}
-                          </button>
-                        ))}
-                      </div>
+                      {knockdowns.length > 1 && (
+                        <DatasetSelect
+                          label="Genetic dataset"
+                          testId="drug-knockdown-dataset"
+                          className={styles.datasetPicker}
+                          value={knockdownDataset}
+                          onChange={setKnockdownDataset}
+                          options={knockdowns.map((k) => ({ id: k.dataset, name: datasetNames[k.dataset] || k.dataset }))}
+                        />
+                      )}
                       {currentKnockdowns && (
                         <div className={styles.pair}>
                           <KnockdownList title="Mimic the drug" rows={currentKnockdowns.mimic} />

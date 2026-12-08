@@ -19,8 +19,11 @@ export const MAX_SET_GENES = 500;
 
 export const MIN_CONTEXT_CHOICES = [1, 2, 3];
 export const DEFAULT_MIN_CONTEXTS = 2;
-export const ROW_CHOICES = [20, 50];
+/** Rows per page of the result tables (`rows` of the address). */
+export const ROW_CHOICES = [20, 50, 100];
 export const DEFAULT_ROWS = 20;
+/** Rows asked of the API per table (its largest `top_n`); the tables page through them. */
+export const FETCH_ROWS = 200;
 
 const listParam = (name, list) => `${name}=${list.map(encodeURIComponent).join(",")}`;
 

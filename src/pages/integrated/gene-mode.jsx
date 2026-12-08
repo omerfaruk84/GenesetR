@@ -5,7 +5,8 @@ import { CollateralNotice } from "../../components/collateral-notice";
 import { GeneSearch } from "../../components/gene-search";
 import { fetchIntegratedGene, fetchIntegratedPathways, fetchIntegratedPerturbation } from "../../store/api/integrated";
 import { genePagePath } from "../../utils/geneLinks";
-import { coverageText, fdrCountText, integratedPath } from "../../utils/integrated";
+import { FETCH_ROWS, coverageText, fdrCountText, integratedPath } from "../../utils/integrated";
+import { Pager, usePaged } from "../../components/ui";
 import { ContextSpecificCard, Controls, Explain, OverexpressionCards, PathwaysBlock, ResultCard, Score, geneModeLink } from "./parts";
 import { PredictionSection } from "./prediction";
 import { StrengthCard } from "./strength";
@@ -42,8 +43,10 @@ const FdrCount = ({ block, noun, rate, minDatasets, children }) => {
 const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, predict }) => {
   const asMeasured = geneModeLink("measured", controls);
   const asPerturbation = geneModeLink("perturbation", controls);
-  const tables = { names, contextOf, nameHeader: "Measured gene", linkTo: asMeasured, linkTitle: (name) => `What controls ${name} everywhere?` };
+  const pageSize = controls.rows;
+  const tables = { names, contextOf, nameHeader: "Measured gene", linkTo: asMeasured, linkTitle: (name) => `What controls ${name} everywhere?`, pageSize };
   const partners = data.partners || [];
+  const partnerPages = usePaged(data.partners, pageSize);
   const strength = data.strength || [];
   const [pathways, setPathways] = useState(null);
   useEffect(() => {
@@ -88,6 +91,7 @@ const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, p
           rows={data.contextSpecific}
           nameHeader="Measured gene"
           linkTo={asMeasured}
+          pageSize={pageSize}
         />
         <div className={styles.tableCard} data-testid="integrated-partners">
           <div className={styles.tableHead}>
@@ -126,7 +130,7 @@ const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, p
                   </tr>
                 </thead>
                 <tbody>
-                  {partners.map((row) => (
+                  {partnerPages.rows.map((row) => (
                     <tr key={row.perturbation}>
                       <td>
                         <Link className={styles.geneLink} to={asPerturbation(row.perturbation)}>
@@ -143,6 +147,7 @@ const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, p
               </table>
             </div>
           )}
+          <Pager paging={partnerPages} total={partners.length} noun="partners" label="Pages of the partners" />
         </div>
       </div>
       {strength.length > 0 && (
@@ -174,6 +179,8 @@ const MeasuredView = ({ symbol, data, summary, names, contextOf, controls }) => 
     linkTo: asPerturbation,
     linkTitle: (name) => `What does perturbing ${name} do everywhere?`,
     sendLabel: "Send the perturbed genes to…",
+    pageSize: controls.rows,
+    noun: "perturbed genes",
   };
   return (
     <>
@@ -207,12 +214,15 @@ const MeasuredView = ({ symbol, data, summary, names, contextOf, controls }) => 
           rows={data.contextSpecific}
           nameHeader="Perturbed gene"
           linkTo={asPerturbation}
+          pageSize={controls.rows}
+          noun="perturbed genes"
         />
       </div>
       <h2 className={styles.sectionTitle}>TFs whose overexpression changes {symbol}</h2>
       <OverexpressionCards
         overexpression={data.overexpression}
         names={names}
+        pageSize={controls.rows}
         subject={`${symbol} is`}
         groups={[
           { key: "up", title: `Overexpression raises ${symbol}` },
@@ -242,14 +252,15 @@ const GeneMode = ({ query, summary, names, contextOf }) => {
     setSides(null);
     if (!symbol) return undefined;
     const controller = new AbortController();
-    const options = { topN: rows, minContexts, signal: controller.signal };
+    // the API's longest answer; the tables page through it, `rows` per page
+    const options = { topN: FETCH_ROWS, minContexts, signal: controller.signal };
     Promise.all([fetchIntegratedPerturbation(symbol, options), fetchIntegratedGene(symbol, options)])
       .then(([perturbation, measured]) => {
         if (!controller.signal.aborted) setSides({ perturbation, measured });
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [symbol, minContexts, rows]);
+  }, [symbol, minContexts]);
 
   const found = (id) => sides?.[id]?.status === "found";
   const other = view === "perturbation" ? "measured" : "perturbation";

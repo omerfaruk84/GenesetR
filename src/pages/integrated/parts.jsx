@@ -17,7 +17,7 @@ import {
   rowName,
   shortSetName,
 } from "../../utils/integrated";
-import { DivergingValue, Explainer } from "../../components/ui";
+import { DivergingValue, Explainer, Pager, usePaged } from "../../components/ui";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import styles from "./integrated-page.module.scss";
 
@@ -111,7 +111,7 @@ const Choice = ({ label, title, choices, value, onChange }) => (
   </span>
 );
 
-/** Minimum number of contexts and number of rows; `onChange({ minContexts, rows })`. */
+/** Minimum number of contexts and rows per page; `onChange({ minContexts, rows })`. */
 export const Controls = ({ minContexts, rows, onChange, withContexts = true }) => (
   <div className={styles.controls}>
     {withContexts && (
@@ -124,8 +124,8 @@ export const Controls = ({ minContexts, rows, onChange, withContexts = true }) =
       />
     )}
     <Choice
-      label="Rows"
-      title="Rows shown per table"
+      label="Rows per page"
+      title="Rows shown per page of each table; the page buttons under a table show the rest"
       choices={ROW_CHOICES}
       value={rows}
       onChange={(value) => onChange({ minContexts, rows: value })}
@@ -183,6 +183,8 @@ export const ResultCard = ({
   exclude = [],
   limit,
   detailLimit,
+  pageSize,
+  noun = "genes",
 }) => {
   const list = rows || [];
   const isSet = list.length > 0 && list[0].byPerturbation !== undefined;
@@ -214,6 +216,8 @@ export const ResultCard = ({
         empty={empty}
         limit={limit}
         detailLimit={detailLimit}
+        pageSize={pageSize}
+        noun={noun}
       />
       {list.length > 0 && (
         <div className={styles.below}>
@@ -335,8 +339,9 @@ export const PathwaysBlock = ({ symbol, data }) => {
 };
 
 /** Effects seen in one cell context and not in the others (`contextSpecific` of the API). */
-export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, linkTo }) => {
+export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, linkTo, pageSize, noun = "genes" }) => {
   const list = rows || [];
+  const paging = usePaged(rows, pageSize);
   return (
     <div className={styles.tableCard} data-testid={testId}>
       <div className={styles.tableHead}>
@@ -379,7 +384,7 @@ export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, lin
               </tr>
             </thead>
             <tbody>
-              {list.map((row) => (
+              {paging.rows.map((row) => (
                 <tr key={`${row.label}|${row.context}`}>
                   <td>
                     <Link className={styles.geneLink} to={linkTo(row.label)}>
@@ -402,6 +407,7 @@ export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, lin
           </table>
         </div>
       )}
+      <Pager paging={paging} total={list.length} noun={noun} label={`Pages of ${title.toLowerCase()}`} />
     </div>
   );
 };
@@ -412,7 +418,63 @@ export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, lin
  *   overexpression  { datasetId: { [key]: [{ perturbation, z }] } }
  *   groups          [{ key, title }] - the two directions
  */
-export const OverexpressionCards = ({ overexpression, groups, names, subject }) => {
+const OverexpressionCard = ({ dataset, group, rows, names, pageSize }) => {
+  const paging = usePaged(rows, pageSize);
+  return (
+    <div className={styles.tableCard}>
+      <div className={styles.tableHead}>
+        <div>
+          <h3>{group.title}</h3>
+          <div className={styles.muted}>{names[dataset] || dataset}: the TF is overexpressed, not knocked down</div>
+        </div>
+        {rows.length > 0 && (
+          <div className={styles.headActions}>
+            <SendToMenu genes={rows.map((row) => row.perturbation)} label="Send the TFs to…" defaultName={`Integrated: ${group.title}`} drugs={false} />
+            <TableExportButtons
+              rows={rows}
+              columns={[
+                { accessorKey: "perturbation", header: "Overexpressed TF" },
+                { accessorKey: "z", header: "z" },
+              ]}
+              filename={`genesetr-integrated-${slug(group.title)}`}
+            />
+          </div>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <div className={styles.muted}>None</div>
+      ) : (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Overexpressed TF</th>
+                <th className={styles.num}>z</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paging.rows.map((row) => (
+                <tr key={row.perturbation}>
+                  <td>
+                    <Link className={styles.geneLink} to={genePagePath(row.perturbation)} title={`Open the gene page of ${row.perturbation}`}>
+                      {row.perturbation}
+                    </Link>
+                  </td>
+                  <td className={styles.num}>
+                    <Score value={row.z} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager paging={paging} total={rows.length} noun="TFs" label={`Pages of ${group.title.toLowerCase()}`} />
+    </div>
+  );
+};
+
+export const OverexpressionCards = ({ overexpression, groups, names, subject, pageSize }) => {
   const entries = Object.entries(overexpression || {});
   if (entries.length === 0) {
     return (
@@ -424,60 +486,16 @@ export const OverexpressionCards = ({ overexpression, groups, names, subject }) 
   return (
     <div className={styles.pair} data-testid="integrated-overexpression">
       {entries.flatMap(([dataset, lists]) =>
-        groups.map((group) => {
-          const rows = lists?.[group.key] || [];
-          return (
-            <div key={`${dataset}|${group.key}`} className={styles.tableCard}>
-              <div className={styles.tableHead}>
-                <div>
-                  <h3>{group.title}</h3>
-                  <div className={styles.muted}>{names[dataset] || dataset}: the TF is overexpressed, not knocked down</div>
-                </div>
-                {rows.length > 0 && (
-                  <div className={styles.headActions}>
-                    <SendToMenu genes={rows.map((row) => row.perturbation)} label="Send the TFs to…" defaultName={`Integrated: ${group.title}`} drugs={false} />
-                    <TableExportButtons
-                      rows={rows}
-                      columns={[
-                        { accessorKey: "perturbation", header: "Overexpressed TF" },
-                        { accessorKey: "z", header: "z" },
-                      ]}
-                      filename={`genesetr-integrated-${slug(group.title)}`}
-                    />
-                  </div>
-                )}
-              </div>
-              {rows.length === 0 ? (
-                <div className={styles.muted}>None</div>
-              ) : (
-                <div className={styles.scroll}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>Overexpressed TF</th>
-                        <th className={styles.num}>z</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((row) => (
-                        <tr key={row.perturbation}>
-                          <td>
-                            <Link className={styles.geneLink} to={genePagePath(row.perturbation)} title={`Open the gene page of ${row.perturbation}`}>
-                              {row.perturbation}
-                            </Link>
-                          </td>
-                          <td className={styles.num}>
-                            <Score value={row.z} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          );
-        })
+        groups.map((group) => (
+          <OverexpressionCard
+            key={`${dataset}|${group.key}`}
+            dataset={dataset}
+            group={group}
+            rows={lists?.[group.key] || []}
+            names={names}
+            pageSize={pageSize}
+          />
+        ))
       )}
     </div>
   );

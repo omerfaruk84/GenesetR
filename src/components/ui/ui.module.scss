@@ -463,7 +463,7 @@
     }
 
     &::before {
-      content: "B8";
+      content: "\25B8";
       display: inline-block;
       width: 14px;
     }
@@ -474,8 +474,67 @@
   }
 
   &[open] > summary::before {
-    content: "BE";
+    content: "\25BE";
   }
+}
+
+// page buttons under a long table (Pager)
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gs-space-2) var(--gs-space-3);
+  margin-top: var(--gs-space-2);
+  font-size: var(--gs-fs-sm);
+  color: var(--gs-muted);
+}
+
+.pagerCount {
+  font-variant-numeric: tabular-nums;
+}
+
+.pagerButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pagerButton {
+  min-width: var(--gs-control-h-sm);
+  height: var(--gs-control-h-sm);
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--gs-radius);
+  background: transparent;
+  color: var(--gs-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--gs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    color: var(--gs-faint);
+    cursor: default;
+  }
+}
+
+.pagerCurrent {
+  border-color: var(--gs-accent);
+  background: var(--gs-accent-soft);
+  font-weight: 600;
+}
+
+.pagerGap {
+  padding: 0 4px;
 }
 
 .explainerBody {

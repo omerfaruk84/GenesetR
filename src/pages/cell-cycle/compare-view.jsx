@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { MaterialReactTable } from "material-react-table";
 import { TableExportButtons } from "../../components/export-buttons";
 import { SendToMenu } from "../../components/send-to";
+import { DatasetMultiSelect } from "../../components/dataset-picker";
 import { useChartTheme } from "../../utils/chartTheme";
 import { mrtLook, numericColumn } from "../../utils/tableStyle";
 import { FDR_CUTOFF, METRICS, consensusRows, formatDelta, formatFdr, formatZ, isNum, metricMeta } from "../../utils/cellCycle";
@@ -70,12 +71,10 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
   const limit = meta.percent ? 0.25 : 6;
   const fmt = (v) => (meta.percent ? formatDelta(v) : formatZ(v));
 
-  const toggle = (id) => {
-    const set = new Set(selectedIds);
-    if (set.has(id)) set.delete(id);
-    else set.add(id);
-    setChosen([...set]);
-  };
+  const pickerOptions = useMemo(
+    () => eligible.map((d) => ({ id: d.dataset_id, name: d.name || d.dataset_id, detail: d.cell_line, title: d.name })),
+    [eligible]
+  );
 
   const columns = useMemo(() => {
     const ids = state.data?.datasets || [];
@@ -153,6 +152,13 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
         {FDR_CUTOFF}); red means more cells in the phase (or a higher signature), blue fewer.
       </p>
       <div className={styles.compareControls}>
+        <DatasetMultiSelect
+          label="Datasets to compare"
+          options={pickerOptions}
+          value={selectedIds}
+          onChange={setChosen}
+          testId="cc-compare-datasets"
+        />
         <label className={styles.pickerLabel}>
           <span>Measure</span>
           <select className={styles.select} value={metric} onChange={(e) => onMetric(e.target.value)}>
@@ -189,26 +195,6 @@ const CompareView = ({ datasets, metric, onMetric, onPickGene }) => {
             />
           </label>
         )}
-      </div>
-      <div className={styles.chipRow} role="group" aria-label="Datasets to compare">
-        {eligible.map((d) => (
-          <button
-            key={d.dataset_id}
-            type="button"
-            className={`${styles.chip} ${selectedIds.includes(d.dataset_id) ? styles.chipOn : ""}`}
-            onClick={() => toggle(d.dataset_id)}
-            title={d.name}
-            aria-pressed={selectedIds.includes(d.dataset_id)}
-          >
-            {d.name}
-          </button>
-        ))}
-        <button type="button" className={styles.chip} onClick={() => setChosen(eligible.map((d) => d.dataset_id))}>
-          All
-        </button>
-        <button type="button" className={styles.chip} onClick={() => setChosen([])}>
-          None
-        </button>
       </div>
 
       {state.status === "idle" && <div className={styles.status}>Choose at least one dataset.</div>}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { SendToMenu } from "../../components/send-to";
+import { DatasetMultiSelect, DatasetSelect } from "../../components/dataset-picker";
 import { TableExportButtons } from "../../components/export-buttons";
 import { divergingStyle } from "../../utils/palette";
 import { usePalette } from "../../utils/theme";
@@ -208,8 +209,14 @@ const ProjectSignaturePage = () => {
     setMaxPadj("");
   };
 
-  const toggleDataset = (id) =>
-    setSelected((current) => ((current || []).includes(id) ? current.filter((d) => d !== id) : [...(current || []), id]));
+  const datasetGroup = (d) => (isDrugDataset(d) ? "Drug screen" : d.isWholeGenome ? "Genome-wide screens" : "Focused screens");
+  const pickerOptions = offeredDatasets.map((d) => ({
+    id: d.id,
+    name: d.name || d.id,
+    group: datasetGroup(d),
+    detail: [d.cellLine, d.perturbationType].filter(Boolean).join(" · "),
+    title: d.description || d.name,
+  }));
 
   const run = async () => {
     setState("running");
@@ -286,8 +293,9 @@ const ProjectSignaturePage = () => {
               </button>
               <input ref={fileInput} type="file" accept=".csv,.tsv,.txt" hidden onChange={loadFile} />
               {fileName && <span className={styles.muted}>{fileName}</span>}
-              <span className={styles.spacer} />
-              <span className={styles.muted}>Example:</span>
+            </div>
+            <div className={styles.row}>
+              <span className={styles.muted}>Examples:</span>
               {EXAMPLE_SIGNATURES.map((example) => (
                 <button key={example.id} type="button" className={styles.chip} title={example.about} onClick={() => loadExample(example)}>
                   {example.name}
@@ -329,24 +337,29 @@ const ProjectSignaturePage = () => {
             )}
 
             <h2>2. Datasets to compare with</h2>
-            <div className={styles.datasetChips}>
-              {offeredDatasets.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={chosen.includes(d.id)}
-                  className={`${styles.chip} ${chosen.includes(d.id) ? styles.chipActive : ""}`}
-                  title={d.description || d.name}
-                  onClick={() => toggleDataset(d.id)}
-                >
-                  {d.name || d.id}
-                </button>
-              ))}
-              {datasets.length === 0 && <span className={styles.muted}>Loading datasets…</span>}
-              {lineTableCount > 0 && (
-                <button type="button" className={styles.chip} aria-expanded={showLineTables} onClick={() => setShowLineTables((v) => !v)}>
-                  {showLineTables ? "Hide" : "Show"} the {lineTableCount} cell-line tables of the drug screen
-                </button>
+            <div className={styles.datasetPicker}>
+              {datasets.length === 0 ? (
+                <span className={styles.muted}>Loading datasets…</span>
+              ) : (
+                <DatasetMultiSelect
+                  label="Compare with"
+                  options={pickerOptions}
+                  value={chosen}
+                  onChange={setSelected}
+                  testId="signature-datasets"
+                  footer={
+                    lineTableCount > 0 && (
+                      <button type="button" className={styles.linkButton} aria-expanded={showLineTables} onClick={() => setShowLineTables((v) => !v)}>
+                        {showLineTables ? "Hide" : "Show"} the {lineTableCount} cell-line tables
+                      </button>
+                    )
+                  }
+                />
+              )}
+              {chosen.length > 0 && (
+                <div className={styles.chosenNames} title={chosen.map((id) => names[id] || id).join(", ")}>
+                  {chosen.map((id) => names[id] || id).join(" · ")}
+                </div>
               )}
             </div>
 
@@ -406,28 +419,23 @@ const ProjectSignaturePage = () => {
                   </div>
                   <TableExportButtons rows={exportRows} filename="genesetr-signature-projection" />
                 </div>
-                <div className={styles.tabs} role="tablist">
-                  {result.combined && (
-                    <button type="button" role="tab" aria-selected={tab === "combined"} className={`${styles.chip} ${tab === "combined" ? styles.chipActive : ""}`} onClick={() => setTab("combined")}>
-                      Combined
-                    </button>
-                  )}
-                  {result.datasets.map((d) => (
-                    <button
-                      key={d.dataset}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === d.dataset}
-                      disabled={!!d.error}
-                      title={d.error || `${d.genes_used} signature genes used`}
-                      className={`${styles.chip} ${tab === d.dataset ? styles.chipActive : ""}`}
-                      onClick={() => setTab(d.dataset)}
-                    >
-                      {names[d.dataset] || d.dataset}
-                      {d.error ? " (skipped)" : ""}
-                    </button>
-                  ))}
-                </div>
+                <DatasetSelect
+                  label="Show"
+                  testId="signature-result-dataset"
+                  className={styles.resultPicker}
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    ...(result.combined ? [{ id: "combined", name: `Combined over ${result.datasets.filter((d) => !d.error).length} datasets` }] : []),
+                    ...result.datasets.map((d) => ({
+                      id: d.dataset,
+                      name: `${names[d.dataset] || d.dataset}${d.error ? " (skipped)" : ""}`,
+                      disabled: !!d.error,
+                      title: d.error || `${d.genes_used} signature genes used`,
+                      group: result.combined ? "One dataset" : "",
+                    })),
+                  ]}
+                />
                 {result.datasets.filter((d) => d.error).map((d) => (
                   <div key={d.dataset} className={styles.warning}>
                     {names[d.dataset] || d.dataset}: {d.error}

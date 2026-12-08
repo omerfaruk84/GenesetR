@@ -1,0 +1,200 @@
+// Dataset pickers: a drop-down list for one dataset and a searchable
+// checklist for several, in place of rows of chips.
+
+@mixin control {
+  height: var(--gs-control-h);
+  border: 1px solid var(--gs-border-strong);
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  font-family: inherit;
+  font-size: var(--gs-fs-base);
+
+  &:hover {
+    border-color: var(--gs-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 1px;
+  }
+}
+
+.single {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gs-space-2);
+  max-width: 100%;
+}
+
+.label {
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-base);
+}
+
+.select {
+  @include control;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 0 28px 0 10px;
+}
+
+.count {
+  color: var(--gs-faint);
+  font-size: var(--gs-fs-sm);
+}
+
+.multi {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.trigger {
+  @include control;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.triggerOpen {
+  border-color: var(--gs-focus);
+}
+
+.triggerLabel {
+  color: var(--gs-muted);
+}
+
+.triggerValue {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret {
+  color: var(--gs-muted);
+}
+
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(460px, 70vh);
+  border: 1px solid var(--gs-border-strong);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-surface);
+  box-shadow: var(--gs-shadow-pop);
+}
+
+.popoverHead,
+.popoverFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--gs-space-2);
+}
+
+.popoverHead {
+  border-bottom: 1px solid var(--gs-border);
+}
+
+.popoverFoot {
+  justify-content: space-between;
+  border-top: 1px solid var(--gs-border);
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-sm);
+}
+
+.search {
+  @include control;
+  flex: 1;
+  min-width: 0;
+  height: var(--gs-control-h-sm);
+  padding: 0 8px;
+}
+
+.small {
+  height: var(--gs-control-h-sm);
+  padding: 0 10px;
+  border: 1px solid var(--gs-border-strong);
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  font-family: inherit;
+  font-size: var(--gs-fs-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 1px;
+  }
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.group + .group {
+  border-top: 1px solid var(--gs-border);
+}
+
+.groupName {
+  padding: 6px 12px 2px;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  color: var(--gs-text);
+  font-size: var(--gs-fs-base);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gs-hover);
+  }
+
+  input {
+    flex: none;
+    margin: 0;
+    accent-color: var(--gs-accent);
+    transform: translateY(1px);
+  }
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+}
+
+.itemDetail {
+  flex: none;
+  color: var(--gs-faint);
+  font-size: var(--gs-fs-sm);
+}
+
+.empty {
+  padding: 10px 12px;
+  color: var(--gs-muted);
+}

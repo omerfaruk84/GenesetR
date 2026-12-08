@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchIntegratedSignature } from "../../store/api/integrated";
 import { copyText } from "../../utils/apiSnippets";
 import { EXAMPLE_INTEGRATED_SIGNATURES } from "../../utils/examples";
-import { integratedPath } from "../../utils/integrated";
+import { FETCH_ROWS, integratedPath } from "../../utils/integrated";
 import {
   MAX_GENES_IN_ADDRESS,
   MIN_SIGNATURE_GENES,
@@ -65,7 +65,7 @@ const SignatureMode = ({ query, summary, names, contextOf, pathOf = signaturePat
     setState("running");
     setError("");
     setResult(null);
-    fetchIntegratedSignature({ ...lists, topN: rows, minContexts, signal: controller.signal })
+    fetchIntegratedSignature({ ...lists, topN: FETCH_ROWS, minContexts, signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         setResult(data);
@@ -77,7 +77,7 @@ const SignatureMode = ({ query, summary, names, contextOf, pathOf = signaturePat
         setState("error");
       });
     return () => controller.abort();
-  }, [submitted, attempt, rows, minContexts]);
+  }, [submitted, attempt, minContexts]);
 
   const go = (path) => {
     if (path !== `${location.pathname}${location.search}`) navigate(path);
@@ -122,6 +122,8 @@ const SignatureMode = ({ query, summary, names, contextOf, pathOf = signaturePat
     exclude: ["integratedSignature"],
     limit: 20,
     detailLimit: 10,
+    pageSize: rows,
+    noun: "perturbed genes",
   };
 
   return (
@@ -270,6 +272,7 @@ const SignatureMode = ({ query, summary, names, contextOf, pathOf = signaturePat
               <OverexpressionCards
                 overexpression={result.overexpression}
                 names={names}
+                pageSize={rows}
                 subject="the genes are"
                 groups={[
                   { key: "induces", title: "Overexpression induces the signature" },

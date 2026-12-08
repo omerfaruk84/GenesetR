@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { DatasetSelect } from "../../components/dataset-picker";
 import { TableExportButtons } from "../../components/export-buttons";
 import { SendToMenu } from "../../components/send-to";
 import { fetchIntegratedPrediction, fetchPredictionBenchmark } from "../../store/api/integrated";
@@ -160,6 +161,7 @@ const BenchmarkTable = ({ benchmark, names, order }) => {
 const PredictionSection = ({ symbol, data, summary, names, contextOf, predict, to, linkTo }) => {
   const [benchmark, setBenchmark] = useState(undefined); // undefined while it is asked for, null when it failed
   const [answer, setAnswer] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let current = true;
@@ -191,17 +193,15 @@ const PredictionSection = ({ symbol, data, summary, names, contextOf, predict, t
   if (offered.length + withheld.length === 0 && !predict) return null;
 
   const label = (id) => names[id] || id;
-  const chip = (id) => (
-    <Link
-      key={id}
-      className={id === predict ? styles.chipActive : styles.chip}
-      aria-current={id === predict ? "true" : undefined}
-      title={contextOf[id] ? `${label(id)} (${contextOf[id]})` : label(id)}
-      to={to(id === predict ? "" : id)}
-    >
-      {label(id)}
-    </Link>
-  );
+  const option = (id, group) => ({
+    id,
+    name: contextOf[id] ? `${label(id)} (${contextOf[id]})` : label(id),
+    group: withheld.length > 0 ? group : "",
+  });
+  const options = [
+    ...offered.map((id) => option(id, "Prediction offered")),
+    ...withheld.map((entry) => option(entry.id, "No prediction offered (choose one to see why)")),
+  ];
 
   const prediction = answer?.status === "found" ? answer.data : null;
   const name = label(predict);
@@ -227,15 +227,24 @@ const PredictionSection = ({ symbol, data, summary, names, contextOf, predict, t
       </div>
 
       <div className={styles.row} data-testid="integrated-prediction-datasets">
-        <span className={styles.muted}>Dataset:</span>
-        {offered.length > 0 ? offered.map(chip) : <span className={styles.muted}>none of the datasets without {symbol} has reliable predictions.</span>}
+        <DatasetSelect
+          label="Dataset"
+          placeholder={predict ? "None" : "Choose a dataset…"}
+          value={predict}
+          onChange={(id) => navigate(to(id))}
+          options={options}
+        />
       </div>
-      {withheld.length > 0 && (
-        <div className={styles.row} data-testid="integrated-prediction-withheld">
-          <span className={styles.muted}>No prediction is offered for {plural(withheld.length, "other dataset")} (choose one to see why):</span>
-          {withheld.map((entry) => chip(entry.id))}
-        </div>
-      )}
+      <div className={styles.row}>
+        {offered.length === 0 && (
+          <span className={styles.muted}>None of the datasets without {symbol} has reliable predictions.</span>
+        )}
+        {withheld.length > 0 && (
+          <span className={styles.muted} data-testid="integrated-prediction-withheld">
+            No prediction is offered for {plural(withheld.length, "other dataset")}; choose one in the list to see why.
+          </span>
+        )}
+      </div>
 
       {predict && !answer && (
         <div className={styles.status} role="status">

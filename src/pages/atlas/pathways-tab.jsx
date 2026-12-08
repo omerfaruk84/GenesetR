@@ -15,6 +15,7 @@ import {
   setKey,
 } from "../../utils/atlas";
 import { genePagePath } from "../../utils/geneLinks";
+import { Pager, usePaged } from "../../components/ui";
 import { shortSetName } from "../../utils/integrated";
 import { Choice, MemberMark, Score, Typeahead, plural, slug, useDebounced } from "./parts";
 import styles from "./atlas-page.module.scss";
@@ -72,111 +73,123 @@ const NumberCells = ({ row }) => (
   </>
 );
 
+// The longest answers of the API (routers/atlas.py); the tables page through them
+const SET_FETCH_ROWS = 200;
+const GENE_FETCH_ROWS = 100;
+
 /** Knock-downs that move one gene set in one direction. */
-const PerturbationCard = ({ testId, title, hint, rows, setName, to }) => (
-  <div className={styles.card} data-testid={testId}>
-    <div className={styles.cardHead}>
-      <div>
-        <h3>{title}</h3>
-        <div className={styles.muted}>{hint}</div>
+const PerturbationCard = ({ testId, title, hint, rows, setName, to, pageSize }) => {
+  const paging = usePaged(rows, pageSize);
+  return (
+    <div className={styles.card} data-testid={testId}>
+      <div className={styles.cardHead}>
+        <div>
+          <h3>{title}</h3>
+          <div className={styles.muted}>{hint}</div>
+        </div>
+        {rows.length > 0 && (
+          <div className={styles.headActions}>
+            <SendToMenu
+              genes={rows.map((row) => row.perturbation)}
+              label="Send the genes to…"
+              defaultName={`Atlas: ${title}`}
+              drugs={false}
+            />
+            <TableExportButtons
+              rows={() => rows.map((row) => ({ ...row, member: row.member ? "yes" : "no" }))}
+              columns={PATHWAY_EXPORT_COLUMNS.filter((column) => column.accessorKey !== "direction")}
+              filename={`genesetr-atlas-${slug(setName)}-${slug(title)}`}
+            />
+          </div>
+        )}
       </div>
-      {rows.length > 0 && (
-        <div className={styles.headActions}>
-          <SendToMenu
-            genes={rows.map((row) => row.perturbation)}
-            label="Send the genes to…"
-            defaultName={`Atlas: ${title}`}
-            drugs={false}
-          />
-          <TableExportButtons
-            rows={() => rows.map((row) => ({ ...row, member: row.member ? "yes" : "no" }))}
-            columns={PATHWAY_EXPORT_COLUMNS.filter((column) => column.accessorKey !== "direction")}
-            filename={`genesetr-atlas-${slug(setName)}-${slug(title)}`}
-          />
+      {rows.length === 0 ? (
+        <div className={styles.muted}>None with these settings.</div>
+      ) : (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Perturbed gene</th>
+                <NumberHeads />
+              </tr>
+            </thead>
+            <tbody>
+              {paging.rows.map((row) => (
+                <tr key={row.perturbation}>
+                  <td>
+                    <Link
+                      className={styles.geneLink}
+                      to={to({ by: "gene", pert: row.perturbation })}
+                      title={`Which gene sets does the knock-down of ${row.perturbation} move?`}
+                    >
+                      {row.perturbation}
+                    </Link>
+                    <Link className={styles.secondaryLink} to={genePagePath(row.perturbation)} title={`Open the gene page of ${row.perturbation}`}>
+                      gene page
+                    </Link>
+                    {row.member && <MemberMark title="This gene is itself in the gene set: its own knock-down lowers the set's average" />}
+                  </td>
+                  <NumberCells row={row} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
+      <Pager paging={paging} total={rows.length} noun="knock-downs" label={`Pages of ${title.toLowerCase()}`} />
     </div>
-    {rows.length === 0 ? (
-      <div className={styles.muted}>None with these settings.</div>
-    ) : (
-      <div className={styles.scroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Perturbed gene</th>
-              <NumberHeads />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.perturbation}>
-                <td>
-                  <Link
-                    className={styles.geneLink}
-                    to={to({ by: "gene", pert: row.perturbation })}
-                    title={`Which gene sets does the knock-down of ${row.perturbation} move?`}
-                  >
-                    {row.perturbation}
-                  </Link>
-                  <Link className={styles.secondaryLink} to={genePagePath(row.perturbation)} title={`Open the gene page of ${row.perturbation}`}>
-                    gene page
-                  </Link>
-                  {row.member && <MemberMark title="This gene is itself in the gene set: its own knock-down lowers the set's average" />}
-                </td>
-                <NumberCells row={row} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </div>
-);
+  );
+};
 
 /** Gene sets that one knock-down moves in one direction. */
-const SetCard = ({ testId, title, rows, to }) => (
-  <div className={styles.card} data-testid={testId}>
-    <div className={styles.cardHead}>
-      <h3>{title}</h3>
-    </div>
-    {rows.length === 0 ? (
-      <div className={styles.muted}>None with these settings.</div>
-    ) : (
-      <div className={styles.scroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Gene set</th>
-              <th>Library</th>
-              <th className={styles.num} title="Genes in the set">
-                Size
-              </th>
-              <NumberHeads />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={setKey(row)}>
-                <td className={styles.wrap}>
-                  <Link
-                    className={styles.geneLink}
-                    to={to({ by: "set", setLibrary: row.library, set: row.set })}
-                    title={`${row.set}: which knock-downs raise or lower it?`}
-                  >
-                    {shortSetName(row.set)}
-                  </Link>
-                </td>
-                <td>{libraryName(row.library)}</td>
-                <td className={styles.num}>{row.size}</td>
-                <NumberCells row={row} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+const SetCard = ({ testId, title, rows, to, pageSize }) => {
+  const paging = usePaged(rows, pageSize);
+  return (
+    <div className={styles.card} data-testid={testId}>
+      <div className={styles.cardHead}>
+        <h3>{title}</h3>
       </div>
-    )}
-  </div>
-);
+      {rows.length === 0 ? (
+        <div className={styles.muted}>None with these settings.</div>
+      ) : (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Gene set</th>
+                <th>Library</th>
+                <th className={styles.num} title="Genes in the set">
+                  Size
+                </th>
+                <NumberHeads />
+              </tr>
+            </thead>
+            <tbody>
+              {paging.rows.map((row) => (
+                <tr key={setKey(row)}>
+                  <td className={styles.wrap}>
+                    <Link
+                      className={styles.geneLink}
+                      to={to({ by: "set", setLibrary: row.library, set: row.set })}
+                      title={`${row.set}: which knock-downs raise or lower it?`}
+                    >
+                      {shortSetName(row.set)}
+                    </Link>
+                  </td>
+                  <td>{libraryName(row.library)}</td>
+                  <td className={styles.num}>{row.size}</td>
+                  <NumberCells row={row} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager paging={paging} total={rows.length} noun="gene sets" label={`Pages of ${title.toLowerCase()}`} />
+    </div>
+  );
+};
 
 /**
  * One gene set: the knock-downs that lower and that raise it.
@@ -190,13 +203,13 @@ const SetView = ({ query, to, actions }) => {
   useEffect(() => {
     setAnswer(null);
     const controller = new AbortController();
-    fetchAtlasPathway({ library: setLibrary, name: set, topN: rows, minContexts: contexts, signal: controller.signal })
+    fetchAtlasPathway({ library: setLibrary, name: set, topN: SET_FETCH_ROWS, minContexts: contexts, signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setAnswer(result);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [setLibrary, set, contexts, rows]);
+  }, [setLibrary, set, contexts]);
 
   if (!answer) {
     return (
@@ -236,6 +249,7 @@ const SetView = ({ query, to, actions }) => {
       <div className={styles.pair}>
         <PerturbationCard
           testId="atlas-pathway-down"
+          pageSize={rows}
           title="Knock-downs that lower it"
           hint="The gene is needed for the set to be expressed"
           rows={data.down || []}
@@ -244,6 +258,7 @@ const SetView = ({ query, to, actions }) => {
         />
         <PerturbationCard
           testId="atlas-pathway-up"
+          pageSize={rows}
           title="Knock-downs that raise it"
           hint="Repressors, or genes whose loss switches it on"
           rows={data.up || []}
@@ -263,13 +278,13 @@ const GeneView = ({ query, to }) => {
   useEffect(() => {
     setAnswer(null);
     const controller = new AbortController();
-    fetchAtlasPerturbationPathways(pert, { library, topN: rows, minContexts: contexts, signal: controller.signal })
+    fetchAtlasPerturbationPathways(pert, { library, topN: GENE_FETCH_ROWS, minContexts: contexts, signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setAnswer(result);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [pert, library, contexts, rows]);
+  }, [pert, library, contexts]);
 
   if (!answer) {
     return (
@@ -312,8 +327,8 @@ const GeneView = ({ query, to }) => {
         />
       </div>
       <div className={styles.pair}>
-        <SetCard testId="atlas-perturbation-down" title={`Go down when ${data.symbol} is knocked down`} rows={data.down || []} to={to} />
-        <SetCard testId="atlas-perturbation-up" title={`Go up when ${data.symbol} is knocked down`} rows={data.up || []} to={to} />
+        <SetCard testId="atlas-perturbation-down" title={`Go down when ${data.symbol} is knocked down`} rows={data.down || []} to={to} pageSize={rows} />
+        <SetCard testId="atlas-perturbation-up" title={`Go up when ${data.symbol} is knocked down`} rows={data.up || []} to={to} pageSize={rows} />
       </div>
     </div>
   );
@@ -400,8 +415,8 @@ const PathwaysTab = ({ query, summary }) => {
           onChange={(value) => navigate(to({ contexts: value }), { replace: true })}
         />
         <Choice
-          label="Rows"
-          title="Rows per table"
+          label="Rows per page"
+          title="Rows shown per page of each table; the page buttons under a table show the rest"
           choices={PATHWAY_ROW_CHOICES}
           value={rows}
           onChange={(value) => navigate(to({ rows: value }), { replace: true })}

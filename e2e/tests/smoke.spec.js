@@ -353,7 +353,7 @@ test("integrated analysis: the signature example shows MBTPS1; the gene-list exa
   await expect(page.getByTestId("integrated-signature-restrains").locator('a[href*="mode=gene&symbol=ATP6V1A"]')).toBeVisible();
   await expect(page.getByTestId("integrated-signature-summary")).toContainText("14 genes up and 0 genes down");
   await expect(page.getByTestId("integrated-overexpression")).toContainText("Overexpression induces the signature");
-  expect(api.integratedRequests[0].body).toMatchObject({ up: expect.arrayContaining(["HMGCS1", "STARD4"]), down: [], min_contexts: 2, top_n: 20 });
+  expect(api.integratedRequests[0].body).toMatchObject({ up: expect.arrayContaining(["HMGCS1", "STARD4"]), down: [], min_contexts: 2, top_n: 200 });
 
   // the controls are part of the address and of the request
   await page.getByRole("button", { name: "Minimum contexts 3" }).click();

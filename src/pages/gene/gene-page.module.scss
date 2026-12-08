@@ -110,6 +110,11 @@
   margin: 10px 0;
 }
 
+// a dataset drop-down (components/dataset-picker) in a section
+.datasetPicker {
+  margin: 10px 0;
+}
+
 .chip {
   @include page.chip;
 }

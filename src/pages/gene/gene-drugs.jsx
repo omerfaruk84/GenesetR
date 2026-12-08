@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchDrugsForGene } from "../../store/api/drugs";
 import { drugPagePath } from "../../utils/perturbationKind";
+import { DatasetSelect } from "../../components/dataset-picker";
 import styles from "./gene-page.module.scss";
 import { DivergingValue } from "../../components/ui";
 
@@ -119,20 +120,14 @@ const GeneDrugs = ({ symbol, datasetNames = {} }) => {
                 hypothesis, not evidence that the drug targets {symbol}.
               </p>
               {connectivity.length > 1 && (
-                <div className={styles.datasetChips} role="tablist" aria-label="Knock-down dataset">
-                  {connectivity.map((entry) => (
-                    <button
-                      key={entry.dataset}
-                      type="button"
-                      role="tab"
-                      aria-selected={entry.dataset === dataset}
-                      className={`${styles.chip} ${entry.dataset === dataset ? styles.chipActive : ""}`}
-                      onClick={() => setDataset(entry.dataset)}
-                    >
-                      {datasetNames[entry.dataset] || entry.dataset}
-                    </button>
-                  ))}
-                </div>
+                <DatasetSelect
+                  label="Knock-down dataset"
+                  testId="gene-drugs-dataset"
+                  className={styles.datasetPicker}
+                  value={dataset}
+                  onChange={setDataset}
+                  options={connectivity.map((entry) => ({ id: entry.dataset, name: datasetNames[entry.dataset] || entry.dataset }))}
+                />
               )}
               {current && (
                 <div className={styles.pair}>

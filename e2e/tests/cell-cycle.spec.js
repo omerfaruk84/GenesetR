@@ -53,7 +53,17 @@ test("compare and coverage views", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/cell-cycle?view=compare");
   await expect(page.getByTestId("cc-compare-view")).toContainText("genes");
-  await expect(page.getByRole("button", { name: "K562 Essential" }).first()).toBeVisible();
+  // the datasets are a searchable list behind one button, not a row of chips
+  const picker = page.getByTestId("cc-compare-datasets");
+  const trigger = picker.getByRole("button", { name: /Datasets to compare/ });
+  await expect(trigger).toContainText(/^Datasets to compare:All \d+ datasets/);
+  await trigger.click();
+  await picker.getByLabel("Filter datasets").fill("essential");
+  await expect(picker.getByRole("checkbox", { name: /K562 Essential/ })).toBeChecked();
+  await picker.getByRole("button", { name: "None", exact: true }).click();
+  await expect(trigger).not.toContainText("All");
+  await page.keyboard.press("Escape");
+  await expect(picker.getByLabel("Filter datasets")).toHaveCount(0);
   await page.getByRole("tab", { name: "Datasets & method" }).click();
   await expect(page.getByTestId("cc-coverage-view")).toContainText("Phase calls from single cells");
   await expect(page.getByTestId("cc-coverage-view")).toContainText("Tahoe-100M A549");

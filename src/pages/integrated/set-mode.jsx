@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchIntegratedPerturbationSet } from "../../store/api/integrated";
 import { copyText } from "../../utils/apiSnippets";
 import { EXAMPLE_PERTURBATION_SETS } from "../../utils/examples";
-import { MAX_SET_GENES, MIN_SET_GENES, integratedPath } from "../../utils/integrated";
+import { FETCH_ROWS, MAX_SET_GENES, MIN_SET_GENES, integratedPath } from "../../utils/integrated";
 import { MAX_GENES_IN_ADDRESS, fitsInAddress, parseSymbols, splitSavedList } from "../../utils/regulators";
 import { Controls, ListBox, ResultCard, geneModeLink, plural, useSavedLists } from "./parts";
 import styles from "./integrated-page.module.scss";
@@ -45,7 +45,7 @@ const SetMode = ({ query }) => {
     setState("running");
     setError("");
     setResult(null);
-    fetchIntegratedPerturbationSet({ perturbations: JSON.parse(submitted), topN: rows, signal: controller.signal })
+    fetchIntegratedPerturbationSet({ perturbations: JSON.parse(submitted), topN: FETCH_ROWS, signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         setResult(data);
@@ -57,7 +57,7 @@ const SetMode = ({ query }) => {
         setState("error");
       });
     return () => controller.abort();
-  }, [submitted, attempt, rows]);
+  }, [submitted, attempt]);
 
   const go = (path) => {
     if (path !== `${location.pathname}${location.search}`) navigate(path);
@@ -90,6 +90,7 @@ const SetMode = ({ query }) => {
     exclude: ["integratedSet"],
     limit: 20,
     detailLimit: 10,
+    pageSize: rows,
   };
 
   return (

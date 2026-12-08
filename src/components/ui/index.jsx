@@ -5,7 +5,7 @@ import {
   FaExclamationTriangle,
   FaInfoCircle,
 } from "react-icons/fa";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { hasTour, startTour } from "../tour";
 import styles from "./ui.module.scss";
 import { divergingStyle } from "../../utils/palette";
@@ -367,3 +367,68 @@ export const Explainer = ({ summary = "How this is calculated", children, classN
     <div className={styles.explainerBody}>{children}</div>
   </details>
 );
+
+/**
+ * One page of a list: `{ rows, page, pages, start, setPage }`. Returns to the
+ * first page when the list or the page size changes. Without a page size the
+ * whole list is one page.
+ */
+export const usePaged = (list, pageSize) => {
+  const all = list || [];
+  const [page, setPage] = useState(0);
+  const size = pageSize > 0 ? pageSize : all.length || 1;
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  useEffect(() => setPage(0), [list, pageSize]);
+  const current = Math.min(page, pages - 1);
+  const start = current * size;
+  return { rows: all.slice(start, start + size), page: current, pages, start, setPage };
+};
+
+/**
+ * Page buttons under a table: "21–40 of 200 genes  ‹ 1 2 3 … 10 ›". Hidden
+ * when everything fits on one page. Takes the answer of `usePaged`.
+ */
+export const Pager = ({ paging, total, noun = "rows", label = "Pages", testId }) => {
+  const { page, pages, start, rows, setPage } = paging;
+  if (pages <= 1) return null;
+  // first, last and the pages around the current one
+  const shown = [];
+  for (let i = 0; i < pages; i += 1) {
+    if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 1) shown.push(i);
+    else if (shown[shown.length - 1] !== "gap") shown.push("gap");
+  }
+  return (
+    <nav className={styles.pager} aria-label={label} data-testid={testId}>
+      <span className={styles.pagerCount} aria-live="polite">
+        {(start + 1).toLocaleString("en-US")}–{(start + rows.length).toLocaleString("en-US")} of{" "}
+        {total.toLocaleString("en-US")} {noun}
+      </span>
+      <span className={styles.pagerButtons}>
+        <button type="button" className={styles.pagerButton} disabled={page === 0} aria-label="Previous page" onClick={() => setPage(page - 1)}>
+          ‹
+        </button>
+        {shown.map((entry, index) =>
+          entry === "gap" ? (
+            <span key={`gap${index}`} className={styles.pagerGap} aria-hidden="true">
+              …
+            </span>
+          ) : (
+            <button
+              key={entry}
+              type="button"
+              className={cx(styles.pagerButton, entry === page && styles.pagerCurrent)}
+              aria-current={entry === page ? "page" : undefined}
+              aria-label={`Page ${entry + 1}`}
+              onClick={() => setPage(entry)}
+            >
+              {entry + 1}
+            </button>
+          )
+        )}
+        <button type="button" className={styles.pagerButton} disabled={page >= pages - 1} aria-label="Next page" onClick={() => setPage(page + 1)}>
+          ›
+        </button>
+      </span>
+    </nav>
+  );
+};

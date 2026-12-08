@@ -87,10 +87,6 @@
   margin-top: 8px;
 }
 
-.spacer {
-  flex: 1;
-}
-
 .action {
   @include page.button;
 }
@@ -135,11 +131,35 @@
   color: var(--gs-text);
 }
 
-.datasetChips,
-.tabs {
+.datasetPicker {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
+}
+
+// the ticked datasets under the picker, two lines at most
+.chosenNames {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--gs-muted);
+  font-size: var(--gs-fs-sm);
+  line-height: 1.4;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gs-link);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .methods {
@@ -215,7 +235,7 @@
   margin-bottom: 10px;
 }
 
-.tabs {
+.resultPicker {
   margin-bottom: 10px;
 }
 

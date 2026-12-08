@@ -130,8 +130,8 @@ const PathwayInput = ({ query, scope }) => {
             onChange={(value) => navigate(here({ contexts: value }), { replace: true })}
           />
           <Choice
-            label="Rows"
-            title="Rows per table"
+            label="Rows per page"
+            title="Rows shown per page of each table; the page buttons under a table show the rest"
             choices={PATHWAY_ROW_CHOICES}
             value={rows}
             onChange={(value) => navigate(here({ rows: value }), { replace: true })}
