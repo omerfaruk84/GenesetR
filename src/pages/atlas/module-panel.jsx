@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { TableExportButtons } from "../../components/export-buttons";
+import { TableSearch, matchesSearch } from "../../components/ui";
 import { SendToMenu } from "../../components/send-to";
 import { fetchAtlasModule } from "../../store/api/atlas";
 import {
@@ -98,10 +99,12 @@ const Consequence = ({ testId, title, rows, nameHeader, agreeTitle, memberTitle:
 const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
   const [answer, setAnswer] = useState(null);
   const [allMembers, setAllMembers] = useState(false);
+  const [memberQuery, setMemberQuery] = useState("");
 
   useEffect(() => {
     setAnswer(null);
     setAllMembers(false);
+    setMemberQuery("");
     const controller = new AbortController();
     fetchAtlasModule(axis, id, { signal: controller.signal })
       .then((result) => {
@@ -129,7 +132,9 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
 
   const module = answer.data;
   const members = memberRows(module);
-  const shown = allMembers ? members : members.slice(0, MEMBERS_SHOWN);
+  const searching = memberQuery.trim() !== "";
+  const found = searching ? members.filter((row) => matchesSearch(row.gene, memberQuery)) : members;
+  const shown = searching || allMembers ? found : members.slice(0, MEMBERS_SHOWN);
   const noGo = members.filter((row) => row.noAnnotation).length;
   const placeholders = members.filter((row) => row.uncharacterised).length;
   const terms = module.terms || [];
@@ -287,6 +292,15 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
           filename={`${file}-members`}
         />
       </div>
+      <TableSearch
+        value={memberQuery}
+        onChange={setMemberQuery}
+        count={found.length}
+        total={members.length}
+        noun="members"
+        label="Find a gene among the members"
+        testId="atlas-module-member-search"
+      />
       <div className={styles.members} data-testid="atlas-module-members">
         {shown.map((row) => (
           <Link
@@ -300,7 +314,7 @@ const ModulePanel = ({ axis, id, geneTo, mapTo, closeTo }) => {
             {row.gene}
           </Link>
         ))}
-        {members.length > MEMBERS_SHOWN && (
+        {!searching && members.length > MEMBERS_SHOWN && (
           <button type="button" className={styles.linkButton} onClick={() => setAllMembers((value) => !value)}>
             {allMembers ? "Show fewer" : `Show all ${members.length}`}
           </button>

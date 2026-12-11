@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { genePagePath } from "../../utils/geneLinks";
 import { contextsText, detailEntries, detailText, formatQ, rowName } from "../../utils/integrated";
-import { DivergingValue, Pager, usePaged } from "../ui";
+import { DivergingValue, Pager, TableSearch, usePaged } from "../ui";
 import styles from "./regulator-table.module.scss";
 
 const fmt = (value, digits = 2) =>
@@ -35,6 +35,8 @@ const Score = ({ value, limit }) => (
  *   empty        text shown when there are no rows
  *   pageSize     rows per page; longer lists get page buttons under the table
  *   noun         what a row is, for the page buttons ("genes")
+ *   searchLabel  placeholder of the search box over a long table ("Find a gene")
+ *   title        name of the table, for the label of that box
  */
 const ConsensusTable = ({
   rows,
@@ -49,9 +51,11 @@ const ConsensusTable = ({
   empty = "None",
   pageSize,
   noun = "rows",
+  searchLabel = "Find a gene",
+  title,
 }) => {
   const [open, setOpen] = useState(null);
-  const paging = usePaged(rows, pageSize);
+  const paging = usePaged(rows, pageSize, rowName);
   if (!rows || rows.length === 0) return <div className={styles.empty}>{empty}</div>;
   const options = { names, contextOf };
   const isSet = rows[0].byPerturbation !== undefined;
@@ -60,6 +64,7 @@ const ConsensusTable = ({
 
   return (
     <>
+      <TableSearch paging={paging} noun={noun} placeholder={searchLabel} label={title ? `${searchLabel} in: ${title}` : undefined} />
       <div className={styles.scroll}>
         <table className={`${styles.table} ${compact ? styles.compact : ""}`}>
           <thead>
@@ -110,7 +115,7 @@ const ConsensusTable = ({
           </thead>
           <tbody>
             {paging.rows.map((row, offset) => {
-              const index = paging.start + offset;
+              const index = paging.ranks[offset];
               const name = rowName(row);
               const expanded = open === name;
               return (

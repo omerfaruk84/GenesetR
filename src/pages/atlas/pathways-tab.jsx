@@ -15,7 +15,7 @@ import {
   setKey,
 } from "../../utils/atlas";
 import { genePagePath } from "../../utils/geneLinks";
-import { Pager, usePaged } from "../../components/ui";
+import { Pager, TableSearch, usePaged } from "../../components/ui";
 import { shortSetName } from "../../utils/integrated";
 import { Choice, MemberMark, Score, Typeahead, plural, slug, useDebounced } from "./parts";
 import styles from "./atlas-page.module.scss";
@@ -79,7 +79,7 @@ const GENE_FETCH_ROWS = 100;
 
 /** Knock-downs that move one gene set in one direction. */
 const PerturbationCard = ({ testId, title, hint, rows, setName, to, pageSize }) => {
-  const paging = usePaged(rows, pageSize);
+  const paging = usePaged(rows, pageSize, (row) => row.perturbation);
   return (
     <div className={styles.card} data-testid={testId}>
       <div className={styles.cardHead}>
@@ -103,6 +103,7 @@ const PerturbationCard = ({ testId, title, hint, rows, setName, to, pageSize }) 
           </div>
         )}
       </div>
+      <TableSearch paging={paging} noun="knock-downs" label={`Find a gene in: ${title}`} />
       {rows.length === 0 ? (
         <div className={styles.muted}>None with these settings.</div>
       ) : (
@@ -144,12 +145,13 @@ const PerturbationCard = ({ testId, title, hint, rows, setName, to, pageSize }) 
 
 /** Gene sets that one knock-down moves in one direction. */
 const SetCard = ({ testId, title, rows, to, pageSize }) => {
-  const paging = usePaged(rows, pageSize);
+  const paging = usePaged(rows, pageSize, (row) => [row.set, libraryName(row.library)]);
   return (
     <div className={styles.card} data-testid={testId}>
       <div className={styles.cardHead}>
         <h3>{title}</h3>
       </div>
+      <TableSearch paging={paging} noun="gene sets" placeholder="Find a gene set" label={`Find a gene set in: ${title}`} />
       {rows.length === 0 ? (
         <div className={styles.muted}>None with these settings.</div>
       ) : (

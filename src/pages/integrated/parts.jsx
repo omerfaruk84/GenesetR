@@ -17,7 +17,7 @@ import {
   rowName,
   shortSetName,
 } from "../../utils/integrated";
-import { DivergingValue, Explainer, Pager, usePaged } from "../../components/ui";
+import { DivergingValue, Explainer, Pager, TableSearch, matchesSearch, usePaged } from "../../components/ui";
 import { listGeneLists, useWorkspaceVersion } from "../../utils/workspace";
 import styles from "./integrated-page.module.scss";
 
@@ -218,6 +218,7 @@ export const ResultCard = ({
         detailLimit={detailLimit}
         pageSize={pageSize}
         noun={noun}
+        title={title}
       />
       {list.length > 0 && (
         <div className={styles.below}>
@@ -239,9 +240,16 @@ export const ResultCard = ({
 export const PathwaysBlock = ({ symbol, data }) => {
   const libraries = Object.entries(data?.libraries || {});
   const [library, setLibrary] = useState("");
+  const [search, setSearch] = useState("");
   if (libraries.length === 0) return null;
   const current = libraries.find(([id]) => id === library) || libraries[0];
   const [, entry] = current;
+  const setText = (row) => [row.set, ...(row.genes || [])];
+  const allSets = (entry.up || []).length + (entry.down || []).length;
+  const matchingSets = ["up", "down"].reduce(
+    (sum, key) => sum + (entry[key] || []).filter((row) => matchesSearch(setText(row), search)).length,
+    0
+  );
   const exportRows = () =>
     libraries.flatMap(([, lib]) =>
       ["up", "down"].flatMap((direction) =>
@@ -287,12 +295,22 @@ export const PathwaysBlock = ({ symbol, data }) => {
           />
         </div>
       </div>
+      <TableSearch
+        value={search}
+        onChange={setSearch}
+        count={matchingSets}
+        total={allSets}
+        noun="gene sets"
+        placeholder="Find a gene set or gene"
+        label="Find a gene set, or a gene among the leading genes of the sets"
+        testId="integrated-pathways-search"
+      />
       <div className={styles.pathwayPair}>
         {[
           { key: "up", title: `Up when ${symbol} is knocked down` },
           { key: "down", title: `Down when ${symbol} is knocked down` },
         ].map((group) => {
-          const rows = entry[group.key] || [];
+          const rows = (entry[group.key] || []).filter((row) => matchesSearch(setText(row), search));
           return (
             <div key={group.key} className={styles.scroll} data-testid={`integrated-pathways-${group.key}`}>
               <table className={styles.table}>
@@ -314,7 +332,7 @@ export const PathwaysBlock = ({ symbol, data }) => {
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={4} className={styles.muted}>
-                        None of {entry.tested} sets
+                        {search.trim() ? "No match" : `None of ${entry.tested} sets`}
                       </td>
                     </tr>
                   )}
@@ -341,7 +359,7 @@ export const PathwaysBlock = ({ symbol, data }) => {
 /** Effects seen in one cell context and not in the others (`contextSpecific` of the API). */
 export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, linkTo, pageSize, noun = "genes" }) => {
   const list = rows || [];
-  const paging = usePaged(rows, pageSize);
+  const paging = usePaged(rows, pageSize, (row) => row.label);
   return (
     <div className={styles.tableCard} data-testid={testId}>
       <div className={styles.tableHead}>
@@ -363,6 +381,7 @@ export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, lin
           />
         )}
       </div>
+      <TableSearch paging={paging} noun={noun} label={`Find a gene in: ${title}`} />
       {list.length === 0 ? (
         <div className={styles.muted}>None</div>
       ) : (
@@ -419,7 +438,7 @@ export const ContextSpecificCard = ({ testId, title, hint, rows, nameHeader, lin
  *   groups          [{ key, title }] - the two directions
  */
 const OverexpressionCard = ({ dataset, group, rows, names, pageSize }) => {
-  const paging = usePaged(rows, pageSize);
+  const paging = usePaged(rows, pageSize, (row) => row.perturbation);
   return (
     <div className={styles.tableCard}>
       <div className={styles.tableHead}>
@@ -441,6 +460,7 @@ const OverexpressionCard = ({ dataset, group, rows, names, pageSize }) => {
           </div>
         )}
       </div>
+      <TableSearch paging={paging} noun="TFs" placeholder="Find a TF" label={`Find a TF in: ${group.title} (${names[dataset] || dataset})`} />
       {rows.length === 0 ? (
         <div className={styles.muted}>None</div>
       ) : (

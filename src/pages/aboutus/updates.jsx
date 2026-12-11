@@ -6,6 +6,14 @@ const Em = ({ children }) => <strong className={styles.em}>{children}</strong>;
 // Newest first. `body` is a paragraph, `items` a list of lines.
 const UPDATES = [
   {
+    date: "2026-12-11",
+    title: "Find a gene in a result table",
+    items: [
+      "Long tables of genes and gene sets have a search box: type a gene to find its row without paging through the table. Rows keep their rank, and the page buttons count the matching rows",
+      "In the integrated analysis, the tables of genes, partners, context-specific effects and TF overexpression; the pathway tables (search by gene set, or by a gene among the leading genes); the In silico screen and the pathway tables of the Function atlas; and the members of an atlas module",
+    ],
+  },
+  {
     date: "2026-12-06",
     title: "Longer result tables, tidier dataset choices",
     items: [

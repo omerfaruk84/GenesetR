@@ -273,6 +273,23 @@ test("integrated analysis: the tables ask for 200 rows and page through them; th
   await expect(up.locator("tbody tr")).toHaveCount(45);
   await expect(up.getByRole("navigation", { name: /Pages of the genes/ })).toHaveCount(0);
   expect(asked.length).toBe(before);
+
+  // the search box filters the rows; the rank column keeps the place in the whole table
+  const search = up.getByRole("searchbox", { name: /Find a gene in: Go up when ATF4 is knocked down/ });
+  await search.fill("extra2");
+  await expect(up.getByRole("status")).toHaveText("7 of 45 genes match");
+  await expect(up.locator("tbody tr")).toHaveCount(7);
+  await expect(up.locator("tbody tr").first().locator("td").first()).toHaveText("22");
+  await search.fill("NOSUCHGENE");
+  await expect(up.getByRole("status")).toContainText("No genes match");
+  await expect(up.locator("tbody tr")).toHaveCount(0);
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(up.locator("tbody tr")).toHaveCount(45);
+  // with a smaller page the page buttons count the matches
+  await page.getByRole("button", { name: "Rows per page 20" }).click();
+  await search.fill("EXTRA");
+  await expect(up.getByRole("navigation", { name: /Pages of the genes/ })).toContainText("1–20 of 25 matching genes");
   expect(await errors()).toEqual([]);
 });
 

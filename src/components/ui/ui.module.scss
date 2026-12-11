@@ -611,3 +611,38 @@
     opacity: 0.75;
   }
 }
+
+// Search box over a table ("Find a gene")
+.tableSearch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gs-space-2) var(--gs-space-3);
+  margin: 0 0 var(--gs-space-2);
+}
+
+.tableSearchInput {
+  width: min(240px, 100%);
+  height: var(--gs-control-h-sm);
+  padding: 0 8px;
+  border: 1px solid var(--gs-border-strong);
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  font-family: inherit;
+  font-size: var(--gs-fs-sm);
+
+  &:hover {
+    border-color: var(--gs-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 1px;
+  }
+}
+
+.tableSearchCount {
+  font-size: var(--gs-fs-sm);
+  color: var(--gs-muted);
+}

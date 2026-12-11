@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FaCheckCircle,
   FaExclamationCircle,
@@ -368,20 +368,133 @@ export const Explainer = ({ summary = "How this is calculated", children, classN
   </details>
 );
 
+/** Whether a row's text (a string or a list of strings) contains the (lower-case) query. */
+const rowMatches = (text, needle) => {
+  if (text == null) return false;
+  if (Array.isArray(text)) return text.some((part) => rowMatches(part, needle));
+  return String(text).toLowerCase().includes(needle);
+};
+
 /**
- * One page of a list: `{ rows, page, pages, start, setPage }`. Returns to the
- * first page when the list or the page size changes. Without a page size the
- * whole list is one page.
+ * Rows of a list that contain a typed text, with their positions in the whole
+ * list (for rank columns). `textOf(row)` gives the text to search, a string or
+ * a list of strings (name, member genes...). Without `textOf` nothing is
+ * filtered.
  */
-export const usePaged = (list, pageSize) => {
+/** `rowMatches` for a typed query; an empty query matches every row. */
+export const matchesSearch = (text, query) => {
+  const needle = (query || "").trim().toLowerCase();
+  return !needle || rowMatches(text, needle);
+};
+
+export const useRowSearch = (list, textOf, query) => {
+  const needle = (query || "").trim().toLowerCase();
+  return useMemo(() => {
+    const all = list || [];
+    const indices = [];
+    all.forEach((row, index) => {
+      if (!needle || !textOf || rowMatches(textOf(row), needle)) indices.push(index);
+    });
+    return indices;
+    // textOf is usually an inline function; the list and the query decide the answer
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, needle]);
+};
+
+/**
+ * One page of a list: `{ rows, ranks, page, pages, start, setPage, total,
+ * query, setQuery }`. Returns to the first page when the list, the page size
+ * or the search changes. Without a page size the whole list is one page.
+ *
+ *   textOf   (row) => text the search box looks in (see `useRowSearch`);
+ *            give it to offer a `TableSearch` over the table
+ *   query    a search shared by several tables (their own box is then not used)
+ *
+ * `ranks[i]` is the position of `rows[i]` in the whole list, so rank columns
+ * keep their numbers while a search is active; `total` counts the matches.
+ */
+export const usePaged = (list, pageSize, textOf, sharedQuery) => {
   const all = list || [];
   const [page, setPage] = useState(0);
-  const size = pageSize > 0 ? pageSize : all.length || 1;
-  const pages = Math.max(1, Math.ceil(all.length / size));
-  useEffect(() => setPage(0), [list, pageSize]);
+  const [ownQuery, setQuery] = useState("");
+  const query = sharedQuery !== undefined ? sharedQuery : ownQuery;
+  const matched = useRowSearch(all, textOf, query);
+  const size = pageSize > 0 ? pageSize : matched.length || 1;
+  const pages = Math.max(1, Math.ceil(matched.length / size));
+  useEffect(() => setPage(0), [list, pageSize, query]);
   const current = Math.min(page, pages - 1);
   const start = current * size;
-  return { rows: all.slice(start, start + size), page: current, pages, start, setPage };
+  const ranks = matched.slice(start, start + size);
+  return {
+    rows: ranks.map((index) => all[index]),
+    ranks,
+    page: current,
+    pages,
+    start,
+    setPage,
+    total: matched.length,
+    all: all.length,
+    query: query.trim(),
+    setQuery,
+  };
+};
+
+/**
+ * Search box over a table: "Find a gene", and how many rows match. Give it
+ * the answer of `usePaged` (`paging`), or `value`, `onChange`, `count` and
+ * `total` for a search shared by several tables. Shown only when the table
+ * has more than `minRows` rows.
+ */
+export const TableSearch = ({
+  paging,
+  value,
+  onChange,
+  count,
+  total,
+  noun = "rows",
+  placeholder = "Find a gene",
+  label,
+  minRows = 10,
+  testId,
+  className,
+}) => {
+  const text = paging ? paging.query : (value || "").trim();
+  const raw = paging ? undefined : value;
+  const all = paging ? paging.all : total;
+  const matches = paging ? paging.total : count;
+  const [typed, setTyped] = useState(raw ?? "");
+  const shown = raw !== undefined ? raw : typed;
+  if (!all || all <= minRows) return null;
+  const change = (next) => {
+    if (paging) paging.setQuery(next);
+    else onChange?.(next);
+    setTyped(next);
+  };
+  return (
+    <div className={cx(styles.tableSearch, className)} data-testid={testId}>
+      <input
+        type="search"
+        className={styles.tableSearchInput}
+        value={paging ? typed : shown}
+        placeholder={placeholder}
+        aria-label={label || placeholder}
+        onChange={(event) => change(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && (paging ? typed : shown)) {
+            event.preventDefault();
+            change("");
+          }
+        }}
+      />
+      {text && (
+        <span className={styles.tableSearchCount} role="status">
+          {matches === 0
+            ? `No ${noun} match “${text}” among these ${all.toLocaleString("en-US")}`
+            : `${matches.toLocaleString("en-US")} of ${all.toLocaleString("en-US")} ${noun} match`}
+        </span>
+      )}
+    </div>
+  );
 };
 
 /**
@@ -401,7 +514,7 @@ export const Pager = ({ paging, total, noun = "rows", label = "Pages", testId })
     <nav className={styles.pager} aria-label={label} data-testid={testId}>
       <span className={styles.pagerCount} aria-live="polite">
         {(start + 1).toLocaleString("en-US")}–{(start + rows.length).toLocaleString("en-US")} of{" "}
-        {total.toLocaleString("en-US")} {noun}
+        {(paging.query ? paging.total : total ?? paging.total).toLocaleString("en-US")} {paging.query ? `matching ${noun}` : noun}
       </span>
       <span className={styles.pagerButtons}>
         <button type="button" className={styles.pagerButton} disabled={page === 0} aria-label="Previous page" onClick={() => setPage(page - 1)}>

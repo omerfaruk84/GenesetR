@@ -6,7 +6,7 @@ import { GeneSearch } from "../../components/gene-search";
 import { fetchIntegratedGene, fetchIntegratedPathways, fetchIntegratedPerturbation } from "../../store/api/integrated";
 import { genePagePath } from "../../utils/geneLinks";
 import { FETCH_ROWS, coverageText, fdrCountText, integratedPath } from "../../utils/integrated";
-import { Pager, usePaged } from "../../components/ui";
+import { Pager, TableSearch, usePaged } from "../../components/ui";
 import { ContextSpecificCard, Controls, Explain, OverexpressionCards, PathwaysBlock, ResultCard, Score, geneModeLink } from "./parts";
 import { PredictionSection } from "./prediction";
 import { StrengthCard } from "./strength";
@@ -46,7 +46,7 @@ const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, p
   const pageSize = controls.rows;
   const tables = { names, contextOf, nameHeader: "Measured gene", linkTo: asMeasured, linkTitle: (name) => `What controls ${name} everywhere?`, pageSize };
   const partners = data.partners || [];
-  const partnerPages = usePaged(data.partners, pageSize);
+  const partnerPages = usePaged(data.partners, pageSize, (row) => row.perturbation);
   const strength = data.strength || [];
   const [pathways, setPathways] = useState(null);
   useEffect(() => {
@@ -113,6 +113,7 @@ const PerturbationView = ({ symbol, data, summary, names, contextOf, controls, p
               />
             )}
           </div>
+          <TableSearch paging={partnerPages} noun="partners" label="Find a gene among the partners" />
           {partners.length === 0 ? (
             <div className={styles.muted}>None</div>
           ) : (
