@@ -190,6 +190,33 @@ const Tours = () => (
   </>
 );
 
+/** The template script of the API section (run against the live API before it is changed). */
+export const pythonTemplate = (base) => `import json
+import time
+import requests
+
+BASE = "${base}"
+
+# 1. A direct look-up: the knock-downs that raise SLC39A10, all datasets combined
+answer = requests.get(f"{BASE}/api/v1/integrated/gene/SLC39A10", params={"top_n": 10}).json()
+for row in answer["regulators"]["up"]:
+    print(row["perturbation"], row["metaZ"], row["q"], row["contexts"])
+
+# 2. A queued analysis: send the request, wait for the task, read the result
+request = {
+    "cell_line": "K562gwps",   # dataset id, from /api/v1/datasets
+    "dataType": "pert",        # compare knock-downs ("genes": compare measured genes)
+    "geneList": "ATF4;EIF2B1;EIF2B2;EIF2B3;EIF2B4;EIF2B5;EIF2S1;HSPA5;DDIT3",
+    "processtype": "spearman",
+}
+task = requests.post(f"{BASE}/api/v1/analysis/correlation/cluster", json=request).json()
+while True:
+    status = requests.get(f"{BASE}/api/v1/tasks/{task['task_id']}").json()
+    if status["status"] in ("SUCCESS", "FAILURE"):
+        break
+    time.sleep(1)
+result = json.loads(status["task_result"])  # clustered correlation matrix`;
+
 const Api = () => {
   const base = SERVER_ADDRESS;
   return (
@@ -218,6 +245,12 @@ const Api = () => {
         </li>
       </ul>
       <pre className={styles.codeBlock}>{`curl "${base}/api/v1/datasets"\ncurl "${base}/api/v1/genes/ATF4"`}</pre>
+      <h2>A template script</h2>
+      <p>
+        Python with the <code>requests</code> package: a direct look-up (the knock-downs that raise a gene, all
+        datasets combined) and a queued analysis (a clustered correlation map) that is sent, waited for and read.
+      </p>
+      <pre className={styles.codeBlock} data-testid="api-template">{pythonTemplate(base)}</pre>
       <h2>Higher limits</h2>
       <p>
         For a pipeline that needs more, ask for an API key at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}

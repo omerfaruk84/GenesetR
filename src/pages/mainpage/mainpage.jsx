@@ -14,6 +14,7 @@ import { useTheme } from "../../utils/theme";
 import { fetchIntegratedSummary } from "../../store/api/integrated";
 import { fetchDrugCollection } from "../../store/api/drugs";
 import { CASE_STUDIES } from "../../utils/caseStudies";
+import { GITHUB_URL } from "../../utils/appInfo";
 
 // Examples of the In silico screen card: two pathways and one gene list
 const SCREEN_EXAMPLES = [
@@ -243,9 +244,14 @@ const MainPage = () => {
       </section>
 
       <p className={styles.terms}>
-        Free to use, no registration. Each dataset keeps the licence of its source: most allow any use, two are for
-        non-commercial use only (see <Link to={ROUTES.DATASETS}>Datasets</Link>). How the values are calculated is on
-        the <Link to={ROUTES.METHODS}>Methods</Link> page.
+        Free to use for everyone, academic or commercial, with no registration. The software is open source under
+        the{" "}
+        <a href={`${GITHUB_URL}/blob/HEAD/LICENSE`} target="_blank" rel="noopener noreferrer">
+          MIT licence
+        </a>
+        . Each dataset keeps the licence of its source: most allow any use, two are for non-commercial use only (see{" "}
+        <Link to={ROUTES.DATASETS}>Datasets</Link>). How the values are calculated is on the{" "}
+        <Link to={ROUTES.METHODS}>Methods</Link> page.
       </p>
 
       <SiteFooter />

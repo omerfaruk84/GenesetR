@@ -314,6 +314,13 @@ const MethodsPage = () => {
               logs with the IP address, used for rate limiting and for finding errors.
             </li>
             <li>
+              To see how the site is used, the server counts page views and visitors. It does not store your IP
+              address for this: a visitor is a keyed hash that cannot be turned back into an address and is deleted
+              after 31 days, and the network a request came from (the address without its last part) is kept for 7
+              days. Your browser keeps a random session id that ties your uploaded datasets to your browser; nothing
+              links it to you, and nothing is shared with third parties.
+            </li>
+            <li>
               Datasets you upload are visible only to your browser session and are deleted after 48 hours. Do not
               upload data that can identify a person.
             </li>
